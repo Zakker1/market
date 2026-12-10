@@ -23,7 +23,7 @@
     <section class="profile__main">
       <div class="section__head reveal"><h2>Мои объявления</h2><a class="btn btn--accent" href="/post">{{ icon("plus") }} Подать</a></div>
       <nav class="tabs reveal" aria-label="Статусы">
-        {% for key in ("active", "reserved", "sold", "draft", "archived") %}
+        {% for key in ("active", "reserved", "sold", "pending", "rejected", "draft", "archived") %}
         <a class="tabs__item{% if tab == key %} is-on{% endif %}" href="/profile?tab={{ key }}">{{ status_names[key] }} <span>{{ counts[key] }}</span></a>
         {% endfor %}
       </nav>

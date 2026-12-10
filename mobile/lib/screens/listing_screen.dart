@@ -31,6 +31,20 @@ class ListingScreen extends StatelessWidget {
               icon: const Icon(Icons.arrow_back_rounded),
             ),
           ),
+          actions: [
+            if (Api.instance.account.value != null &&
+                Api.instance.account.value!.id != x.ownerId &&
+                (x.status == 'active' || x.status == 'reserved'))
+              Padding(
+                padding: const EdgeInsets.all(6),
+                child: IconButton.filled(
+                  tooltip: 'Пожаловаться',
+                  style: IconButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppColors.text),
+                  onPressed: () => showReportSheet(context, x),
+                  icon: const Icon(Icons.flag_outlined),
+                ),
+              ),
+          ],
           flexibleSpace: FlexibleSpaceBar(
             background: Stack(fit: StackFit.expand, children: [
               Hero(tag: 'thumb-${x.id}', child: ListingThumb(listing: x, iconSize: 96, full: true)),
@@ -151,4 +165,50 @@ class ListingScreen extends StatelessWidget {
           Expanded(child: Text(v, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w700))),
         ]),
       );
+}
+
+
+/// Report a listing to moderators: pick a reason, add an optional comment.
+Future<void> showReportSheet(BuildContext context, Listing x) async {
+  final reasons = await Api.instance.reportReasons();
+  if (!context.mounted) return;
+  var reason = reasons.keys.first;
+  final text = TextEditingController();
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheet) => StatefulBuilder(
+      builder: (sheet, setSheet) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(sheet).viewInsets.bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Пожаловаться', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          for (final e in reasons.entries)
+            RadioListTile<String>(
+              value: e.key,
+              groupValue: reason,
+              title: Text(e.value),
+              contentPadding: EdgeInsets.zero,
+              onChanged: (v) => setSheet(() => reason = v ?? reason),
+            ),
+          TextField(controller: text, maxLength: 1000, decoration: const InputDecoration(labelText: 'Подробности (необязательно)')),
+          FilledButton(
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              Navigator.pop(sheet);
+              try {
+                await Api.instance.report(x.id, reason, text.text.trim());
+                messenger.showSnackBar(const SnackBar(content: Text('Спасибо, жалоба отправлена модератору')));
+              } on ApiException catch (e) {
+                messenger.showSnackBar(SnackBar(content: Text(e.message)));
+              }
+            },
+            child: const Text('Отправить жалобу'),
+          ),
+        ]),
+      ),
+    ),
+  );
+  text.dispose();
 }

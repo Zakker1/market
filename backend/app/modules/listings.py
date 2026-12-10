@@ -16,7 +16,17 @@ from pydantic import BaseModel, Field
 
 from ..core import media, repo
 from ..core.config import settings
-from ..core.models import Account, Condition, Direction, Listing, ListingEvent, ListingStatus, PricePoint
+from ..core.models import (
+    Account,
+    Condition,
+    Direction,
+    Listing,
+    ListingEvent,
+    ListingStatus,
+    ModerationCase,
+    PricePoint,
+)
+from . import moderation
 from .auth import current_account
 
 router = APIRouter(prefix="/listings", tags=["listings"])
@@ -30,9 +40,12 @@ TRANSITIONS: dict[ListingStatus, set[ListingStatus]] = {
     S.reserved: {S.active, S.sold, S.archived},
     S.sold: {S.active, S.archived},
     S.archived: {S.active},  # restore from the archive
+    S.pending: {S.archived},  # waits for a moderator
+    S.rejected: {S.archived},  # edit to fix it, or appeal
 }
 STATUS_NAMES = {S.draft: "Черновик", S.active: "Активно", S.reserved: "Зарезервировано", S.sold: "Продано",
-                S.archived: "В архиве"}
+                S.archived: "В архиве", S.pending: "На проверке", S.rejected: "Отклонено"}
+PRIVATE = (S.draft, S.pending, S.rejected)  # seen only by the owner and moderators
 EDITABLE = ("title", "description", "category", "quantity", "condition", "city", "exchange_for")
 
 
@@ -94,7 +107,7 @@ def create_listing(data: ListingIn, seller_name: str, owner_id: str | None = Non
         expires_at=now + REQUEST_TIME if data.direction != Direction.sale else None,
         **data.model_dump(),
     )
-    return repo.add_listing(listing, actor_id=owner_id)
+    return moderation.moderate_new(repo.add_listing(listing, actor_id=owner_id))
 
 
 # ---------- lifecycle (shared by the API and the web pages) ----------
@@ -119,7 +132,11 @@ def change_status(listing: Listing, status: ListingStatus, actor_id: str) -> Lis
         changes["archived_at"] = None
     if status == S.active and current in (S.draft, S.archived) and listing.direction != Direction.sale:
         changes["expires_at"] = now + REQUEST_TIME  # a published or restored request gets a fresh 72 hours
-    return repo.update_listing(listing.id, actor_id, "status", changes, {"from": current.value, "to": status.value})
+    updated = repo.update_listing(listing.id, actor_id, "status", changes, {"from": current.value, "to": status.value})
+    if status == S.active and current in (S.draft, S.archived):
+        # Publishing a draft or restoring from the archive goes through the same checks as a new listing.
+        updated = moderation.moderate_new(updated)
+    return updated
 
 
 def extend_reserve(listing: Listing, actor_id: str) -> Listing:
@@ -142,8 +159,8 @@ def edit_listing(listing: Listing, body: ListingEdit, actor_id: str) -> Listing:
     diff = {k: [old[k], v] for k, v in new.items() if old.get(k) != v}
     if not diff:
         return listing
-    # TODO(moderation): significant edits go back to moderation (ТЗ ADV-003), once the moderation module exists.
-    return repo.update_listing(listing.id, actor_id, "edit", {k: v[1] for k, v in diff.items()}, {"fields": diff})
+    updated = repo.update_listing(listing.id, actor_id, "edit", {k: v[1] for k, v in diff.items()}, {"fields": diff})
+    return moderation.moderate_edit(updated, set(diff))
 
 
 def copy_listing(listing: Listing, account: Account) -> Listing:
@@ -166,10 +183,17 @@ def optional_account(authorization: str = Header(default="")) -> Account | None:
 
 
 def visible_listing(listing_id: str, account: Account | None) -> Listing:
-    """Drafts are seen only by their owner; sold and archived listings stay visible with their status."""
+    """Drafts, pending and rejected listings are seen only by the owner and moderators.
+
+    Sold and archived listings stay visible with their status.
+    """
     found = repo.listing_by_id(listing_id)
-    if not found or (found.status == S.draft and (account is None or account.id != found.owner_id)):
+    if not found:
         raise HTTPException(404, "Объявление не найдено")
+    if found.status in PRIVATE:
+        allowed = account is not None and (account.id == found.owner_id or account.role in ("moderator", "admin"))
+        if not allowed:
+            raise HTTPException(404, "Объявление не найдено")
     return found
 
 
@@ -231,6 +255,30 @@ def post_extend(listing_id: str, account: Account = Depends(current_account)):
 @router.post("/{listing_id}/copy", response_model=Listing, status_code=201)
 def post_copy(listing_id: str, account: Account = Depends(current_account)):
     return copy_listing(owned(listing_id, account), account)
+
+
+@router.post("/{listing_id}/report", response_model=ModerationCase, status_code=201)
+def post_report(listing_id: str, body: moderation.ReportIn, account: Account = Depends(current_account)):
+    return moderation.report(visible_listing(listing_id, account), account, body)
+
+
+@router.post("/{listing_id}/appeal", response_model=ModerationCase, status_code=201)
+def post_appeal(listing_id: str, body: moderation.AppealIn, account: Account = Depends(current_account)):
+    return moderation.appeal(owned(listing_id, account), account, body)
+
+
+class ModerationInfo(BaseModel):
+    status: ListingStatus
+    reasons: list[str]
+    appeal_open: bool
+
+
+@router.get("/{listing_id}/moderation", response_model=ModerationInfo)
+def get_moderation(listing_id: str, account: Account = Depends(current_account)):
+    """Why a listing is pending or rejected, for its owner."""
+    listing = owned(listing_id, account)
+    return ModerationInfo(status=listing.status, reasons=moderation.reasons_for(listing_id),
+                          appeal_open=bool(repo.cases(listing_id=listing_id, kind="appeal", status="open")))
 
 
 @router.get("/{listing_id}/history", response_model=list[ListingEvent])

@@ -83,6 +83,7 @@ const matchLabels = {
 const directionLabels = {'sale': 'Продажа', 'buy': 'Покупка', 'exchange': 'Обмен'};
 const statusLabels = {
   'active': 'Активно', 'reserved': 'Зарезервировано', 'sold': 'Продано', 'draft': 'Черновик', 'archived': 'В архиве',
+  'pending': 'На проверке', 'rejected': 'Отклонено',
 };
 
 const categoryIcons = <String, IconData>{

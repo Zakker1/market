@@ -14,7 +14,7 @@ class MyListingsScreen extends StatefulWidget {
 }
 
 class _MyListingsScreenState extends State<MyListingsScreen> {
-  static const _tabs = ['active', 'reserved', 'sold', 'draft', 'archived'];
+  static const _tabs = ['active', 'reserved', 'sold', 'pending', 'rejected', 'draft', 'archived'];
   late Future<List<Listing>> _future = Api.instance.myListings();
   String _tab = 'active';
 

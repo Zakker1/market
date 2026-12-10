@@ -225,6 +225,12 @@ class Api {
   Future<Listing> createListing(Map<String, dynamic> body) async =>
       Listing.fromJson(await _send('POST', '/listings', body: body));
 
+  Future<Map<String, String>> reportReasons() async =>
+      Map<String, String>.from(await _send('GET', '/moderation/reasons') as Map);
+
+  Future<void> report(String id, String reason, String text) async =>
+      _send('POST', '/listings/$id/report', body: {'reason': reason, 'text': text});
+
   Future<List<Listing>> myListings() async =>
       [for (final j in await _send('GET', '/profile/me/listings') as List) Listing.fromJson(j)];
 

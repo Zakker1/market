@@ -7,6 +7,10 @@
   <div class="toast toast--err reveal">{{ request.query_params.get("err") }}</div>
   {% elif request.query_params.get("done") %}
   <div class="toast reveal">{{ icon("check") }} Готово. Статус: {{ status_names[listing.status.value] }}.</div>
+  {% elif request.query_params.get("reported") %}
+  <div class="toast reveal">{{ icon("check") }} Спасибо, жалоба отправлена модератору.</div>
+  {% elif request.query_params.get("appealed") %}
+  <div class="toast reveal">{{ icon("check") }} Апелляция отправлена. Модератор пересмотрит решение.</div>
   {% elif request.query_params.get("copied") %}
   <div class="toast reveal">{{ icon("check") }} Копия сохранена как черновик. Проверьте её и опубликуйте.</div>
   {% endif %}
@@ -45,6 +49,25 @@
         </div>
         <div class="detail__status status--{{ listing.status.value }}">{{ status_names[listing.status.value] }}{% if listing.status.value == "reserved" and listing.reserved_until %} до {{ listing.reserved_until|local }}{% endif %}</div>
         {% if listing.expires_at and listing.status.value == "active" and listing.direction.value != "sale" %}<p class="muted small">Запрос активен до {{ listing.expires_at|local }}</p>{% endif %}
+        {% if moderation %}
+        <div class="modinfo modinfo--{{ listing.status.value }}">
+          <b>{{ "Объявление проверяет модератор" if listing.status.value == "pending" else "Объявление не прошло модерацию" }}</b>
+          {% if moderation.reasons %}<ul>{% for r in moderation.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+          {% if listing.status.value == "rejected" %}
+            <p class="small">Исправьте текст через редактирование, и объявление проверится снова. Или обжалуйте решение.</p>
+            {% if moderation.appeal_open %}
+            <p class="small"><b>Апелляция на рассмотрении.</b></p>
+            {% else %}
+            <form method="post" action="/listing/{{ listing.id }}/appeal" class="form">
+              <label class="field"><span>Почему решение ошибочно</span><textarea name="text" rows="3" minlength="10" maxlength="2000" required></textarea></label>
+              <button class="btn btn--primary">Обжаловать</button>
+            </form>
+            {% endif %}
+          {% else %}
+            <p class="small">Обычно проверка занимает до нескольких часов. Покупатели пока не видят объявление.</p>
+          {% endif %}
+        </div>
+        {% endif %}
         {% if is_owner %}
         <form method="post" action="/listing/{{ listing.id }}/action" class="owner">
           <b class="owner__title">Управление объявлением</b>
@@ -69,6 +92,18 @@
             <button class="btn btn--soft btn--block" type="button" data-fav>{{ icon("heart") }} В избранное</button>
             <button class="btn btn--soft btn--block" type="button" data-soon>{{ icon("bell") }} Следить за ценой</button>
           </div>
+          {% if can_report %}
+          <details class="report">
+            <summary>Пожаловаться</summary>
+            <form method="post" action="/listing/{{ listing.id }}/report" class="form">
+              <label class="field"><span>Причина</span>
+                <select name="reason" required>{% for key, name in report_reasons.items() %}<option value="{{ key }}">{{ name }}</option>{% endfor %}</select>
+              </label>
+              <label class="field"><span>Подробности (необязательно)</span><textarea name="text" rows="2" maxlength="1000"></textarea></label>
+              <button class="btn btn--soft">Отправить жалобу</button>
+            </form>
+          </details>
+          {% endif %}
         </div>
         {% endif %}
       </div>

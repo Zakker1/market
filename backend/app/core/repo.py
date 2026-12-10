@@ -20,6 +20,7 @@ from .db import (
     CategoryRow,
     ListingEventRow,
     ListingRow,
+    ModerationCaseRow,
     PhotoRow,
     PriceHistoryRow,
     SessionLocal,
@@ -28,7 +29,17 @@ from .db import (
     engine,
     utcnow,
 )
-from .models import Account, Category, Direction, Listing, ListingEvent, ListingStatus, Photo, PricePoint
+from .models import (
+    Account,
+    Category,
+    Direction,
+    Listing,
+    ListingEvent,
+    ListingStatus,
+    ModerationCase,
+    Photo,
+    PricePoint,
+)
 
 CITIES = seed.CITIES
 SMS_CODE_TTL = timedelta(minutes=5)
@@ -247,7 +258,8 @@ def listings_of(owner_id: str) -> list[Listing]:
 # ---------- accounts, sessions, SMS codes ----------
 
 def _account(r: AccountRow) -> Account:
-    return Account(id=r.id, phone=r.phone, name=r.name, city=r.city, seller_type=r.seller_type, created_at=r.created_at)
+    return Account(id=r.id, phone=r.phone, name=r.name, city=r.city, seller_type=r.seller_type, role=r.role,
+                   created_at=r.created_at)
 
 
 def get_or_create_account(phone: str) -> Account:
@@ -310,3 +322,81 @@ def check_sms_code(phone: str, code: str) -> bool:
             return True
         r.attempts += 1
         return False
+
+
+# ---------- moderation ----------
+
+def _case(r: ModerationCaseRow) -> ModerationCase:
+    return ModerationCase(id=r.id, listing_id=r.listing_id, kind=r.kind, status=r.status, reasons=list(r.reasons or []),
+                          text=r.text, reporter_id=r.reporter_id, decision=r.decision, note=r.note,
+                          resolver_id=r.resolver_id, created_at=r.created_at, resolved_at=r.resolved_at)
+
+
+def open_case(listing_id: str, kind: str, reasons: list[str], text: str = "", reporter_id: str | None = None,
+              status: str = "open", decision: str | None = None) -> ModerationCase:
+    with SessionLocal.begin() as s:
+        r = ModerationCaseRow(listing_id=listing_id, kind=kind, reasons=reasons, text=text, reporter_id=reporter_id,
+                              status=status, decision=decision, resolved_at=utcnow() if status == "resolved" else None)
+        s.add(r)
+        s.flush()
+        return _case(r)
+
+
+def cases(*, status: str | None = None, listing_id: str | None = None, kind: str | None = None,
+          reporter_id: str | None = None) -> list[ModerationCase]:
+    q = select(ModerationCaseRow).order_by(ModerationCaseRow.id)
+    if status:
+        q = q.where(ModerationCaseRow.status == status)
+    if listing_id:
+        q = q.where(ModerationCaseRow.listing_id == listing_id)
+    if kind:
+        q = q.where(ModerationCaseRow.kind == kind)
+    if reporter_id:
+        q = q.where(ModerationCaseRow.reporter_id == reporter_id)
+    with SessionLocal() as s:
+        return [_case(r) for r in s.scalars(q)]
+
+
+def case_by_id(case_id: int) -> ModerationCase | None:
+    with SessionLocal() as s:
+        r = s.get(ModerationCaseRow, case_id)
+        return _case(r) if r else None
+
+
+def resolve_cases(listing_id: str, decision: str, note: str, resolver_id: str | None,
+                  only_id: int | None = None) -> int:
+    """Close the open cases of a listing (or one case) with the same decision."""
+    q = select(ModerationCaseRow).where(ModerationCaseRow.listing_id == listing_id, ModerationCaseRow.status == "open")
+    if only_id is not None:
+        q = q.where(ModerationCaseRow.id == only_id)
+    with SessionLocal.begin() as s:
+        rows = list(s.scalars(q))
+        for r in rows:
+            r.status, r.decision, r.note, r.resolver_id, r.resolved_at = "resolved", decision, note, resolver_id, utcnow()
+        return len(rows)
+
+
+def owner_titles(owner_id: str, exclude_id: str) -> list[tuple[str, str]]:
+    """(id, title) of the owner's live listings, for the duplicate check."""
+    live = [ListingStatus.active.value, ListingStatus.reserved.value, ListingStatus.pending.value]
+    with SessionLocal() as s:
+        rows = s.execute(select(ListingRow.id, ListingRow.title).where(
+            ListingRow.owner_id == owner_id, ListingRow.id != exclude_id, ListingRow.status.in_(live)))
+        return [(i, t) for i, t in rows]
+
+
+def category_prices(category: str, direction: str) -> list[Decimal]:
+    with SessionLocal() as s:
+        return list(s.scalars(select(ListingRow.price).where(
+            ListingRow.category == category, ListingRow.direction == direction,
+            ListingRow.status.in_([ListingStatus.active.value, ListingStatus.reserved.value]), ListingRow.price > 0)))
+
+
+def set_role(phone: str, role: str) -> Account | None:
+    with SessionLocal.begin() as s:
+        r = s.scalar(select(AccountRow).where(AccountRow.phone == phone))
+        if r is None:
+            return None
+        r.role = role
+        s.flush()
+        return _account(r)

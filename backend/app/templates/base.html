@@ -30,6 +30,7 @@
       <a href="/catalog" class="{% if request.url.path == '/catalog' %}is-on{% endif %}">Каталог</a>
       <a href="/bot" class="{% if request.url.path == '/bot' %}is-on{% endif %}">{{ icon("bot") }} Умный поиск</a>
       {% if user %}
+        {% if user.role in ("moderator", "admin") %}<a href="/moderation" class="{% if request.url.path == '/moderation' %}is-on{% endif %}">Модерация</a>{% endif %}
         <a href="/profile" class="top__user">{{ icon("user") }} {{ user.name or "Профиль" }}</a>
       {% else %}
         <a href="/login">Войти</a>

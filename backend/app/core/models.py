@@ -23,6 +23,8 @@ class ListingStatus(str, Enum):
     reserved = "reserved"
     sold = "sold"
     archived = "archived"
+    pending = "pending"    # waiting for a moderator
+    rejected = "rejected"  # refused by moderation; the owner may edit or appeal
 
 
 class Condition(str, Enum):
@@ -104,6 +106,7 @@ class Account(BaseModel):
     name: str = ""
     city: str = "Алматы"
     seller_type: SellerType = SellerType.private
+    role: str = "user"  # user | moderator | admin
     created_at: datetime
 
 
@@ -124,3 +127,20 @@ class Match(BaseModel):
     total_price: Decimal
     reason: str
     confidence: float
+
+
+class ModerationCase(BaseModel):
+    """A moderation case: an automatic check that needs a person, a user report or an appeal."""
+
+    id: int
+    listing_id: str
+    kind: str  # auto | report | appeal
+    status: str  # open | resolved
+    reasons: list[str] = Field(default_factory=list)
+    text: str = ""
+    reporter_id: str | None = None
+    decision: str | None = None  # approve | reject | dismiss
+    note: str = ""
+    resolver_id: str | None = None
+    created_at: datetime
+    resolved_at: datetime | None = None

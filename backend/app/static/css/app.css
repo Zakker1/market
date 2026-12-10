@@ -483,6 +483,25 @@ p { margin: 0; }
 .bulk__bar select { min-width: 180px; }
 .bulk__all { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
 .pick { position: relative; }
+.status--pending { background: #fff3d6; color: var(--amber); }
+.status--rejected { background: #fde8e8; color: #b42318; }
+.modinfo { display: grid; gap: 8px; margin: 4px 0 14px; padding: 14px 16px; border-radius: 16px; background: #fff3d6; }
+.modinfo--rejected { background: #fde8e8; }
+.modinfo ul { margin: 0; padding-left: 18px; }
+.report { margin-top: 12px; }
+.report summary { cursor: pointer; color: var(--muted); font-size: 14px; font-weight: 700; }
+.report .form { margin-top: 10px; }
+.modq { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.modq__item { display: grid; gap: 8px; align-content: start; }
+.modq__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.modq__kind { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: var(--bg); }
+.modq__kind--report { background: #fde8e8; color: #b42318; }
+.modq__kind--appeal { background: #ece6ff; color: var(--violet); }
+.modq__title { font-weight: 800; font-size: 17px; color: var(--text); }
+.modq__reasons { margin: 0; padding-left: 18px; font-size: 14px; }
+.modq__text { margin: 0; padding: 10px 12px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 8px; font-size: 14px; }
+.modq__desc { margin: 0; font-size: 14px; color: var(--muted); }
+.modq__form { display: grid; gap: 8px; }
 .pick__box { position: absolute; z-index: 3; top: 12px; right: 52px; width: 22px; height: 22px; accent-color: var(--sky); cursor: pointer; }
 .detail__actions { display: grid; gap: 8px; }
 .detail__row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

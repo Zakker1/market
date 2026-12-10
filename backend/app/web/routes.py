@@ -18,6 +18,7 @@ from ..core.config import settings
 from ..core.models import Account, Condition, Direction, ListingStatus, MatchType
 from ..modules import auth, bot
 from ..modules import listings as lst
+from ..modules import moderation as mod
 from ..modules.listings import ListingIn, attach_photo, create_listing, read_limited
 from ..modules.search import SORTS, search_listings
 
@@ -136,9 +137,79 @@ def listing_page(request: Request, listing_id: str):
     listing = lst.visible_listing(listing_id, user)  # 404 for someone else's draft
     is_owner = bool(user and listing.owner_id == user.id)
     similar = [x for x in search_listings(category=listing.category) if x.id != listing.id][:4]
+    moderation_info = None
+    if is_owner and listing.status.value in ("pending", "rejected"):
+        moderation_info = {
+            "reasons": mod.reasons_for(listing.id),
+            "appeal_open": bool(repo.cases(listing_id=listing.id, kind="appeal", status="open")),
+        }
+    can_report = bool(user and not is_owner and listing.status.value in ("active", "reserved"))
     return render(request, "listing.html", listing=listing, similar=similar, is_owner=is_owner,
                   history=repo.events_of(listing.id)[-12:][::-1] if is_owner else [],
+                  moderation=moderation_info, can_report=can_report, report_reasons=mod.REPORT_REASONS,
                   category=repo.category_by_slug(listing.category))
+
+
+@router.post("/listing/{listing_id}/report")
+def listing_report(request: Request, listing_id: str, reason: str = Form(...), text: str = Form("")):
+    user = user_of(request)
+    if not user:
+        return RedirectResponse(f"/login?next=/listing/{listing_id}", status_code=303)
+    try:
+        mod.report(lst.visible_listing(listing_id, user), user, mod.ReportIn(reason=reason, text=text[:1000]))
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise
+        return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}", status_code=303)
+    return RedirectResponse(f"/listing/{listing_id}?reported=1", status_code=303)
+
+
+@router.post("/listing/{listing_id}/appeal")
+def listing_appeal(request: Request, listing_id: str, text: str = Form("")):
+    user = user_of(request)
+    if not user:
+        return RedirectResponse(f"/login?next=/listing/{listing_id}", status_code=303)
+    try:
+        body = mod.AppealIn(text=text.strip()[:2000])
+    except ValidationError:
+        return RedirectResponse(f"/listing/{listing_id}?err={quote('Опишите ситуацию: минимум 10 символов')}",
+                                status_code=303)
+    try:
+        mod.appeal(lst.owned(listing_id, user), user, body)
+    except HTTPException as exc:
+        if exc.status_code in (403, 404):
+            raise
+        return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}", status_code=303)
+    return RedirectResponse(f"/listing/{listing_id}?appealed=1", status_code=303)
+
+
+CASE_KINDS = {"auto": "Автопроверка", "report": "Жалоба", "appeal": "Апелляция"}
+
+
+@router.get("/moderation", response_class=HTMLResponse)
+def moderation_page(request: Request):
+    user = user_of(request)
+    if not user:
+        return RedirectResponse("/login?next=/moderation", status_code=303)
+    if user.role not in ("moderator", "admin"):
+        raise HTTPException(404)
+    items = [(c, repo.listing_by_id(c.listing_id)) for c in repo.cases(status="open")]
+    return render(request, "moderation.html", items=[(c, x) for c, x in items if x], kinds=CASE_KINDS)
+
+
+@router.post("/moderation/{case_id}")
+def moderation_resolve(request: Request, case_id: int, decision: str = Form(...), note: str = Form("")):
+    user = user_of(request)
+    if not user or user.role not in ("moderator", "admin"):
+        raise HTTPException(404)
+    case = repo.case_by_id(case_id)
+    if case is None or decision not in ("approve", "reject", "dismiss"):
+        raise HTTPException(404)
+    try:
+        mod.resolve(case, mod.ResolveIn(decision=decision, note=note[:1000]), user)
+    except HTTPException as exc:
+        return RedirectResponse(f"/moderation?err={quote(str(exc.detail))}", status_code=303)
+    return RedirectResponse("/moderation?done=1", status_code=303)
 
 
 # Buttons on the owner's listing page: action name -> target status (None: special action).

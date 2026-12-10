@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi.testclient import TestClient
 
 from app.core.models import MatchType
@@ -85,7 +87,7 @@ def _png(size=(40, 30), color=(200, 30, 30)) -> bytes:
 
 
 def _own_listing(token: str) -> str:
-    body = {"direction": "sale", "title": "Тестовый стул", "description": "", "category": "furniture",
+    body = {"direction": "sale", "title": f"Тестовый стул {uuid.uuid4().hex[:6]}", "description": "", "category": "furniture",
             "price": 5000, "city": "Алматы"}
     r = client.post(f"{API}/listings", json=body, headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 201
@@ -136,7 +138,7 @@ def test_web_post_form_with_photos():
 # ---------- statuses, reserve, history (ТЗ ADV-003..ADV-005) ----------
 
 def _new(token: str, direction: str = "sale") -> dict:
-    body = {"direction": direction, "title": f"Лот {direction}", "description": "", "category": "furniture",
+    body = {"direction": direction, "title": f"Лот {direction} {uuid.uuid4().hex[:6]}", "description": "", "category": "furniture",
             "price": 10000, "city": "Астана"}
     r = client.post(f"{API}/listings", json=body, headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 201, r.text
@@ -241,3 +243,131 @@ def test_web_owner_actions_and_profile_tabs():
     finally:
         client.cookies.clear()
     assert "Управление объявлением" not in client.get(f"/listing/{lid}").text
+
+
+# ---------- moderation (ТЗ MOD-001, MOD-002) ----------
+
+def login_as(phone: str) -> str:
+    client.post(f"{API}/auth/start", json={"phone": phone})
+    r = client.post(f"{API}/auth/verify", json={"phone": phone, "code": "1234"})
+    assert r.status_code == 200
+    return r.json()["token"]
+
+
+def _post(token: str, **fields) -> dict:
+    body = {"direction": "sale", "title": f"Товар {uuid.uuid4().hex[:6]}", "description": "", "category": "other",
+            "price": 10000, "city": "Алматы"} | fields
+    r = client.post(f"{API}/listings", json=body, headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_auto_moderation_decisions():
+    token = login_as("+77010000002")
+    auth = {"Authorization": f"Bearer {token}"}
+    assert _post(token)["status"] == "active"
+    rejected = _post(token, description="Продам травмат, без документов")
+    assert rejected["status"] == "rejected"
+    pending = _post(token, description="Только предоплата, пишите в whatsapp +7 701 123 45 67")
+    assert pending["status"] == "pending"
+    assert client.get(f"{API}/listings/{pending['id']}").status_code == 404  # hidden from others
+    info = client.get(f"{API}/listings/{pending['id']}/moderation", headers=auth).json()
+    assert "Просьба о предоплате" in info["reasons"] and any("Телефон" in r for r in info["reasons"])
+    title = f"Кот британец {uuid.uuid4().hex[:4]}"
+    assert _post(token, category="pets", title=title)["status"] == "pending"  # sensitive category
+    dup = _post(token, title="Одинаковый заголовок")
+    assert dup["status"] == "active"
+    assert _post(token, title="Одинаковый  заголовок!")["status"] == "pending"  # duplicate of own listing
+
+
+def test_edit_fixes_rejection_and_appeal_goes_to_moderator():
+    from app.core import repo
+
+    token = login_as("+77010000003")
+    auth = {"Authorization": f"Bearer {token}"}
+    bad = _post(token, description="фальшивые купюры")
+    assert bad["status"] == "rejected"
+    r = client.patch(f"{API}/listings/{bad['id']}", json={"description": "Сувенирные открытки"}, headers=auth)
+    assert r.json()["status"] == "active"
+    r = client.patch(f"{API}/listings/{bad['id']}", json={"description": "А вот поддельные часы"}, headers=auth)
+    assert r.json()["status"] == "rejected"
+
+    short = client.post(f"{API}/listings/{bad['id']}/appeal", json={"text": "нет"}, headers=auth)
+    assert short.status_code == 422
+    r = client.post(f"{API}/listings/{bad['id']}/appeal", json={"text": "Это реплика, так и написано в описании"},
+                    headers=auth)
+    assert r.status_code == 201 and r.json()["kind"] == "appeal"
+    assert client.post(f"{API}/listings/{bad['id']}/appeal", json={"text": "Ещё раз прошу проверить"},
+                       headers=auth).status_code == 409
+
+    mod_token = login_as("+77010000009")
+    mod_auth = {"Authorization": f"Bearer {mod_token}"}
+    assert client.get(f"{API}/moderation/queue", headers=mod_auth).status_code == 403
+    repo.set_role("+77010000009", "moderator")
+    queue = client.get(f"{API}/moderation/queue", headers=mod_auth).json()
+    case = next(i["case"] for i in queue if i["listing"]["id"] == bad["id"])
+    r = client.post(f"{API}/moderation/cases/{case['id']}/resolve", json={"decision": "approve", "note": "Реплика"},
+                    headers=mod_auth)
+    assert r.json()["decision"] == "approve"
+    assert client.get(f"{API}/listings/{bad['id']}").json()["status"] == "active"
+    kinds = [e["kind"] for e in client.get(f"{API}/listings/{bad['id']}/history", headers=auth).json()]
+    assert kinds.count("moderation") >= 3
+
+
+def test_three_reports_hide_listing_until_moderator_decides():
+    from app.core import repo
+
+    seller = login_as("+77010000004")
+    listing = _post(seller)
+    reporters = [login_as(f"+7701000001{i}") for i in range(3)]
+    for i, token in enumerate(reporters):
+        auth = {"Authorization": f"Bearer {token}"}
+        r = client.post(f"{API}/listings/{listing['id']}/report", json={"reason": "fraud", "text": "Просит предоплату"},
+                        headers=auth)
+        if i == 0:
+            assert client.post(f"{API}/listings/{listing['id']}/report", json={"reason": "fraud"},
+                               headers=auth).status_code == 409  # one report per person
+        assert r.status_code == 201
+    assert client.get(f"{API}/listings/{listing['id']}").status_code == 404  # hidden after 3 reports
+    seller_auth = {"Authorization": f"Bearer {seller}"}
+    assert client.post(f"{API}/listings/{listing['id']}/report", json={"reason": "fraud"},
+                       headers=seller_auth).status_code in (404, 409)
+
+    repo.set_role("+77010000009", "moderator")
+    mod_auth = {"Authorization": f"Bearer {login_as('+77010000009')}"}
+    cases = [i["case"] for i in client.get(f"{API}/moderation/queue", headers=mod_auth).json()
+             if i["listing"]["id"] == listing["id"]]
+    assert len(cases) == 3
+    for c in cases:
+        client.post(f"{API}/moderation/cases/{c['id']}/resolve", json={"decision": "dismiss"}, headers=mod_auth)
+    assert client.get(f"{API}/listings/{listing['id']}").json()["status"] == "active"
+
+
+def test_web_moderation_page_and_report_form():
+    from app.core import repo
+
+    seller = login_as("+77010000005")
+    listing = _post(seller, description="Предоплата обязательна")
+    buyer = login_as("+77010000006")
+    client.cookies.set("sauda_session", seller)
+    try:
+        page = client.get(f"/listing/{listing['id']}").text
+        assert "Объявление проверяет модератор" in page and "Просьба о предоплате" in page
+        assert client.get("/moderation").status_code == 404  # not a moderator
+    finally:
+        client.cookies.clear()
+    clean = _post(seller)
+    client.cookies.set("sauda_session", buyer)
+    try:
+        assert "Пожаловаться" in client.get(f"/listing/{clean['id']}").text
+        r = client.post(f"/listing/{clean['id']}/report", data={"reason": "sold"}, follow_redirects=False)
+        assert "reported=1" in r.headers["location"]
+    finally:
+        client.cookies.clear()
+    repo.set_role("+77010000006", "moderator")
+    client.cookies.set("sauda_session", buyer)
+    try:
+        page = client.get("/moderation").text
+        assert "Очередь модерации" in page and listing["title"] in page
+    finally:
+        client.cookies.clear()

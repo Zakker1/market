@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon with context %}
+{% block title %}Модерация · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="section__head reveal"><h1>Очередь модерации</h1><span class="muted">Открытых кейсов: {{ items|length }}</span></div>
+  {% if request.query_params.get("done") %}<div class="toast toast--in">{{ icon("check") }} Решение сохранено</div>{% endif %}
+  {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
+  {% if not items %}
+  <div class="empty reveal"><span class="empty__ic">{{ icon("check") }}</span><h2>Очередь пуста</h2><p>Новые кейсы появятся здесь.</p></div>
+  {% endif %}
+  <div class="modq">
+    {% for case, x in items %}
+    <article class="panel modq__item reveal">
+      <div class="modq__head">
+        <span class="modq__kind modq__kind--{{ case.kind }}">{{ kinds[case.kind] }}</span>
+        <span class="muted small">№ {{ case.id }} · {{ case.created_at|local }}</span>
+      </div>
+      <a class="modq__title" href="/listing/{{ x.id }}" target="_blank" rel="noopener">{{ x.title }}</a>
+      <p class="muted small">{{ x.price|money }} · {{ x.city }} · {{ status_names[x.status.value] }}</p>
+      {% if case.reasons %}<ul class="modq__reasons">{% for r in case.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+      {% if case.text %}<blockquote class="modq__text">{{ case.text }}</blockquote>{% endif %}
+      <p class="modq__desc">{{ x.description[:400] }}</p>
+      <form method="post" action="/moderation/{{ case.id }}" class="modq__form">
+        <input name="note" maxlength="1000" placeholder="Комментарий к решению">
+        <div class="owner__btns">
+          <button class="btn btn--accent" name="decision" value="approve">Одобрить</button>
+          <button class="btn btn--soft" name="decision" value="reject">Отклонить</button>
+          {% if case.kind == "report" %}<button class="btn btn--ghost-dark" name="decision" value="dismiss">Жалоба необоснованна</button>{% endif %}
+        </div>
+      </form>
+    </article>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
