@@ -18,6 +18,7 @@
 <a class="card reveal" href="/listing/{{ item.id }}">
   {{ thumb(item) }}
   <span class="badge badge--{{ item.direction.value }}">{{ directions[item.direction][0] }}</span>
+  {% if item.status.value != "active" %}<span class="card__status status--{{ item.status.value }}">{{ status_names[item.status.value] }}</span>{% endif %}
   <button class="card__fav" type="button" aria-label="В избранное" data-fav>{{ icon("heart") }}</button>
   <div class="card__body">
     <div class="card__price">

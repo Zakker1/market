@@ -24,7 +24,7 @@ SMS не отправляются: в режиме разработки код �
 cd backend
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\uvicorn app.main:app --reload --port 8010
+.venv\Scripts\uvicorn app.main:app --reload --reload-dir app --port 8010
 ```
 
 - Сайт: http://localhost:8010

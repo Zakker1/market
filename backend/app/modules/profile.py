@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from ..core import repo
-from ..core.models import Account, SellerType
+from ..core.models import Account, Listing, SellerType
 from .auth import current_account
 
 router = APIRouter(prefix="/profile", tags=["profile"])
@@ -30,3 +30,9 @@ def update_me(body: ProfileUpdate, account: Account = Depends(current_account)):
     if "name" in data:
         data["name"] = data["name"].strip()[:60]
     return repo.update_account(account.id, **data) if data else account
+
+
+@router.get("/me/listings", response_model=list[Listing])
+def my_listings(account: Account = Depends(current_account)):
+    """All of the user's listings in every status, newest first (for "My listings" in the app)."""
+    return repo.listings_of(account.id)

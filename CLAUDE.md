@@ -17,7 +17,7 @@
   один раз в конце сессии работы и записывай результат в журнал.
 
 ## Стек
-- backend/: Python 3.12, FastAPI. Запуск: `backend\.venv\Scripts\uvicorn app.main:app --port 8010 --reload`.
+- backend/: Python 3.12, FastAPI. Запуск: `backend\.venv\Scripts\uvicorn app.main:app --port 8010 --reload --reload-dir app`.
   Тесты: `backend\.venv\Scripts\python -m pytest -q`.
 - mobile/: Flutter (SDK в `C:\Users\DEVELOPER\flutter`). Запуск в браузере: `flutter run -d chrome`.
 - Пользователь пишет по-русски, отвечать по-русски.

@@ -15,7 +15,8 @@ class ListingScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final x = listing;
     final cat = Api.instance.categoryBySlug(x.category);
-    final statusText = {'active': 'Активно', 'reserved': 'Зарезервировано', 'sold': 'Продано'}[x.status] ?? x.status;
+    final statusText = (statusLabels[x.status] ?? x.status) +
+        (x.status == 'reserved' && x.reservedUntil != null ? ' до ${shortDate(x.reservedUntil!)}' : '');
     return Scaffold(
       body: CustomScrollView(slivers: [
         SliverAppBar(

@@ -1,0 +1,136 @@
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+/// "My listings": every status in tabs, with the actions the backend allows
+/// (reserve for 72 h with one extension, sold, archive, restore, publish a draft, copy).
+class MyListingsScreen extends StatefulWidget {
+  const MyListingsScreen({super.key});
+
+  @override
+  State<MyListingsScreen> createState() => _MyListingsScreenState();
+}
+
+class _MyListingsScreenState extends State<MyListingsScreen> {
+  static const _tabs = ['active', 'reserved', 'sold', 'draft', 'archived'];
+  late Future<List<Listing>> _future = Api.instance.myListings();
+  String _tab = 'active';
+
+  void _reload() => setState(() => _future = Api.instance.myListings());
+
+  Future<void> _run(Future<Listing> Function() action, String done) async {
+    try {
+      final result = await action();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+      if (result.status != _tab) setState(() => _tab = result.status);
+      _reload();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  List<(String, String, Future<Listing> Function())> _actions(Listing x) {
+    final api = Api.instance;
+    return [
+      if (x.status == 'draft') ('Опубликовать', 'Опубликовано', () => api.setStatus(x.id, 'active')),
+      if (x.status == 'active' && x.direction == 'sale')
+        ('Зарезервировать на 72 ч', 'Зарезервировано', () => api.setStatus(x.id, 'reserved')),
+      if (x.status == 'reserved' && !x.reserveExtended)
+        ('Продлить резерв на 72 ч', 'Резерв продлён', () => api.extendReserve(x.id)),
+      if (x.status == 'reserved') ('Снять резерв', 'Резерв снят', () => api.setStatus(x.id, 'active')),
+      if (x.status == 'active' || x.status == 'reserved') ('Продано', 'Отмечено как продано', () => api.setStatus(x.id, 'sold')),
+      if (x.status == 'sold') ('Вернуть в продажу', 'Снова активно', () => api.setStatus(x.id, 'active')),
+      if (x.status == 'archived') ('Восстановить', 'Восстановлено', () => api.setStatus(x.id, 'active')),
+      if (x.status != 'archived') ('В архив', 'Перенесено в архив', () => api.setStatus(x.id, 'archived')),
+      ('Копировать в черновик', 'Копия сохранена в черновиках', () => api.copyListing(x.id)),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Мои объявления')),
+      body: FutureBuilder<List<Listing>>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.hasError) return ErrorView(error: snap.error!, onRetry: _reload);
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          final all = snap.data!;
+          final shown = all.where((x) => x.status == _tab).toList();
+          return Column(children: [
+            SizedBox(
+              height: 56,
+              child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), children: [
+                for (final t in _tabs)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text('${statusLabels[t]} ${all.where((x) => x.status == t).length}'),
+                      selected: _tab == t,
+                      onSelected: (_) => setState(() => _tab = t),
+                    ),
+                  ),
+              ]),
+            ),
+            Expanded(
+              child: shown.isEmpty
+                  ? EmptyView(icon: Icons.inventory_2_outlined, title: 'Здесь пусто', text: 'Объявлений со статусом «${statusLabels[_tab]}» нет.')
+                  : RefreshIndicator(
+                      onRefresh: () async => _reload(),
+                      child: ListView.separated(
+                        padding: const EdgeInsets.all(12),
+                        itemCount: shown.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, i) => _tile(shown[i]),
+                      ),
+                    ),
+            ),
+          ]);
+        },
+      ),
+    );
+  }
+
+  Widget _tile(Listing x) {
+    final note = switch (x.status) {
+      'reserved' when x.reservedUntil != null => 'Резерв до ${shortDate(x.reservedUntil!)}${x.reserveExtended ? ' (продлён)' : ''}',
+      'active' when x.expiresAt != null => 'Запрос активен до ${shortDate(x.expiresAt!)}',
+      _ => ago(x.createdAt),
+    };
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => openListing(context, x),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(children: [
+            SizedBox(width: 84, height: 64, child: ListingThumb(listing: x, radius: 12, iconSize: 26)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(priceLabel(x), style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(note, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+              ]),
+            ),
+            PopupMenuButton<int>(
+              tooltip: 'Действия',
+              itemBuilder: (_) => [
+                for (final (i, a) in _actions(x).indexed) PopupMenuItem(value: i, child: Text(a.$1)),
+              ],
+              onSelected: (i) {
+                final a = _actions(x)[i];
+                _run(a.$3, a.$2);
+              },
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}

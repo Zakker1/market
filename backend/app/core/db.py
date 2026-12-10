@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, Numeric, String, Text, TypeDecorator, create_engine
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, Numeric, String, Text, TypeDecorator, create_engine, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
 from .config import settings
@@ -96,6 +96,13 @@ class ListingRow(Base):
     hue: Mapped[int] = mapped_column(Integer, default=210)
     exchange_for: Mapped[str | None] = mapped_column(String(200), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow, index=True)
+    updated_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    # Reserve lasts 72 h and may be extended once; buy/exchange requests expire after 72 h (concept 3.3, 4).
+    reserved_until: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True, index=True)
+    reserve_extended: Mapped[bool] = mapped_column(default=False, server_default=false())
+    expires_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True, index=True)
+    archived_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    copied_from: Mapped[str | None] = mapped_column(String(16), nullable=True)
     price_history: Mapped[list[PriceHistoryRow]] = relationship(
         back_populates="listing", order_by="PriceHistoryRow.id", cascade="all, delete-orphan", lazy="selectin")
     photos: Mapped[list[PhotoRow]] = relationship(
@@ -123,3 +130,18 @@ class PhotoRow(Base):
     thumb_key: Mapped[str] = mapped_column(String(200))
     position: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+
+
+class ListingEventRow(Base):
+    """Append-only change history of a listing: who changed what and when (concept 3.3, design 6.5).
+
+    actor_id is None for system actions such as an expired reserve.
+    """
+
+    __tablename__ = "listing_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    listing_id: Mapped[str] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), index=True)
+    at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+    actor_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    kind: Mapped[str] = mapped_column(String(24))
+    data: Mapped[dict] = mapped_column(JSON, default=dict)

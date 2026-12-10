@@ -81,6 +81,9 @@ const matchLabels = {
 };
 
 const directionLabels = {'sale': 'Продажа', 'buy': 'Покупка', 'exchange': 'Обмен'};
+const statusLabels = {
+  'active': 'Активно', 'reserved': 'Зарезервировано', 'sold': 'Продано', 'draft': 'Черновик', 'archived': 'В архиве',
+};
 
 const categoryIcons = <String, IconData>{
   'cpu': Icons.memory,

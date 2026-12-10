@@ -4,6 +4,7 @@ import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'login_screen.dart';
+import 'my_listings_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -77,7 +78,13 @@ class _ProfileViewState extends State<_ProfileView> {
         Text(a.name.isEmpty ? 'Новый пользователь' : a.name,
             textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         Text('$masked · ${a.city}', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
+        FilledButton.tonalIcon(
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyListingsScreen())),
+          icon: const Icon(Icons.inventory_2_outlined),
+          label: const Text('Мои объявления'),
+        ),
+        const SizedBox(height: 16),
         TextField(controller: _name, maxLength: 60, decoration: const InputDecoration(labelText: 'Имя')),
         FutureBuilder(
           future: Api.instance.cities(),

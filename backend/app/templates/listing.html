@@ -3,6 +3,16 @@
 {% block title %}{{ listing.title }} · {{ app_name }}{% endblock %}
 {% block content %}
 <div class="wrap">
+  {% if request.query_params.get("err") %}
+  <div class="toast toast--err reveal">{{ request.query_params.get("err") }}</div>
+  {% elif request.query_params.get("done") %}
+  <div class="toast reveal">{{ icon("check") }} Готово. Статус: {{ status_names[listing.status.value] }}.</div>
+  {% elif request.query_params.get("copied") %}
+  <div class="toast reveal">{{ icon("check") }} Копия сохранена как черновик. Проверьте её и опубликуйте.</div>
+  {% endif %}
+  {% if listing.status.value in ("sold", "archived") and not is_owner %}
+  <div class="toast toast--muted reveal">Объявление {{ "продано" if listing.status.value == "sold" else "в архиве" }} и больше не доступно для покупки.</div>
+  {% endif %}
   {% if request.query_params.get("new") %}
   <div class="toast reveal">{{ icon("check") }} Объявление опубликовано. После модерации оно появится в поиске бота.
     {% if request.query_params.get("skipped") %}Часть фото не подошла по формату или размеру.{% endif %}</div>
@@ -33,7 +43,26 @@
           <span>{{ listing.created_at|ago }}</span>
           <span>№ {{ listing.id }}</span>
         </div>
-        <div class="detail__status status--{{ listing.status.value }}">{{ {"active":"Активно","reserved":"Зарезервировано","sold":"Продано","draft":"Черновик","archived":"В архиве"}[listing.status.value] }}</div>
+        <div class="detail__status status--{{ listing.status.value }}">{{ status_names[listing.status.value] }}{% if listing.status.value == "reserved" and listing.reserved_until %} до {{ listing.reserved_until|local }}{% endif %}</div>
+        {% if listing.expires_at and listing.status.value == "active" and listing.direction.value != "sale" %}<p class="muted small">Запрос активен до {{ listing.expires_at|local }}</p>{% endif %}
+        {% if is_owner %}
+        <form method="post" action="/listing/{{ listing.id }}/action" class="owner">
+          <b class="owner__title">Управление объявлением</b>
+          <div class="owner__btns">
+          {% set st = listing.status.value %}
+          {% if st == "draft" %}<button class="btn btn--accent" name="action" value="publish">Опубликовать</button>{% endif %}
+          {% if st == "active" and listing.direction.value == "sale" %}<button class="btn btn--soft" name="action" value="reserve">Зарезервировать на 72 ч</button>{% endif %}
+          {% if st == "reserved" and not listing.reserve_extended %}<button class="btn btn--soft" name="action" value="extend">Продлить резерв на 72 ч</button>{% endif %}
+          {% if st == "reserved" %}<button class="btn btn--soft" name="action" value="activate">Снять резерв</button>{% endif %}
+          {% if st in ("active", "reserved") %}<button class="btn btn--soft" name="action" value="sold">Продано</button>{% endif %}
+          {% if st == "sold" %}<button class="btn btn--soft" name="action" value="activate">Вернуть в продажу</button>{% endif %}
+          {% if st == "archived" %}<button class="btn btn--accent" name="action" value="restore">Восстановить</button>{% endif %}
+          {% if st != "archived" %}<button class="btn btn--ghost-dark" name="action" value="archive">В архив</button>{% endif %}
+          <button class="btn btn--ghost-dark" name="action" value="copy">Копировать</button>
+          </div>
+          {% if st == "reserved" and listing.reserve_extended %}<p class="muted small">Резерв уже продлевался. После срока объявление само вернётся в «Активно».</p>{% endif %}
+        </form>
+        {% else %}
         <div class="detail__actions">
           <button class="btn btn--accent btn--lg btn--block" type="button" data-soon>{{ icon("chat") }} Написать {{ "покупателю" if listing.direction.value == "buy" else "продавцу" }}</button>
           <div class="detail__row">
@@ -41,6 +70,7 @@
             <button class="btn btn--soft btn--block" type="button" data-soon>{{ icon("bell") }} Следить за ценой</button>
           </div>
         </div>
+        {% endif %}
       </div>
       <div class="panel seller">
         <span class="seller__ava" style="--h:{{ listing.hue }}">{{ listing.seller_name[:1] }}</span>
@@ -63,6 +93,17 @@
         <h2>Описание</h2>
         <p class="detail__desc">{{ listing.description }}</p>
       </section>
+      {% if history %}
+      <section class="panel reveal">
+        <h2>История изменений</h2>
+        <p class="muted small">Видна только вам.</p>
+        <ol class="history">
+          {% for e in history %}
+          <li><span>{{ e.at|local }}</span><b>{{ event_names.get(e.kind, e.kind) }}{% if e.kind == "status" %}: {{ status_names[e.data.get("from")] }} → {{ status_names[e.data.get("to")] }}{% elif e.kind == "price" %}: {{ e.data.get("from")|money }} → {{ e.data.get("to")|money }}{% elif e.kind == "edit" %}: {{ e.data.get("fields", {})|length }} пол.{% endif %}</b>{% if not e.actor_id %}<em>система</em>{% endif %}</li>
+          {% endfor %}
+        </ol>
+      </section>
+      {% endif %}
       {% if listing.direction.value == "sale" and listing.price_history %}
       <section class="panel reveal">
         <h2>История цены</h2>

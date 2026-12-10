@@ -4,6 +4,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from urllib.parse import quote
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -13,8 +15,9 @@ from starlette.datastructures import UploadFile  # request.form() returns the St
 
 from ..core import repo
 from ..core.config import settings
-from ..core.models import Account, Condition, Direction, MatchType
+from ..core.models import Account, Condition, Direction, ListingStatus, MatchType
 from ..modules import auth, bot
+from ..modules import listings as lst
 from ..modules.listings import ListingIn, attach_photo, create_listing, read_limited
 from ..modules.search import SORTS, search_listings
 
@@ -54,7 +57,22 @@ def ago(dt: datetime) -> str:
     return f"{minutes // (60 * 24)} дн назад"
 
 
+KZ_TIME = ZoneInfo("Asia/Almaty")
+
+
+def local_time(dt: datetime | None, fmt: str = "%d.%m.%Y %H:%M") -> str:
+    """Dates are stored in UTC and shown in Kazakhstan time."""
+    return dt.astimezone(KZ_TIME).strftime(fmt) if dt else ""
+
+
+EVENT_NAMES = {
+    "created": "Создано", "copied": "Создано копированием", "status": "Статус", "price": "Цена",
+    "edit": "Изменено", "reserve_extended": "Резерв продлён", "reserve_expired": "Резерв истёк",
+    "expired": "Срок запроса истёк", "photo_added": "Добавлено фото", "photo_removed": "Удалено фото",
+}
+
 templates.env.filters["money"] = money
+templates.env.filters["local"] = local_time
 templates.env.filters["ago"] = ago
 templates.env.globals.update(
     app_name=settings.app_name,
@@ -63,6 +81,8 @@ templates.env.globals.update(
     match_labels=MATCH_LABELS,
     category_by_slug=repo.category_by_slug,
     max_photos=settings.max_photos,
+    status_names={s.value: name for s, name in lst.STATUS_NAMES.items()},
+    event_names=EVENT_NAMES,
     max_photo_mb=settings.max_photo_mb,
 )
 
@@ -112,12 +132,44 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
 
 @router.get("/listing/{listing_id}", response_class=HTMLResponse)
 def listing_page(request: Request, listing_id: str):
-    listing = repo.listing_by_id(listing_id)
-    if not listing:
-        raise HTTPException(404)
+    user = user_of(request)
+    listing = lst.visible_listing(listing_id, user)  # 404 for someone else's draft
+    is_owner = bool(user and listing.owner_id == user.id)
     similar = [x for x in search_listings(category=listing.category) if x.id != listing.id][:4]
-    return render(request, "listing.html", listing=listing, similar=similar,
+    return render(request, "listing.html", listing=listing, similar=similar, is_owner=is_owner,
+                  history=repo.events_of(listing.id)[-12:][::-1] if is_owner else [],
                   category=repo.category_by_slug(listing.category))
+
+
+# Buttons on the owner's listing page: action name -> target status (None: special action).
+OWNER_ACTIONS = {
+    "publish": ListingStatus.active, "activate": ListingStatus.active, "restore": ListingStatus.active,
+    "reserve": ListingStatus.reserved, "sold": ListingStatus.sold, "archive": ListingStatus.archived,
+    "extend": None, "copy": None,
+}
+
+
+@router.post("/listing/{listing_id}/action")
+def listing_action(request: Request, listing_id: str, action: str = Form(...)):
+    user = user_of(request)
+    if not user:
+        return RedirectResponse(f"/login?next=/listing/{listing_id}", status_code=303)
+    if action not in OWNER_ACTIONS:
+        raise HTTPException(400)
+    try:
+        listing = lst.owned(listing_id, user)
+        if action == "copy":
+            copy = lst.copy_listing(listing, user)
+            return RedirectResponse(f"/listing/{copy.id}?copied=1", status_code=303)
+        if action == "extend":
+            lst.extend_reserve(listing, user.id)
+        else:
+            lst.change_status(listing, OWNER_ACTIONS[action], user.id)
+    except HTTPException as exc:
+        if exc.status_code in (403, 404):
+            raise
+        return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}", status_code=303)
+    return RedirectResponse(f"/listing/{listing_id}?done={action}", status_code=303)
 
 
 @router.get("/post", response_class=HTMLResponse)
@@ -217,7 +269,37 @@ def profile_page(request: Request):
     if not user:
         return RedirectResponse("/login?next=/profile", status_code=303)
     mine = repo.listings_of(user.id)
-    return render(request, "profile.html", mine=mine)
+    counts = {s.value: 0 for s in lst.STATUS_NAMES}
+    for x in mine:
+        counts[x.status.value] += 1
+    tab = request.query_params.get("tab", "active")
+    if tab not in counts:
+        tab = "active"
+    shown = [x for x in mine if x.status.value == tab]
+    return render(request, "profile.html", mine=shown, counts=counts, tab=tab)
+
+
+@router.post("/profile/bulk")
+async def profile_bulk(request: Request):
+    """Mass status change for the ticked listings (concept 3.2)."""
+    user = user_of(request)
+    if not user:
+        return RedirectResponse("/login?next=/profile", status_code=303)
+    form = await request.form()
+    ids = [str(v) for v in form.getlist("ids")][:100]
+    tab = str(form.get("tab", "active"))
+    try:
+        status = ListingStatus(str(form.get("status", "")))
+    except ValueError:
+        return RedirectResponse(f"/profile?tab={quote(tab)}", status_code=303)
+    done = failed = 0
+    for listing_id in dict.fromkeys(ids):
+        try:
+            lst.change_status(lst.owned(listing_id, user), status, user.id)
+            done += 1
+        except HTTPException:
+            failed += 1
+    return RedirectResponse(f"/profile?tab={quote(tab)}&bulk={done}&failed={failed}", status_code=303)
 
 
 @router.post("/profile", response_class=HTMLResponse)

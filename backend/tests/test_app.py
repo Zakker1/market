@@ -131,3 +131,113 @@ def test_web_post_form_with_photos():
     finally:
         client.cookies.clear()
     assert ".webp" in page.text and "Часть фото не подошла" in page.text
+
+
+# ---------- statuses, reserve, history (ТЗ ADV-003..ADV-005) ----------
+
+def _new(token: str, direction: str = "sale") -> dict:
+    body = {"direction": direction, "title": f"Лот {direction}", "description": "", "category": "furniture",
+            "price": 10000, "city": "Астана"}
+    r = client.post(f"{API}/listings", json=body, headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def _status(token: str, lid: str, status: str):
+    return client.patch(f"{API}/listings/{lid}/status", json={"status": status},
+                        headers={"Authorization": f"Bearer {token}"})
+
+
+def test_reserve_72h_with_one_extension():
+    from datetime import datetime, timedelta
+
+    token = login()
+    auth = {"Authorization": f"Bearer {token}"}
+    lid = _new(token)["id"]
+    r = _status(token, lid, "reserved")
+    assert r.status_code == 200
+    until = datetime.fromisoformat(r.json()["reserved_until"])
+    assert timedelta(hours=71, minutes=59) < until - datetime.fromisoformat(r.json()["updated_at"]) <= timedelta(hours=72)
+    r = client.post(f"{API}/listings/{lid}/reserve/extend", headers=auth)
+    assert r.status_code == 200 and r.json()["reserve_extended"] is True
+    assert datetime.fromisoformat(r.json()["reserved_until"]) - until == timedelta(hours=72)
+    assert client.post(f"{API}/listings/{lid}/reserve/extend", headers=auth).status_code == 409
+
+
+def test_reserve_expires_back_to_active_and_is_logged():
+    from datetime import UTC, datetime, timedelta
+
+    from app.core import repo
+
+    token = login()
+    lid = _new(token)["id"]
+    _status(token, lid, "reserved")
+    past = datetime.now(UTC) - timedelta(minutes=1)
+    repo.update_listing(lid, None, "test", {"reserved_until": past})
+    listing = client.get(f"{API}/listings/{lid}").json()
+    assert listing["status"] == "active" and listing["reserved_until"] is None
+    events = client.get(f"{API}/listings/{lid}/history", headers={"Authorization": f"Bearer {token}"}).json()
+    expired = [e for e in events if e["kind"] == "reserve_expired"]
+    assert expired and expired[0]["actor_id"] is None
+    assert datetime.fromisoformat(expired[0]["at"]) == past
+
+
+def test_buy_request_expires_into_archive():
+    from datetime import UTC, datetime, timedelta
+
+    from app.core import repo
+
+    token = login()
+    created = _new(token, "buy")
+    assert created["expires_at"] is not None
+    repo.update_listing(created["id"], None, "test", {"expires_at": datetime.now(UTC) - timedelta(seconds=1)})
+    assert client.get(f"{API}/listings/{created['id']}").json()["status"] == "archived"
+    ids = [x["id"] for x in client.get(f"{API}/search", params={"direction": "buy"}).json()]
+    assert created["id"] not in ids
+    assert _status(token, created["id"], "reserved").status_code == 409  # no reserve for requests
+    restored = _status(token, created["id"], "active").json()
+    assert restored["status"] == "active" and datetime.fromisoformat(restored["expires_at"]) > datetime.now(UTC)
+
+
+def test_transitions_copy_edit_and_bulk():
+    token = login()
+    auth = {"Authorization": f"Bearer {token}"}
+    lid = _new(token)["id"]
+    assert _status(token, lid, "archived").status_code == 200
+    assert _status(token, lid, "sold").status_code == 409  # restore first
+    assert client.patch(f"{API}/listings/{lid}", json={"title": "Новое"}, headers=auth).status_code == 409
+
+    copy = client.post(f"{API}/listings/{lid}/copy", headers=auth).json()
+    assert copy["status"] == "draft" and copy["copied_from"] == lid
+    assert client.get(f"{API}/listings/{copy['id']}").status_code == 404  # drafts are private
+    assert client.get(f"{API}/listings/{copy['id']}", headers=auth).status_code == 200
+    r = client.patch(f"{API}/listings/{copy['id']}", json={"title": "Стол дубовый", "city": "Алматы"}, headers=auth)
+    assert r.json()["title"] == "Стол дубовый"
+    events = client.get(f"{API}/listings/{copy['id']}/history", headers=auth).json()
+    assert [e["kind"] for e in events] == ["copied", "edit"]
+    assert events[1]["data"]["fields"]["city"] == ["Астана", "Алматы"]
+
+    foreign = next(x["id"] for x in client.get(f"{API}/search").json() if x["owner_id"] is None)
+    r = client.post(f"{API}/listings/bulk/status", json={"ids": [copy["id"], foreign], "status": "active"},
+                    headers=auth)
+    assert r.json()["updated"] == [copy["id"]] and foreign in r.json()["errors"]
+
+
+def test_web_owner_actions_and_profile_tabs():
+    token = login()
+    lid = _new(token)["id"]
+    client.cookies.set("sauda_session", token)
+    try:
+        page = client.get(f"/listing/{lid}").text
+        assert "Управление объявлением" in page
+        r = client.post(f"/listing/{lid}/action", data={"action": "reserve"}, follow_redirects=False)
+        assert r.status_code == 303
+        page = client.get(r.headers["location"]).text
+        assert "Зарезервировано до" in page and "История изменений" in page
+        assert lid in client.get("/profile?tab=reserved").text
+        r = client.post("/profile/bulk", data={"ids": [lid], "status": "sold", "tab": "reserved"},
+                        follow_redirects=False)
+        assert "bulk=1" in r.headers["location"]
+    finally:
+        client.cookies.clear()
+    assert "Управление объявлением" not in client.get(f"/listing/{lid}").text

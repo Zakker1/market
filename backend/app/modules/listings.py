@@ -1,18 +1,39 @@
-"""Listing module: create, read, change price and status."""
+"""Listing module: create, edit, copy, statuses with the 72-hour reserve, photos and change history.
+
+Rules come from the concept (3.2-3.5, 4) and ТЗ ADV-003..ADV-005:
+- statuses Active, Reserved, Sold, plus Draft and Archive;
+- a reserve lasts 72 hours and may be extended once by 72 hours, then returns to Active;
+- buy and exchange requests are active for 72 hours, then go to the archive;
+- every change is written to the listing history (repo.update_listing).
+"""
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from ..core import media, repo
 from ..core.config import settings
-from ..core.models import Account, Condition, Direction, Listing, ListingStatus, PricePoint
+from ..core.models import Account, Condition, Direction, Listing, ListingEvent, ListingStatus, PricePoint
 from .auth import current_account
 
 router = APIRouter(prefix="/listings", tags=["listings"])
+
+S = ListingStatus
+RESERVE_TIME = timedelta(hours=72)
+REQUEST_TIME = timedelta(hours=72)  # buy and exchange requests
+TRANSITIONS: dict[ListingStatus, set[ListingStatus]] = {
+    S.draft: {S.active, S.archived},
+    S.active: {S.reserved, S.sold, S.archived},
+    S.reserved: {S.active, S.sold, S.archived},
+    S.sold: {S.active, S.archived},
+    S.archived: {S.active},  # restore from the archive
+}
+STATUS_NAMES = {S.draft: "Черновик", S.active: "Активно", S.reserved: "Зарезервировано", S.sold: "Продано",
+                S.archived: "В архиве"}
+EDITABLE = ("title", "description", "category", "quantity", "condition", "city", "exchange_for")
 
 
 class ListingIn(BaseModel):
@@ -24,7 +45,17 @@ class ListingIn(BaseModel):
     quantity: int = Field(default=1, ge=1, le=10000)
     condition: Condition = Condition.used
     city: str
-    exchange_for: str | None = None
+    exchange_for: str | None = Field(default=None, max_length=200)
+
+
+class ListingEdit(BaseModel):
+    title: str | None = Field(default=None, min_length=3, max_length=120)
+    description: str | None = Field(default=None, max_length=4000)
+    category: str | None = None
+    quantity: int | None = Field(default=None, ge=1, le=10000)
+    condition: Condition | None = None
+    city: str | None = None
+    exchange_for: str | None = Field(default=None, max_length=200)
 
 
 class PriceIn(BaseModel):
@@ -35,31 +66,122 @@ class StatusIn(BaseModel):
     status: ListingStatus
 
 
-def create_listing(data: ListingIn, seller_name: str, owner_id: str | None = None) -> Listing:
-    if not repo.category_by_slug(data.category):
+class BulkStatusIn(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=100)
+    status: ListingStatus
+
+
+class BulkResult(BaseModel):
+    updated: list[str]
+    errors: dict[str, str]
+
+
+def _check_refs(category: str | None, city: str | None) -> None:
+    if category is not None and not repo.category_by_slug(category):
         raise HTTPException(422, "Неизвестная категория")
-    if data.city not in repo.CITIES:
+    if city is not None and city not in repo.CITIES:
         raise HTTPException(422, "Неизвестный город")
+
+
+def create_listing(data: ListingIn, seller_name: str, owner_id: str | None = None) -> Listing:
+    _check_refs(data.category, data.city)
     now = datetime.now(UTC)
     listing = Listing(
         id=repo.new_listing_id(), seller_name=seller_name or "Пользователь", owner_id=owner_id,
         created_at=now,
         price_history=[PricePoint(price=data.price, changed_at=now)],
-        hue=sum(map(ord, data.title)) % 360, **data.model_dump(),
+        hue=sum(map(ord, data.title)) % 360,
+        expires_at=now + REQUEST_TIME if data.direction != Direction.sale else None,
+        **data.model_dump(),
     )
-    return repo.add_listing(listing)
+    return repo.add_listing(listing, actor_id=owner_id)
 
 
-@router.get("/{listing_id}", response_model=Listing)
-def get_listing(listing_id: str):
+# ---------- lifecycle (shared by the API and the web pages) ----------
+
+def change_status(listing: Listing, status: ListingStatus, actor_id: str) -> Listing:
+    current = listing.status
+    if status == current:
+        return listing
+    if status not in TRANSITIONS[current]:
+        raise HTTPException(409, f"Нельзя перевести из «{STATUS_NAMES[current]}» в «{STATUS_NAMES[status]}»")
+    if status == S.reserved and listing.direction != Direction.sale:
+        raise HTTPException(409, "Резерв доступен только для объявлений о продаже")
+    now = datetime.now(UTC)
+    changes: dict = {"status": status}
+    if status == S.reserved:
+        changes |= {"reserved_until": now + RESERVE_TIME, "reserve_extended": False}
+    elif current == S.reserved:
+        changes |= {"reserved_until": None, "reserve_extended": False}
+    if status == S.archived:
+        changes["archived_at"] = now
+    elif current == S.archived:
+        changes["archived_at"] = None
+    if status == S.active and current in (S.draft, S.archived) and listing.direction != Direction.sale:
+        changes["expires_at"] = now + REQUEST_TIME  # a published or restored request gets a fresh 72 hours
+    return repo.update_listing(listing.id, actor_id, "status", changes, {"from": current.value, "to": status.value})
+
+
+def extend_reserve(listing: Listing, actor_id: str) -> Listing:
+    if listing.status != S.reserved or listing.reserved_until is None:
+        raise HTTPException(409, "Объявление не в резерве")
+    if listing.reserve_extended:
+        raise HTTPException(409, "Резерв можно продлить только один раз")
+    until = listing.reserved_until + RESERVE_TIME
+    return repo.update_listing(listing.id, actor_id, "reserve_extended",
+                               {"reserved_until": until, "reserve_extended": True}, {"until": until.isoformat()})
+
+
+def edit_listing(listing: Listing, body: ListingEdit, actor_id: str) -> Listing:
+    if listing.status == S.archived:
+        raise HTTPException(409, "Архивное объявление сначала нужно восстановить")
+    data = body.model_dump(exclude_unset=True)
+    _check_refs(data.get("category"), data.get("city"))
+    old = listing.model_dump(include=set(EDITABLE), mode="json")
+    new = {k: (v.value if hasattr(v, "value") else v) for k, v in data.items()}
+    diff = {k: [old[k], v] for k, v in new.items() if old.get(k) != v}
+    if not diff:
+        return listing
+    # TODO(moderation): significant edits go back to moderation (ТЗ ADV-003), once the moderation module exists.
+    return repo.update_listing(listing.id, actor_id, "edit", {k: v[1] for k, v in diff.items()}, {"fields": diff})
+
+
+def copy_listing(listing: Listing, account: Account) -> Listing:
+    """A copy is a new draft (ТЗ ADV-003). Photos are not copied: the seller adds fresh ones."""
+    now = datetime.now(UTC)
+    copy = listing.model_copy(update={
+        "id": repo.new_listing_id(), "status": S.draft, "created_at": now, "updated_at": None,
+        "owner_id": account.id, "photos": [],
+        "price_history": [PricePoint(price=listing.price, changed_at=now)],
+        "reserved_until": None, "reserve_extended": False, "archived_at": None,
+        "expires_at": None, "copied_from": listing.id,
+    })
+    return repo.add_listing(copy, actor_id=account.id, event="copied")
+
+
+# ---------- endpoints ----------
+
+def optional_account(authorization: str = Header(default="")) -> Account | None:
+    return repo.account_for_token(authorization.removeprefix("Bearer ").strip())
+
+
+def visible_listing(listing_id: str, account: Account | None) -> Listing:
+    """Drafts are seen only by their owner; sold and archived listings stay visible with their status."""
     found = repo.listing_by_id(listing_id)
-    if not found:
+    if not found or (found.status == S.draft and (account is None or account.id != found.owner_id)):
         raise HTTPException(404, "Объявление не найдено")
     return found
 
 
-def _own(listing_id: str, account: Account) -> Listing:
-    listing = get_listing(listing_id)
+@router.get("/{listing_id}", response_model=Listing)
+def get_listing(listing_id: str, account: Account | None = Depends(optional_account)):
+    return visible_listing(listing_id, account)
+
+
+def owned(listing_id: str, account: Account) -> Listing:
+    listing = repo.listing_by_id(listing_id)
+    if not listing:
+        raise HTTPException(404, "Объявление не найдено")
     if listing.owner_id != account.id:
         raise HTTPException(403, "Можно менять только свои объявления")
     return listing
@@ -70,19 +192,56 @@ def post_listing(body: ListingIn, account: Account = Depends(current_account)):
     return create_listing(body, account.name or account.phone[-4:], account.id)
 
 
+@router.post("/bulk/status", response_model=BulkResult)
+def bulk_status(body: BulkStatusIn, account: Account = Depends(current_account)):
+    """Mass status change (concept 3.2). Each listing is checked on its own; one failure does not stop the rest."""
+    updated, errors = [], {}
+    for listing_id in dict.fromkeys(body.ids):
+        try:
+            change_status(owned(listing_id, account), body.status, account.id)
+            updated.append(listing_id)
+        except HTTPException as exc:
+            errors[listing_id] = exc.detail
+    return BulkResult(updated=updated, errors=errors)
+
+
+@router.patch("/{listing_id}", response_model=Listing)
+def patch_listing(listing_id: str, body: ListingEdit, account: Account = Depends(current_account)):
+    return edit_listing(owned(listing_id, account), body, account.id)
+
+
 @router.patch("/{listing_id}/price", response_model=Listing)
 def change_price(listing_id: str, body: PriceIn, account: Account = Depends(current_account)):
-    _own(listing_id, account)
-    return repo.set_price(listing_id, body.price)
+    listing = owned(listing_id, account)
+    if listing.status == S.archived:
+        raise HTTPException(409, "Архивное объявление сначала нужно восстановить")
+    return repo.set_price(listing_id, body.price, account.id)
 
 
 @router.patch("/{listing_id}/status", response_model=Listing)
-def change_status(listing_id: str, body: StatusIn, account: Account = Depends(current_account)):
-    _own(listing_id, account)
-    return repo.set_status(listing_id, body.status)
+def patch_status(listing_id: str, body: StatusIn, account: Account = Depends(current_account)):
+    return change_status(owned(listing_id, account), body.status, account.id)
 
 
-def attach_photo(listing: Listing, data: bytes) -> Listing:
+@router.post("/{listing_id}/reserve/extend", response_model=Listing)
+def post_extend(listing_id: str, account: Account = Depends(current_account)):
+    return extend_reserve(owned(listing_id, account), account.id)
+
+
+@router.post("/{listing_id}/copy", response_model=Listing, status_code=201)
+def post_copy(listing_id: str, account: Account = Depends(current_account)):
+    return copy_listing(owned(listing_id, account), account)
+
+
+@router.get("/{listing_id}/history", response_model=list[ListingEvent])
+def get_history(listing_id: str, account: Account = Depends(current_account)):
+    owned(listing_id, account)
+    return repo.events_of(listing_id)
+
+
+# ---------- photos ----------
+
+def attach_photo(listing: Listing, data: bytes, actor_id: str | None = None) -> Listing:
     """Shared by the API and the web form."""
     if len(listing.photos) >= settings.max_photos:
         raise HTTPException(400, f"Не больше {settings.max_photos} фото")
@@ -90,7 +249,7 @@ def attach_photo(listing: Listing, data: bytes) -> Listing:
         key, thumb_key = media.save(listing.id, data)
     except media.PhotoError as exc:
         raise HTTPException(400, str(exc)) from exc
-    return repo.add_photo(listing.id, key, thumb_key)
+    return repo.add_photo(listing.id, key, thumb_key, actor_id)
 
 
 async def read_limited(upload: UploadFile) -> bytes:
@@ -104,14 +263,14 @@ async def read_limited(upload: UploadFile) -> bytes:
 
 @router.post("/{listing_id}/photos", response_model=Listing, status_code=201)
 async def upload_photo(listing_id: str, file: UploadFile = File(...), account: Account = Depends(current_account)):
-    listing = _own(listing_id, account)
-    return attach_photo(listing, await read_limited(file))
+    listing = owned(listing_id, account)
+    return attach_photo(listing, await read_limited(file), account.id)
 
 
 @router.delete("/{listing_id}/photos/{photo_id}", response_model=Listing)
 def delete_photo(listing_id: str, photo_id: int, account: Account = Depends(current_account)):
-    _own(listing_id, account)
-    keys = repo.remove_photo(listing_id, photo_id)
+    owned(listing_id, account)
+    keys = repo.remove_photo(listing_id, photo_id, account.id)
     if keys is None:
         raise HTTPException(404, "Фото не найдено")
     for key in keys:

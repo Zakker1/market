@@ -10,14 +10,15 @@ import secrets
 import uuid
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
 
-from sqlalchemy import or_, select
+from sqlalchemy import inspect, or_, select
 
 from . import media, seed
 from .db import (
     AccountRow,
-    Base,
     CategoryRow,
+    ListingEventRow,
     ListingRow,
     PhotoRow,
     PriceHistoryRow,
@@ -27,7 +28,7 @@ from .db import (
     engine,
     utcnow,
 )
-from .models import Account, Category, Listing, ListingStatus, Photo, PricePoint
+from .models import Account, Category, Direction, Listing, ListingEvent, ListingStatus, Photo, PricePoint
 
 CITIES = seed.CITIES
 SMS_CODE_TTL = timedelta(minutes=5)
@@ -40,9 +41,27 @@ def _hash(value: str) -> str:
 
 # ---------- setup ----------
 
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+def migrate() -> None:
+    """Run Alembic migrations up to head. The address comes from settings, as in migrations/env.py."""
+    from alembic import command
+    from alembic.config import Config
+
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
+    cfg.attributes["skip_logging_config"] = True  # keep the server's logging as it is
+    tables = set(inspect(engine).get_table_names())
+    if "listings" in tables and "alembic_version" not in tables:
+        # A database made by the old create_all start-up: record it as the last schema create_all knew.
+        command.stamp(cfg, "dd6527367012")
+    command.upgrade(cfg, "head")
+
+
 def init_db(with_demo: bool = True) -> None:
-    """Create tables if missing (Alembic owns real migrations) and load reference/demo data once."""
-    Base.metadata.create_all(engine)
+    """Bring the schema to the latest Alembic revision and load reference/demo data once."""
+    migrate()
     with SessionLocal.begin() as s:
         if s.scalar(select(CategoryRow.slug).limit(1)) is None:
             for i, c in enumerate(seed.CATEGORIES):
@@ -79,6 +98,8 @@ def _to_model(r: ListingRow) -> Listing:
         seller_name=r.seller_name, owner_id=r.owner_id, seller_type=r.seller_type, status=r.status,
         attributes=dict(r.attributes or {}), hue=r.hue, created_at=r.created_at, exchange_for=r.exchange_for,
         price_history=[PricePoint(price=p.price, changed_at=p.changed_at) for p in r.price_history],
+        updated_at=r.updated_at, reserved_until=r.reserved_until, reserve_extended=r.reserve_extended,
+        expires_at=r.expires_at, archived_at=r.archived_at, copied_from=r.copied_from,
         photos=[Photo(id=p.id, url=media.storage.url(p.key), thumb_url=media.storage.url(p.thumb_key))
                 for p in r.photos],
     )
@@ -100,6 +121,7 @@ def new_listing_id() -> str:
 def find_listings(*, direction=None, categories_in: set[str] | None = None, city=None, price_min=None,
                   price_max=None, condition=None, words: list[str] | None = None,
                   statuses=(ListingStatus.active, ListingStatus.reserved)) -> list[Listing]:
+    expire_due()
     q = select(ListingRow).where(ListingRow.status.in_([s.value for s in statuses]))
     if direction:
         q = q.where(ListingRow.direction == direction.value)
@@ -121,35 +143,89 @@ def find_listings(*, direction=None, categories_in: set[str] | None = None, city
 
 
 def listing_by_id(listing_id: str) -> Listing | None:
+    expire_due()
     with SessionLocal() as s:
         r = s.get(ListingRow, listing_id)
         return _to_model(r) if r else None
 
 
-def add_listing(x: Listing) -> Listing:
+def add_listing(x: Listing, actor_id: str | None = None, event: str = "created") -> Listing:
     with SessionLocal.begin() as s:
         s.add(_to_row(x))
+        s.flush()
+        s.add(ListingEventRow(listing_id=x.id, actor_id=actor_id, kind=event,
+                              data={"from": x.copied_from} if x.copied_from else {}))
     return x
 
 
-def set_price(listing_id: str, price: Decimal) -> Listing:
+def set_price(listing_id: str, price: Decimal, actor_id: str | None = None) -> Listing:
     with SessionLocal.begin() as s:
         r = s.get(ListingRow, listing_id)
+        old = r.price
         r.price = price
-        r.price_history.append(PriceHistoryRow(price=price, changed_at=utcnow()))
+        r.updated_at = utcnow()
+        r.price_history.append(PriceHistoryRow(price=price, changed_at=r.updated_at))
+        s.add(ListingEventRow(listing_id=listing_id, actor_id=actor_id, kind="price",
+                              data={"from": str(old), "to": str(price)}))
         s.flush()
         return _to_model(r)
 
 
-def add_photo(listing_id: str, key: str, thumb_key: str) -> Listing:
+def update_listing(listing_id: str, actor_id: str | None, kind: str, changes: dict, data: dict | None = None) -> Listing:
+    """Apply column changes and write one history event in the same transaction."""
+    with SessionLocal.begin() as s:
+        r = s.get(ListingRow, listing_id)
+        for key, value in changes.items():
+            setattr(r, key, value.value if hasattr(value, "value") else value)
+        r.updated_at = utcnow()
+        s.add(ListingEventRow(listing_id=listing_id, actor_id=actor_id, kind=kind, data=data or {}))
+        s.flush()
+        return _to_model(r)
+
+
+def events_of(listing_id: str) -> list[ListingEvent]:
+    with SessionLocal() as s:
+        rows = s.scalars(select(ListingEventRow).where(ListingEventRow.listing_id == listing_id)
+                         .order_by(ListingEventRow.id))
+        return [ListingEvent(at=e.at, actor_id=e.actor_id, kind=e.kind, data=dict(e.data or {})) for e in rows]
+
+
+def expire_due() -> int:
+    """Apply time-based rules. Called before reads, so the result never depends on a background job.
+
+    - A reserve past its end returns to active (concept 3.3), recorded at the moment it ended.
+    - Buy and exchange requests move to the archive 72 hours after publication (concept 4).
+    """
+    now = utcnow()
+    changed = 0
+    with SessionLocal.begin() as s:
+        for r in s.scalars(select(ListingRow).where(ListingRow.status == ListingStatus.reserved.value,
+                                                    ListingRow.reserved_until <= now)):
+            ended = r.reserved_until
+            r.status, r.reserved_until, r.reserve_extended, r.updated_at = ListingStatus.active.value, None, False, now
+            s.add(ListingEventRow(listing_id=r.id, at=ended, kind="reserve_expired",
+                                  data={"from": "reserved", "to": "active"}))
+            changed += 1
+        for r in s.scalars(select(ListingRow).where(
+                ListingRow.status == ListingStatus.active.value, ListingRow.expires_at <= now,
+                ListingRow.direction.in_([Direction.buy.value, Direction.exchange.value]))):
+            r.status, r.archived_at, r.updated_at = ListingStatus.archived.value, r.expires_at, now
+            s.add(ListingEventRow(listing_id=r.id, at=r.expires_at, kind="expired",
+                                  data={"from": "active", "to": "archived"}))
+            changed += 1
+    return changed
+
+
+def add_photo(listing_id: str, key: str, thumb_key: str, actor_id: str | None = None) -> Listing:
     with SessionLocal.begin() as s:
         r = s.get(ListingRow, listing_id)
         r.photos.append(PhotoRow(key=key, thumb_key=thumb_key, position=len(r.photos)))
+        s.add(ListingEventRow(listing_id=listing_id, actor_id=actor_id, kind="photo_added", data={"key": key}))
         s.flush()
         return _to_model(r)
 
 
-def remove_photo(listing_id: str, photo_id: int) -> tuple[str, str] | None:
+def remove_photo(listing_id: str, photo_id: int, actor_id: str | None = None) -> tuple[str, str] | None:
     """Delete the row and return its storage keys, or None if the photo is not on this listing."""
     with SessionLocal.begin() as s:
         p = s.get(PhotoRow, photo_id)
@@ -157,18 +233,12 @@ def remove_photo(listing_id: str, photo_id: int) -> tuple[str, str] | None:
             return None
         keys = (p.key, p.thumb_key)
         s.delete(p)
+        s.add(ListingEventRow(listing_id=listing_id, actor_id=actor_id, kind="photo_removed", data={"key": p.key}))
         return keys
 
 
-def set_status(listing_id: str, status: ListingStatus) -> Listing:
-    with SessionLocal.begin() as s:
-        r = s.get(ListingRow, listing_id)
-        r.status = status.value
-        s.flush()
-        return _to_model(r)
-
-
 def listings_of(owner_id: str) -> list[Listing]:
+    expire_due()
     with SessionLocal() as s:
         rows = s.scalars(select(ListingRow).where(ListingRow.owner_id == owner_id).order_by(ListingRow.created_at.desc()))
         return [_to_model(r) for r in rows]

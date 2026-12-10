@@ -58,6 +58,10 @@ class Listing {
         hue = j['hue'] ?? 210,
         createdAt = DateTime.parse(j['created_at']),
         exchangeFor = j['exchange_for'],
+        ownerId = j['owner_id'],
+        reservedUntil = _date(j['reserved_until']),
+        reserveExtended = j['reserve_extended'] ?? false,
+        expiresAt = _date(j['expires_at']),
         photos = [
           for (final p in (j['photos'] as List? ?? []))
             Photo(p['id'], mediaUrl(p['url']), mediaUrl(p['thumb_url'])),
@@ -75,6 +79,9 @@ class Listing {
   final String? exchangeFor;
   final List<PricePoint> priceHistory;
   final List<Photo> photos;
+  final String? ownerId;
+  final DateTime? reservedUntil, expiresAt;
+  final bool reserveExtended;
 
   bool get priceDropped => priceHistory.length > 1 && priceHistory.last.price < priceHistory.first.price;
 }
@@ -218,6 +225,17 @@ class Api {
   Future<Listing> createListing(Map<String, dynamic> body) async =>
       Listing.fromJson(await _send('POST', '/listings', body: body));
 
+  Future<List<Listing>> myListings() async =>
+      [for (final j in await _send('GET', '/profile/me/listings') as List) Listing.fromJson(j)];
+
+  Future<Listing> setStatus(String id, String status) async =>
+      Listing.fromJson(await _send('PATCH', '/listings/$id/status', body: {'status': status}));
+
+  Future<Listing> extendReserve(String id) async =>
+      Listing.fromJson(await _send('POST', '/listings/$id/reserve/extend'));
+
+  Future<Listing> copyListing(String id) async => Listing.fromJson(await _send('POST', '/listings/$id/copy'));
+
   /// The server re-encodes the picture, so any JPEG, PNG or WebP is fine here.
   Future<Listing> uploadPhoto(String listingId, Uint8List bytes, String filename) async {
     final req = http.MultipartRequest('POST', Uri.parse('$apiUrl/listings/$listingId/photos'))
@@ -242,6 +260,15 @@ String money(num v) {
     buf.write(s[i]);
   }
   return '$buf ₸';
+}
+
+DateTime? _date(Object? v) => v is String ? DateTime.parse(v) : null;
+
+/// 12.12 18:40 in the phone's local time.
+String shortDate(DateTime dt) {
+  final l = dt.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(l.day)}.${two(l.month)} ${two(l.hour)}:${two(l.minute)}';
 }
 
 String ago(DateTime dt) {

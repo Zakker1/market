@@ -22,8 +22,29 @@
 
     <section class="profile__main">
       <div class="section__head reveal"><h2>Мои объявления</h2><a class="btn btn--accent" href="/post">{{ icon("plus") }} Подать</a></div>
+      <nav class="tabs reveal" aria-label="Статусы">
+        {% for key in ("active", "reserved", "sold", "draft", "archived") %}
+        <a class="tabs__item{% if tab == key %} is-on{% endif %}" href="/profile?tab={{ key }}">{{ status_names[key] }} <span>{{ counts[key] }}</span></a>
+        {% endfor %}
+      </nav>
+      {% if request.query_params.get("bulk") %}
+      <div class="toast toast--in">{{ icon("check") }} Изменено: {{ request.query_params.get("bulk") }}{% if request.query_params.get("failed", "0") != "0" %}, не подошло по статусу: {{ request.query_params.get("failed") }}{% endif %}</div>
+      {% endif %}
       {% if mine %}
-        <div class="grid">{% for item in mine %}{{ listing_card(item) }}{% endfor %}</div>
+        <form method="post" action="/profile/bulk" class="bulk" data-bulk>
+          <input type="hidden" name="tab" value="{{ tab }}">
+          <div class="bulk__bar">
+            <label class="bulk__all"><input type="checkbox" data-bulk-all> Выбрать все</label>
+            <select name="status" required>
+              <option value="">Сменить статус…</option>
+              {% for key in ("active", "reserved", "sold", "archived") %}{% if key != tab %}<option value="{{ key }}">{{ status_names[key] }}</option>{% endif %}{% endfor %}
+            </select>
+            <button class="btn btn--primary" type="submit">Применить</button>
+          </div>
+          <div class="grid">{% for item in mine %}<div class="pick"><input class="pick__box" type="checkbox" name="ids" value="{{ item.id }}" aria-label="Выбрать {{ item.title }}">{{ listing_card(item) }}</div>{% endfor %}</div>
+        </form>
+      {% elif tab != "active" %}
+        <div class="empty reveal"><span class="empty__ic">{{ icon("tag") }}</span><h2>Здесь пусто</h2><p>Объявлений со статусом «{{ status_names[tab] }}» нет.</p></div>
       {% else %}
         <div class="empty reveal"><span class="empty__ic">{{ icon("tag") }}</span><h2>Объявлений пока нет</h2><p>Первое объявление публикуется за минуту.</p><a class="btn btn--primary" href="/post">Подать объявление</a></div>
       {% endif %}

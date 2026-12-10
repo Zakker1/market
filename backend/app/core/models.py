@@ -83,6 +83,19 @@ class Listing(BaseModel):
     created_at: datetime
     price_history: list[PricePoint] = Field(default_factory=list)
     exchange_for: str | None = None
+    updated_at: datetime | None = None
+    reserved_until: datetime | None = None
+    reserve_extended: bool = False
+    expires_at: datetime | None = None  # buy and exchange requests: active for 72 hours
+    archived_at: datetime | None = None
+    copied_from: str | None = None
+
+
+class ListingEvent(BaseModel):
+    at: datetime
+    actor_id: str | None
+    kind: str
+    data: dict = Field(default_factory=dict)
 
 
 class Account(BaseModel):

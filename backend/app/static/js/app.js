@@ -210,6 +210,17 @@
     });
   });
 
+  /* Profile: tick all listings for a bulk status change */
+  $$("[data-bulk]").forEach((form) => {
+    const all = $("[data-bulk-all]", form);
+    all?.addEventListener("change", () => {
+      $$("input[name=ids]", form).forEach((box) => { box.checked = all.checked; });
+    });
+    form.addEventListener("submit", (e) => {
+      if (!$$("input[name=ids]:checked", form).length) { e.preventDefault(); alert("Отметьте объявления"); }
+    });
+  });
+
   /* Phone input: keep +7 prefix */
   $$("[data-phone]").forEach((inp) => {
     inp.addEventListener("focus", () => { if (!inp.value) inp.value = "+7 "; });
