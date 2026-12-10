@@ -1,0 +1,107 @@
+"""Domain models shared by the API modules and the web pages.
+
+For the skeleton they are Pydantic models kept in memory (see store.py).
+They will become database tables once the storage ADR is approved.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+from decimal import Decimal
+from enum import Enum
+
+from pydantic import BaseModel, Field
+
+
+class Direction(str, Enum):
+    sale = "sale"          # Продажа
+    buy = "buy"            # Покупка (запрос покупателя)
+    exchange = "exchange"  # Обмен
+
+
+class ListingStatus(str, Enum):
+    draft = "draft"
+    active = "active"
+    reserved = "reserved"
+    sold = "sold"
+    archived = "archived"
+
+
+class Condition(str, Enum):
+    new = "new"
+    used = "used"
+
+
+class SellerType(str, Enum):
+    private = "private"
+    business = "business"
+
+
+class MatchType(str, Enum):
+    full = "full"              # Полное
+    partial = "partial"        # Частичное
+    aggregate = "aggregate"    # Совокупное
+    undetermined = "undetermined"  # Неопределённое
+
+
+class Category(BaseModel):
+    slug: str
+    name: str
+    name_kk: str
+    icon: str
+    parent: str | None = None
+    attributes: list[str] = Field(default_factory=list)
+
+
+class PricePoint(BaseModel):
+    price: Decimal
+    changed_at: datetime
+
+
+class Listing(BaseModel):
+    id: str
+    direction: Direction
+    title: str
+    description: str
+    category: str
+    price: Decimal
+    currency: str = "KZT"
+    quantity: int = 1
+    condition: Condition = Condition.used
+    city: str
+    seller_name: str
+    owner_id: str | None = None
+    seller_type: SellerType = SellerType.private
+    status: ListingStatus = ListingStatus.active
+    attributes: dict[str, str] = Field(default_factory=dict)
+    hue: int = 210  # colour of the placeholder picture until media storage exists
+    created_at: datetime
+    price_history: list[PricePoint] = Field(default_factory=list)
+    exchange_for: str | None = None
+
+
+class Account(BaseModel):
+    id: str
+    phone: str
+    name: str = ""
+    city: str = "Алматы"
+    seller_type: SellerType = SellerType.private
+    created_at: datetime
+
+
+class SearchTaskParams(BaseModel):
+    text: str
+    category: str | None = None
+    keywords: list[str] = Field(default_factory=list)
+    quantity: int = 1
+    budget_max: Decimal | None = None
+    city: str | None = None
+    condition: Condition | None = None
+
+
+class Match(BaseModel):
+    type: MatchType
+    listings: list[Listing]
+    total_quantity: int
+    total_price: Decimal
+    reason: str
+    confidence: float

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon, listing_card with context %}
+{% block title %}{{ current_category.name if current_category else "Каталог" }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Навигация"><a href="/">Главная</a><span>/</span><span>Каталог</span>{% if current_category %}<span>/</span><span>{{ current_category.name }}</span>{% endif %}</nav>
+    <h1>{{ current_category.name if current_category else ("Результаты: «" ~ filters.q ~ "»" if filters.q else "Все объявления") }}</h1>
+    <div class="dirtabs">
+      {% set base = "&q=" ~ filters.q ~ "&category=" ~ filters.category ~ "&city=" ~ filters.city %}
+      <a href="/catalog?direction={{ base }}" class="{% if not filters.direction %}is-on{% endif %}">Все</a>
+      {% for d, names in directions.items() %}
+      <a href="/catalog?direction={{ d.value }}{{ base }}" class="{% if filters.direction == d.value %}is-on{% endif %}">{{ names[0] }}</a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="wrap catalog">
+  <aside class="filters" id="filters" data-drawer>
+    <form action="/catalog" class="filters__form">
+      <div class="filters__head"><h2>Фильтры</h2><button type="button" class="iconbtn" data-drawer-close aria-label="Закрыть">{{ icon("x") }}</button></div>
+      <input type="hidden" name="direction" value="{{ filters.direction }}">
+      <label class="field"><span>Поиск</span><input name="q" value="{{ filters.q }}" placeholder="Название или модель"></label>
+      <label class="field"><span>Категория</span>
+        <select name="category">
+          <option value="">Все категории</option>
+          {% for c in categories %}
+          <option value="{{ c.slug }}" {% if filters.category == c.slug %}selected{% endif %}>{% if c.parent %}— {% endif %}{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field"><span>Город</span>
+        <select name="city">
+          <option value="">Весь Казахстан</option>
+          {% for c in cities %}<option {% if filters.city == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+      </label>
+      <div class="field"><span>Цена, ₸</span>
+        <div class="range"><input name="price_min" inputmode="numeric" placeholder="от" value="{{ filters.price_min }}"><input name="price_max" inputmode="numeric" placeholder="до" value="{{ filters.price_max }}"></div>
+      </div>
+      <fieldset class="field"><legend>Состояние</legend>
+        <div class="seg">
+          <label><input type="radio" name="condition" value="" {% if not filters.condition %}checked{% endif %}><span>Любое</span></label>
+          <label><input type="radio" name="condition" value="new" {% if filters.condition == "new" %}checked{% endif %}><span>Новое</span></label>
+          <label><input type="radio" name="condition" value="used" {% if filters.condition == "used" %}checked{% endif %}><span>Б/у</span></label>
+        </div>
+      </fieldset>
+      <input type="hidden" name="sort" value="{{ filters.sort }}">
+      <button class="btn btn--primary btn--block" type="submit">Показать</button>
+      <a class="btn btn--ghost-dark btn--block" href="/catalog">Сбросить</a>
+    </form>
+  </aside>
+  <div class="drawer-shade" data-drawer-close></div>
+
+  <section class="results">
+    <div class="results__bar">
+      <button class="btn btn--soft filters-open" type="button" data-drawer-open>{{ icon("filter") }} Фильтры</button>
+      <span class="results__count">Найдено: <b>{{ items|length }}</b></span>
+      <form action="/catalog" class="sort">
+        {% for k, v in filters.items() if k != "sort" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+        <label><span class="sr">Сортировка</span>
+          <select name="sort" onchange="this.form.submit()">
+            {% for k, v in sorts.items() %}<option value="{{ k }}" {% if filters.sort == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+          </select>
+        </label>
+      </form>
+    </div>
+
+    {% if items %}
+    <div class="grid grid--catalog">
+      {% for item in items %}{{ listing_card(item) }}{% endfor %}
+    </div>
+    {% else %}
+    <div class="empty reveal">
+      <span class="empty__ic">{{ icon("search") }}</span>
+      <h2>Ничего не нашлось</h2>
+      <p>Попробуйте изменить фильтры или поручите поиск боту: он сообщит, когда появится подходящее объявление.</p>
+      <a class="btn btn--primary" href="/bot?q={{ filters.q|urlencode }}">{{ icon("bot") }} Поручить боту</a>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

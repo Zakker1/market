@@ -1,0 +1,36 @@
+"""Application entry point: one modular monolith serving the API and the web pages.
+
+Run from the backend folder:  .venv\\Scripts\\uvicorn app.main:app --reload
+"""
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from .core.config import settings
+from .modules import auth, bot, catalog, listings, profile, search
+from .web import routes as web
+
+app = FastAPI(title=f"{settings.app_name} API", version="0.1.0",
+              description="Маркетплейс объявлений с интеллектуальным поиском (каркас).")
+
+for module in (auth, profile, catalog, listings, search, bot):
+    app.include_router(module.router, prefix=settings.api_prefix)
+
+app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
+app.include_router(web.router)
+
+
+@app.get(f"{settings.api_prefix}/health", tags=["system"])
+def health():
+    return {"status": "ok", "environment": settings.environment}
+
+
+@app.exception_handler(404)
+async def not_found(request: Request, exc):
+    if request.url.path.startswith(settings.api_prefix):
+        return JSONResponse({"detail": getattr(exc, "detail", "Not found")}, status_code=404)
+    response = web.render(request, "404.html")
+    response.status_code = 404
+    return response

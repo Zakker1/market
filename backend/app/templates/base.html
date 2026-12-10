@@ -1,0 +1,71 @@
+{% from "partials/card.html" import icon with context %}<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1530">
+  <title>{% block title %}{{ app_name }}: покупка, продажа и обмен в Казахстане{% endblock %}</title>
+  <meta name="description" content="Маркетплейс объявлений с умным поиском: продавайте, покупайте и меняйте товары по всему Казахстану.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/app.css?v=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 27.3 9.5v13L16 29 4.7 22.5v-13Z' fill='%2300a6c8'/%3E%3C/svg%3E">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% include "partials/icons.html" %}
+<a class="skip" href="#main">К содержимому</a>
+
+<header class="top" data-top>
+  <div class="wrap top__in">
+    <a class="logo" href="/" aria-label="{{ app_name }}, на главную">
+      <svg class="logo__mark" aria-hidden="true"><use href="#i-logo"/></svg>
+      <span>{{ app_name }}</span>
+    </a>
+    <form class="top__search" action="/catalog" role="search">
+      {{ icon("search") }}
+      <input name="q" placeholder="Что ищете? Например, iPhone 15" aria-label="Поиск по объявлениям" value="{{ filters.q if filters else '' }}">
+    </form>
+    <nav class="top__nav" aria-label="Основное меню">
+      <a href="/catalog" class="{% if request.url.path == '/catalog' %}is-on{% endif %}">Каталог</a>
+      <a href="/bot" class="{% if request.url.path == '/bot' %}is-on{% endif %}">{{ icon("bot") }} Умный поиск</a>
+      {% if user %}
+        <a href="/profile" class="top__user">{{ icon("user") }} {{ user.name or "Профиль" }}</a>
+      {% else %}
+        <a href="/login">Войти</a>
+      {% endif %}
+      <a class="btn btn--accent" href="/post">{{ icon("plus") }} Подать объявление</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+{% block content %}{% endblock %}
+</main>
+
+<footer class="foot">
+  <div class="wrap foot__in">
+    <div>
+      <a class="logo logo--light" href="/"><svg class="logo__mark" aria-hidden="true"><use href="#i-logo"/></svg><span>{{ app_name }}</span></a>
+      <p class="foot__tag">Покупайте, продавайте и меняйтесь по всему Казахстану. Выдачу нельзя купить: только релевантность и честные параметры.</p>
+    </div>
+    <div class="foot__cols">
+      <div><h4>Разделы</h4><a href="/catalog?direction=sale">Продажа</a><a href="/catalog?direction=buy">Покупка</a><a href="/catalog?direction=exchange">Обмен</a></div>
+      <div><h4>Сервис</h4><a href="/bot">Умный поиск</a><a href="/post">Подать объявление</a><a href="/docs">API</a></div>
+      <div><h4>Языки</h4><span>Русский</span><span>Қазақ тілі (скоро)</span></div>
+    </div>
+  </div>
+  <div class="wrap foot__bottom">© 2026 {{ app_name }}. Рабочее название, демо-данные.</div>
+</footer>
+
+<nav class="tabbar" aria-label="Мобильное меню">
+  <a href="/" class="{% if request.url.path == '/' %}is-on{% endif %}">{{ icon("home") }}<span>Главная</span></a>
+  <a href="/catalog" class="{% if request.url.path == '/catalog' %}is-on{% endif %}">{{ icon("grid") }}<span>Каталог</span></a>
+  <a href="/post" class="tabbar__add" aria-label="Подать объявление">{{ icon("plus") }}</a>
+  <a href="/bot" class="{% if request.url.path == '/bot' %}is-on{% endif %}">{{ icon("bot") }}<span>Бот</span></a>
+  <a href="{{ '/profile' if user else '/login' }}" class="{% if request.url.path in ['/profile','/login'] %}is-on{% endif %}">{{ icon("user") }}<span>Профиль</span></a>
+</nav>
+
+<script src="/static/js/app.js?v=1" defer></script>
+</body>
+</html>

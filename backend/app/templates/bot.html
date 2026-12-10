@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon, thumb with context %}
+{% block title %}Умный поиск · {{ app_name }}{% endblock %}
+{% block body_class %}page-bot{% endblock %}
+{% block content %}
+<section class="bothero">
+  <div class="hero__bg" aria-hidden="true"><span class="blob blob--1"></span><span class="blob blob--2"></span><span class="hero__grid"></span></div>
+  <div class="wrap wrap--narrow bothero__in">
+    <span class="pill pill--glass rise" style="--d:0">{{ icon("bot") }} Умный поиск</span>
+    <h1 class="rise" style="--d:1">Опишите, что нужно, а бот найдёт</h1>
+    <form class="botform rise" style="--d:2" action="/bot">
+      <textarea name="q" rows="2" placeholder="Например: куплю 15 ноутбуков ThinkPad до 2,7 млн в Алматы" aria-label="Запрос" required>{{ q }}</textarea>
+      <button class="btn btn--accent btn--lg" type="submit">{{ icon("spark") }} Найти</button>
+    </form>
+    <div class="examples rise" style="--d:3">
+      {% for e in examples %}<a href="/bot?q={{ e|urlencode }}">{{ e }}</a>{% endfor %}
+    </div>
+  </div>
+</section>
+
+{% if params %}
+<div class="wrap wrap--narrow botres">
+  <section class="panel reveal">
+    <h2>Бот понял так</h2>
+    <p class="muted">Проверьте параметры. Перед запуском длительного мониторинга их можно будет поправить.</p>
+    <div class="params">
+      <span><small>Категория</small><b>{{ category_by_slug(params.category).name if params.category else "не определена" }}</b></span>
+      <span><small>Количество</small><b>{{ params.quantity }} шт.</b></span>
+      <span><small>Бюджет</small><b>{{ "до " ~ (params.budget_max|money) if params.budget_max else "не указан" }}</b></span>
+      <span><small>Город</small><b>{{ params.city or "весь Казахстан" }}</b></span>
+      <span><small>Ключевые слова</small><b>{{ params.keywords|join(", ") or "—" }}</b></span>
+    </div>
+    <button class="btn btn--soft" type="button" data-soon>{{ icon("bell") }} Следить и уведомлять о новых</button>
+  </section>
+
+  <h2 class="botres__h reveal">Совпадения: {{ matches|length }}</h2>
+  {% if not matches %}
+  <div class="empty reveal"><span class="empty__ic">{{ icon("search") }}</span><h2>Пока ничего</h2><p>Включите слежение: бот пришлёт уведомление, когда появится подходящее объявление.</p></div>
+  {% endif %}
+  <div class="matches">
+    {% for m in matches %}
+    <article class="match match--{{ m.type.value }} reveal" style="--i:{{ loop.index0 }}">
+      <header class="match__head">
+        <span class="match__type">{{ match_labels[m.type] }}</span>
+        <span class="match__conf" title="Уверенность бота"><i style="--w:{{ (m.confidence * 100)|int }}%"></i>{{ (m.confidence * 100)|int }}%</span>
+      </header>
+      <p class="match__reason">{{ m.reason }}</p>
+      <div class="match__items">
+        {% for x in m.listings %}
+        <a href="/listing/{{ x.id }}" class="mitem">
+          {{ thumb(x) }}
+          <div><b>{{ x.title }}</b><span>{{ x.city }} · {{ x.quantity }} шт. · {{ x.price|money }}{% if x.quantity > 1 %} за шт.{% endif %}</span></div>
+        </a>
+        {% endfor %}
+      </div>
+      <footer class="match__foot">
+        <span>{{ m.total_quantity }} шт.</span><b>Итого {{ m.total_price|money }}</b>
+      </footer>
+    </article>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

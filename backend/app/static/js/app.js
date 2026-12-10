@@ -1,0 +1,205 @@
+/* Sauda web: small progressive enhancements. Every page works without this file. */
+(() => {
+  "use strict";
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /* Header turns solid after the hero */
+  const top = $("[data-top]");
+  if (top) {
+    const onScroll = () => top.classList.toggle("is-solid", scrollY > 40);
+    onScroll();
+    addEventListener("scroll", onScroll, { passive: true });
+  }
+
+  /* Reveal on scroll */
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      e.target.classList.add("is-in");
+      io.unobserve(e.target);
+    }
+  }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+  $$(".reveal, [data-how]").forEach((el) => io.observe(el));
+  // Stagger cards inside grids
+  $$(".grid, .cats, .perks, .dirs, .matches").forEach((g) =>
+    [...g.children].forEach((c, i) => c.style.setProperty("--i", i % 8)));
+
+  /* Number counters */
+  const countIO = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      countIO.unobserve(e.target);
+      const el = e.target, end = +el.dataset.count;
+      if (reduced) { el.textContent = end; continue; }
+      const t0 = performance.now(), dur = 1400;
+      const tick = (t) => {
+        const p = Math.min(1, (t - t0) / dur);
+        el.textContent = Math.round(end * (1 - Math.pow(1 - p, 3)));
+        if (p < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+  });
+  $$("[data-count]").forEach((el) => countIO.observe(el));
+
+  /* Rotating headline word */
+  const rot = $("[data-rotator]");
+  if (rot && !reduced) {
+    const words = [...rot.children];
+    let i = 0;
+    setInterval(() => {
+      const cur = words[i];
+      i = (i + 1) % words.length;
+      cur.classList.remove("is-on");
+      cur.classList.add("is-out");
+      words[i].classList.remove("is-out");
+      words[i].classList.add("is-on");
+      setTimeout(() => cur.classList.remove("is-out"), 600);
+    }, 2600);
+  }
+
+  /* Hero search: direction tabs with a sliding indicator */
+  const hs = $("[data-hsearch]");
+  if (hs) {
+    const ink = $(".hsearch__ink", hs), input = $('input[name="direction"]', hs);
+    const tabs = $$("[data-dir]", hs);
+    const place = (b) => {
+      ink.style.width = b.offsetWidth + "px";
+      ink.style.transform = `translateX(${b.offsetLeft - 4}px)`;
+    };
+    tabs.forEach((b) => b.addEventListener("click", () => {
+      tabs.forEach((x) => { x.classList.toggle("is-on", x === b); x.setAttribute("aria-selected", x === b); });
+      input.value = b.dataset.dir;
+      place(b);
+    }));
+    const settle = () => place($(".is-on", hs));
+    settle();
+    document.fonts?.ready.then(settle);
+    addEventListener("resize", settle);
+  }
+
+  /* Matching demo: type the request, then show tags, wires, offers and the verdict. Loops. */
+  const stage = $("[data-stage]");
+  if (stage) {
+    const target = $("[data-type]", stage);
+    const text = target.dataset.type;
+    const steps = ["is-tags", "is-wires", "is-offers", "is-picked", "is-verdict"];
+    const run = async () => {
+      if (reduced) { target.textContent = text; stage.classList.add(...steps); return; }
+      for (;;) {
+        stage.classList.remove(...steps);
+        target.textContent = "";
+        await wait(900);
+        for (let i = 1; i <= text.length; i++) {
+          target.textContent = text.slice(0, i);
+          await wait(text[i - 1] === " " ? 70 : 38 + Math.random() * 40);
+        }
+        const delays = [450, 700, 900, 900, 500];
+        for (let k = 0; k < steps.length; k++) {
+          await wait(delays[k]);
+          stage.classList.add(steps[k]);
+        }
+        await wait(5200);
+      }
+    };
+    run();
+  }
+
+  /* Starfield on dark heroes */
+  const cv = $("[data-stars]");
+  if (cv && !reduced) {
+    const ctx = cv.getContext("2d");
+    let stars = [], w = 0, h = 0;
+    const size = () => {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      w = cv.clientWidth; h = cv.clientHeight;
+      cv.width = w * dpr; cv.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      stars = Array.from({ length: Math.round((w * h) / 9000) }, () => ({
+        x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.3 + 0.2,
+        v: Math.random() * 0.25 + 0.05, p: Math.random() * Math.PI * 2,
+      }));
+    };
+    size();
+    addEventListener("resize", size);
+    let visible = true;
+    new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(cv);
+    const draw = (t) => {
+      if (visible) {
+        ctx.clearRect(0, 0, w, h);
+        for (const s of stars) {
+          s.y -= s.v; if (s.y < -2) { s.y = h + 2; s.x = Math.random() * w; }
+          ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t / 900 + s.p);
+          ctx.fillStyle = "#cdefff";
+          ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill();
+        }
+      }
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+  }
+
+  /* Gentle 3D tilt on direction cards (pointer devices only) */
+  if (!reduced && matchMedia("(hover: hover)").matches) {
+    $$("[data-tilt]").forEach((el) => {
+      el.addEventListener("pointermove", (e) => {
+        const r = el.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+        el.style.transform = `perspective(800px) rotateX(${-y * 7}deg) rotateY(${x * 9}deg) translateY(-4px)`;
+      });
+      el.addEventListener("pointerleave", () => (el.style.transform = ""));
+    });
+  }
+
+  /* Favourites (local only until the API exists) */
+  document.addEventListener("click", (e) => {
+    const fav = e.target.closest("[data-fav]");
+    if (fav) { e.preventDefault(); fav.classList.toggle("is-on"); }
+    const soon = e.target.closest("[data-soon]");
+    if (soon) { e.preventDefault(); toast("Эта функция появится на следующем этапе"); }
+  });
+
+  /* Catalog filters drawer on phones */
+  const drawer = $("[data-drawer]");
+  if (drawer) {
+    const open = () => { drawer.classList.add("is-open"); document.body.style.overflow = "hidden"; };
+    const close = () => { drawer.classList.remove("is-open"); document.body.style.overflow = ""; };
+    $$("[data-drawer-open]").forEach((b) => b.addEventListener("click", open));
+    $$("[data-drawer-close]").forEach((b) => b.addEventListener("click", close));
+    addEventListener("keydown", (e) => e.key === "Escape" && close());
+  }
+
+  /* Post form: show "what you want in exchange" and relabel price by direction */
+  const pf = $("[data-postform]");
+  if (pf) {
+    const sync = () => {
+      const dir = $('input[name="direction"]:checked', pf)?.value;
+      $("[data-exchange-field]", pf).hidden = dir !== "exchange";
+      $("[data-price-label]", pf).textContent = dir === "buy" ? "Бюджет до, ₸" : dir === "exchange" ? "Доплата, ₸" : "Цена, ₸";
+    };
+    pf.addEventListener("change", sync);
+    sync();
+  }
+
+  /* Phone input: keep +7 prefix */
+  $$("[data-phone]").forEach((inp) => {
+    inp.addEventListener("focus", () => { if (!inp.value) inp.value = "+7 "; });
+  });
+
+  function toast(msg) {
+    let t = $(".flash");
+    if (!t) {
+      t = document.createElement("div");
+      t.className = "flash";
+      t.setAttribute("role", "status");
+      document.body.append(t);
+    }
+    t.textContent = msg;
+    t.classList.add("is-on");
+    clearTimeout(t._h);
+    t._h = setTimeout(() => t.classList.remove("is-on"), 2600);
+  }
+})();

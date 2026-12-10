@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Sauda",
+    "slug": "sauda",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "kz.sauda.app" },
+    "android": { "package": "kz.sauda.app" }
+  }
+}

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon, thumb, listing_card with context %}
+{% block title %}{{ listing.title }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="wrap">
+  {% if request.query_params.get("new") %}
+  <div class="toast reveal">{{ icon("check") }} Объявление опубликовано. После модерации оно появится в поиске бота.</div>
+  {% endif %}
+  <nav class="crumbs crumbs--pad" aria-label="Навигация">
+    <a href="/">Главная</a><span>/</span><a href="/catalog?category={{ listing.category }}">{{ category.name if category else "Каталог" }}</a><span>/</span><span>{{ listing.title }}</span>
+  </nav>
+
+  <div class="detail">
+    <div class="detail__media reveal">
+      {{ thumb(listing, big=True) }}
+      <span class="badge badge--{{ listing.direction.value }}">{{ directions[listing.direction][0] }}</span>
+      <div class="detail__dots" aria-hidden="true"><i class="is-on"></i><i></i><i></i></div>
+    </div>
+
+    <aside class="detail__side reveal">
+      <div class="panel">
+        <div class="detail__price">
+          {% if listing.direction.value == "exchange" %}Обмен{% elif listing.direction.value == "buy" %}Бюджет до {{ listing.price|money }}{% else %}{{ listing.price|money }}{% endif %}
+        </div>
+        <h1 class="detail__title">{{ listing.title }}</h1>
+        <div class="detail__meta">
+          <span>{{ icon("pin") }} {{ listing.city }}</span>
+          <span>{{ listing.created_at|ago }}</span>
+          <span>№ {{ listing.id }}</span>
+        </div>
+        <div class="detail__status status--{{ listing.status.value }}">{{ {"active":"Активно","reserved":"Зарезервировано","sold":"Продано","draft":"Черновик","archived":"В архиве"}[listing.status.value] }}</div>
+        <div class="detail__actions">
+          <button class="btn btn--accent btn--lg btn--block" type="button" data-soon>{{ icon("chat") }} Написать {{ "покупателю" if listing.direction.value == "buy" else "продавцу" }}</button>
+          <div class="detail__row">
+            <button class="btn btn--soft btn--block" type="button" data-fav>{{ icon("heart") }} В избранное</button>
+            <button class="btn btn--soft btn--block" type="button" data-soon>{{ icon("bell") }} Следить за ценой</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel seller">
+        <span class="seller__ava" style="--h:{{ listing.hue }}">{{ listing.seller_name[:1] }}</span>
+        <div><b>{{ listing.seller_name }}</b><span>{{ "Бизнес-продавец" if listing.seller_type.value == "business" else "Частное лицо" }}</span></div>
+      </div>
+    </aside>
+
+    <div class="detail__info">
+      <section class="panel reveal">
+        <h2>Характеристики</h2>
+        <dl class="specs">
+          <div><dt>Категория</dt><dd>{{ category.name if category else "—" }}</dd></div>
+          <div><dt>Состояние</dt><dd>{{ "Новое" if listing.condition.value == "new" else "Б/у" }}</dd></div>
+          <div><dt>Количество</dt><dd>{{ listing.quantity }} шт.</dd></div>
+          {% for k, v in listing.attributes.items() %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}
+          {% if listing.exchange_for %}<div><dt>Хочу взамен</dt><dd>{{ listing.exchange_for }}</dd></div>{% endif %}
+        </dl>
+      </section>
+      <section class="panel reveal">
+        <h2>Описание</h2>
+        <p class="detail__desc">{{ listing.description }}</p>
+      </section>
+      {% if listing.direction.value == "sale" and listing.price_history %}
+      <section class="panel reveal">
+        <h2>История цены</h2>
+        <ol class="history">
+          {% for p in listing.price_history|reverse %}
+          <li><span>{{ p.changed_at.strftime("%d.%m.%Y") }}</span><b>{{ p.price|money }}</b>{% if loop.first and listing.price_history|length > 1 %}<em>текущая</em>{% endif %}</li>
+          {% endfor %}
+        </ol>
+      </section>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if similar %}
+  <section class="section section--flush">
+    <div class="section__head reveal"><h2>Похожие объявления</h2></div>
+    <div class="grid">{% for item in similar %}{{ listing_card(item) }}{% endfor %}</div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon with context %}
+{% block title %}Подать объявление · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="wrap wrap--narrow">
+  <div class="pagehead pagehead--plain">
+    <h1>Новое объявление</h1>
+    <p class="muted">Заполните главное. Остальное можно добавить позже, черновик сохранится.</p>
+  </div>
+
+  {% for e in errors %}<div class="alert">{{ e }}</div>{% endfor %}
+
+  <form method="post" class="panel form" data-postform>
+    <fieldset class="field">
+      <legend>Что вы хотите сделать?</legend>
+      <div class="choice">
+        {% set dir = form.get("direction", "sale") %}
+        <label><input type="radio" name="direction" value="sale" {% if dir == "sale" %}checked{% endif %}><span>{{ icon("tag") }}<b>Продать</b><small>Обычное объявление</small></span></label>
+        <label><input type="radio" name="direction" value="buy" {% if dir == "buy" %}checked{% endif %}><span>{{ icon("bag") }}<b>Купить</b><small>Запрос на 72 часа</small></span></label>
+        <label><input type="radio" name="direction" value="exchange" {% if dir == "exchange" %}checked{% endif %}><span>{{ icon("swap") }}<b>Обменять</b><small>С доплатой или без</small></span></label>
+      </div>
+    </fieldset>
+
+    <label class="field"><span>Название</span>
+      <input name="title" required minlength="3" maxlength="120" value="{{ form.get('title','') }}" placeholder="Например, iPhone 15 Pro 256 ГБ">
+    </label>
+
+    <div class="form__two">
+      <label class="field"><span>Категория</span>
+        <select name="category" required>
+          <option value="">Выберите</option>
+          {% for c in categories %}<option value="{{ c.slug }}" {% if form.get('category') == c.slug %}selected{% endif %}>{% if c.parent %}— {% endif %}{{ c.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field"><span>Город</span>
+        <select name="city" required>
+          {% for c in cities %}<option {% if form.get('city', user.city if user else '') == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+
+    <div class="form__two">
+      <label class="field"><span data-price-label>Цена, ₸</span>
+        <input name="price" inputmode="numeric" value="{{ form.get('price','') }}" placeholder="0 — отдам даром">
+      </label>
+      <label class="field"><span>Количество</span>
+        <input name="quantity" type="number" min="1" max="10000" value="{{ form.get('quantity', 1) }}">
+      </label>
+    </div>
+
+    <label class="field" data-exchange-field hidden><span>Что хотите взамен</span>
+      <input name="exchange_for" value="{{ form.get('exchange_for','') }}" placeholder="Например, игровой ПК или наушники">
+    </label>
+
+    <fieldset class="field"><legend>Состояние</legend>
+      <div class="seg">
+        <label><input type="radio" name="condition" value="used" {% if form.get('condition','used') == 'used' %}checked{% endif %}><span>Б/у</span></label>
+        <label><input type="radio" name="condition" value="new" {% if form.get('condition') == 'new' %}checked{% endif %}><span>Новое</span></label>
+      </div>
+    </fieldset>
+
+    <label class="field"><span>Описание</span>
+      <textarea name="description" rows="5" maxlength="4000" placeholder="Состояние, комплектация, причина продажи">{{ form.get('description','') }}</textarea>
+    </label>
+
+    <div class="upload" data-soon>
+      {{ icon("plus") }}<b>Добавить фото</b><span>Загрузка фото появится вместе с хранилищем медиа</span>
+    </div>
+
+    <button class="btn btn--accent btn--lg btn--block" type="submit">Опубликовать</button>
+  </form>
+</div>
+{% endblock %}

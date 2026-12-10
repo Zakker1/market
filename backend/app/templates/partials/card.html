@@ -1,0 +1,31 @@
+{% macro icon(name, cls="") -%}
+<svg class="ic {{ cls }}" aria-hidden="true"><use href="#i-{{ name }}"/></svg>
+{%- endmacro %}
+
+{% macro thumb(item, big=False) -%}
+{% set cat = category_by_slug(item.category) %}
+<div class="thumb{% if big %} thumb--big{% endif %}" style="--h: {{ item.hue }}">
+  <svg class="thumb__ic" aria-hidden="true"><use href="#i-{{ cat.icon if cat else 'box' }}"/></svg>
+  <span class="thumb__shine"></span>
+</div>
+{%- endmacro %}
+
+{% macro listing_card(item) -%}
+<a class="card reveal" href="/listing/{{ item.id }}">
+  {{ thumb(item) }}
+  <span class="badge badge--{{ item.direction.value }}">{{ directions[item.direction][0] }}</span>
+  <button class="card__fav" type="button" aria-label="В избранное" data-fav>{{ icon("heart") }}</button>
+  <div class="card__body">
+    <div class="card__price">
+      {% if item.direction.value == "exchange" %}Обмен{% elif item.direction.value == "buy" %}до {{ item.price|money }}{% else %}{{ item.price|money }}{% endif %}
+      {% if item.price_history|length > 1 and item.price_history[-1].price < item.price_history[0].price %}<span class="drop">↓ цена снижена</span>{% endif %}
+    </div>
+    <div class="card__title">{{ item.title }}</div>
+    <div class="card__meta">
+      <span>{{ icon("pin") }}{{ item.city }}</span>
+      <span>{{ item.created_at|ago }}</span>
+    </div>
+    {% if item.quantity > 1 %}<div class="card__qty">{{ item.quantity }} шт.</div>{% endif %}
+  </div>
+</a>
+{%- endmacro %}

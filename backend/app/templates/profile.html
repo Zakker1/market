@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon, listing_card with context %}
+{% block title %}Профиль · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="profile">
+    <aside class="panel profile__card reveal">
+      <span class="seller__ava seller__ava--xl" style="--h:200">{{ (user.name or "П")[:1] }}</span>
+      <h1>{{ user.name or "Новый пользователь" }}</h1>
+      <p class="muted">{{ user.phone[:5] }} ••• •• {{ user.phone[-2:] }} · {{ user.city }}</p>
+      <p class="muted">На {{ app_name }} с {{ user.created_at.strftime("%d.%m.%Y") }}</p>
+      {% if request.query_params.get("saved") %}<div class="toast toast--in">{{ icon("check") }} Сохранено</div>{% endif %}
+      <form method="post" class="form">
+        <label class="field"><span>Имя</span><input name="name" value="{{ user.name }}" maxlength="60" placeholder="Как к вам обращаться"></label>
+        <label class="field"><span>Город</span>
+          <select name="city">{% for c in cities %}<option {% if user.city == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+        </label>
+        <button class="btn btn--primary btn--block">Сохранить</button>
+      </form>
+      <form method="post" action="/logout"><button class="btn btn--ghost-dark btn--block">Выйти</button></form>
+    </aside>
+
+    <section class="profile__main">
+      <div class="section__head reveal"><h2>Мои объявления</h2><a class="btn btn--accent" href="/post">{{ icon("plus") }} Подать</a></div>
+      {% if mine %}
+        <div class="grid">{% for item in mine %}{{ listing_card(item) }}{% endfor %}</div>
+      {% else %}
+        <div class="empty reveal"><span class="empty__ic">{{ icon("tag") }}</span><h2>Объявлений пока нет</h2><p>Первое объявление публикуется за минуту.</p><a class="btn btn--primary" href="/post">Подать объявление</a></div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
