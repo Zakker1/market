@@ -1,7 +1,7 @@
 """Server-rendered web pages. They call the same module functions as the API."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
-from ..core import store
+from ..core import repo
 from ..core.config import settings
 from ..core.models import Account, Condition, Direction, MatchType
 from ..modules import auth, bot
@@ -45,7 +45,7 @@ def money(value) -> str:
 
 
 def ago(dt: datetime) -> str:
-    minutes = int((datetime.now(timezone.utc) - dt).total_seconds() // 60)
+    minutes = int((datetime.now(UTC) - dt).total_seconds() // 60)
     if minutes < 60:
         return f"{max(minutes, 1)} мин назад"
     if minutes < 60 * 24:
@@ -57,22 +57,22 @@ templates.env.filters["money"] = money
 templates.env.filters["ago"] = ago
 templates.env.globals.update(
     app_name=settings.app_name,
-    categories=store.CATEGORIES,
-    top_categories=[c for c in store.CATEGORIES if c.slug not in ("electronics", "other")],
-    cities=store.CITIES,
+    cities=repo.CITIES,
     directions=DIRECTIONS,
     match_labels=MATCH_LABELS,
-    category_by_slug=store.category_by_slug,
+    category_by_slug=repo.category_by_slug,
 )
 
 
 def user_of(request: Request) -> Account | None:
-    account_id = store.SESSIONS.get(request.cookies.get(COOKIE, ""))
-    return store.ACCOUNTS.get(account_id) if account_id else None
+    return repo.account_for_token(request.cookies.get(COOKIE, ""))
 
 
 def render(request: Request, name: str, **ctx) -> HTMLResponse:
-    return templates.TemplateResponse(request, name, {"user": user_of(request), **ctx})
+    cats = repo.categories()
+    common = {"user": user_of(request), "categories": cats,
+              "top_categories": [c for c in cats if c.slug not in ("electronics", "other")]}
+    return templates.TemplateResponse(request, name, {**common, **ctx})
 
 
 def _dec(raw: str | None) -> Decimal | None:
@@ -87,9 +87,9 @@ def home(request: Request):
     fresh = search_listings(direction=Direction.sale)[:8]
     requests_ = search_listings(direction=Direction.buy)[:3]
     stats = {
-        "listings": len(store.LISTINGS),
-        "cities": len(store.CITIES),
-        "categories": len(store.CATEGORIES),
+        "listings": len(search_listings()),
+        "cities": len(repo.CITIES),
+        "categories": len(repo.categories()),
     }
     return render(request, "home.html", fresh=fresh, requests=requests_, stats=stats)
 
@@ -104,17 +104,17 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
     filters = dict(q=q, direction=direction, category=category, city=city, price_min=price_min,
                    price_max=price_max, condition=condition, sort=sort)
     return render(request, "catalog.html", items=items, filters=filters, sorts=SORTS,
-                  current_category=store.category_by_slug(category))
+                  current_category=repo.category_by_slug(category))
 
 
 @router.get("/listing/{listing_id}", response_class=HTMLResponse)
 def listing_page(request: Request, listing_id: str):
-    listing = store.listing_by_id(listing_id)
+    listing = repo.listing_by_id(listing_id)
     if not listing:
         raise HTTPException(404)
     similar = [x for x in search_listings(category=listing.category) if x.id != listing.id][:4]
     return render(request, "listing.html", listing=listing, similar=similar,
-                  category=store.category_by_slug(listing.category))
+                  category=repo.category_by_slug(listing.category))
 
 
 @router.get("/post", response_class=HTMLResponse)
@@ -190,7 +190,7 @@ def login_submit(request: Request, phone: str = Form(""), code: str = Form(""), 
 
 @router.post("/logout")
 def logout(request: Request):
-    store.SESSIONS.pop(request.cookies.get(COOKIE, ""), None)
+    repo.delete_session(request.cookies.get(COOKIE, ""))
     resp = RedirectResponse("/", status_code=303)
     resp.delete_cookie(COOKIE)
     return resp
@@ -201,7 +201,7 @@ def profile_page(request: Request):
     user = user_of(request)
     if not user:
         return RedirectResponse("/login?next=/profile", status_code=303)
-    mine = [x for x in store.LISTINGS if x.owner_id == user.id]
+    mine = repo.listings_of(user.id)
     return render(request, "profile.html", mine=mine)
 
 
@@ -210,7 +210,5 @@ def profile_save(request: Request, name: str = Form(""), city: str = Form("")):
     user = user_of(request)
     if not user:
         return RedirectResponse("/login?next=/profile", status_code=303)
-    user.name = name.strip()[:60]
-    if city in store.CITIES:
-        user.city = city
+    repo.update_account(user.id, name=name.strip()[:60], **({"city": city} if city in repo.CITIES else {}))
     return RedirectResponse("/profile?saved=1", status_code=303)

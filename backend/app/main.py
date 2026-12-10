@@ -2,6 +2,7 @@
 
 Run from the backend folder:  .venv\\Scripts\\uvicorn app.main:app --reload
 """
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -9,11 +10,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from .core import repo
 from .core.config import settings
 from .modules import auth, bot, catalog, listings, profile, search
 from .web import routes as web
 
-app = FastAPI(title=f"{settings.app_name} API", version="0.1.0",
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Tables are created by Alembic in production; create_all keeps a fresh dev checkout working.
+    repo.init_db(with_demo=settings.seed_demo_data)
+    yield
+
+
+app = FastAPI(title=f"{settings.app_name} API", version="0.1.0", lifespan=lifespan,
               description="Маркетплейс объявлений с интеллектуальным поиском (каркас).")
 
 if settings.environment == "development":

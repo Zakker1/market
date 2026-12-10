@@ -1,13 +1,13 @@
 """Listing module: create, read, change price and status."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..core import store
+from ..core import repo
 from ..core.models import Account, Condition, Direction, Listing, ListingStatus, PricePoint
 from .auth import current_account
 
@@ -35,24 +35,23 @@ class StatusIn(BaseModel):
 
 
 def create_listing(data: ListingIn, seller_name: str, owner_id: str | None = None) -> Listing:
-    if not store.category_by_slug(data.category):
+    if not repo.category_by_slug(data.category):
         raise HTTPException(422, "Неизвестная категория")
-    if data.city not in store.CITIES:
+    if data.city not in repo.CITIES:
         raise HTTPException(422, "Неизвестный город")
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     listing = Listing(
-        id=store.new_listing_id(), seller_name=seller_name or "Пользователь", owner_id=owner_id,
+        id=repo.new_listing_id(), seller_name=seller_name or "Пользователь", owner_id=owner_id,
         created_at=now,
         price_history=[PricePoint(price=data.price, changed_at=now)],
         hue=sum(map(ord, data.title)) % 360, **data.model_dump(),
     )
-    store.LISTINGS.append(listing)
-    return listing
+    return repo.add_listing(listing)
 
 
 @router.get("/{listing_id}", response_model=Listing)
 def get_listing(listing_id: str):
-    found = store.listing_by_id(listing_id)
+    found = repo.listing_by_id(listing_id)
     if not found:
         raise HTTPException(404, "Объявление не найдено")
     return found
@@ -72,14 +71,11 @@ def post_listing(body: ListingIn, account: Account = Depends(current_account)):
 
 @router.patch("/{listing_id}/price", response_model=Listing)
 def change_price(listing_id: str, body: PriceIn, account: Account = Depends(current_account)):
-    listing = _own(listing_id, account)
-    listing.price = body.price
-    listing.price_history.append(PricePoint(price=body.price, changed_at=datetime.now(timezone.utc)))
-    return listing
+    _own(listing_id, account)
+    return repo.set_price(listing_id, body.price)
 
 
 @router.patch("/{listing_id}/status", response_model=Listing)
 def change_status(listing_id: str, body: StatusIn, account: Account = Depends(current_account)):
-    listing = _own(listing_id, account)
-    listing.status = body.status
-    return listing
+    _own(listing_id, account)
+    return repo.set_status(listing_id, body.status)

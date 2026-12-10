@@ -12,7 +12,7 @@
 | `backend/` | Python, FastAPI. Модульный монолит: API `/api/v1` и веб-страницы сайта |
 | `backend/app/modules/` | Модули из проектирования: auth, profile, catalog, listings, search, bot |
 | `backend/app/templates`, `static/` | Адаптивный сайт: главная с анимациями, каталог, объявление, подача, вход, бот, профиль |
-| `mobile/` | Каркас приложения на React Native (Expo) для iOS и Android, работает с тем же API |
+| `mobile/` | Приложение на Flutter для Android, iOS и веба, работает с тем же API |
 | `docs/adr/` | Архитектурные решения (ADR) |
 
 Данные пока хранятся в памяти: это демо-набор, при перезапуске он сбрасывается.
@@ -37,21 +37,35 @@ cd backend
 .venv\Scripts\python -m pytest -q
 ```
 
-## Запуск мобильного приложения
+## Запуск мобильного приложения (Flutter)
 
 ```powershell
 cd mobile
-npm install
-npx expo install --fix
-npx expo start
+flutter pub get
+flutter run -d chrome
 ```
 
-На телефоне с Expo Go задайте адрес компьютера в локальной сети:
-`$env:EXPO_PUBLIC_API_URL="http://192.168.x.x:8010/api/v1"`, а сервер запустите с `--host 0.0.0.0`.
+Адрес API задаётся при сборке: `flutter run --dart-define=API_URL=http://192.168.x.x:8010/api/v1`.
+Эмулятор Android ходит на компьютер по `10.0.2.2`, это учтено по умолчанию.
+
+## База данных и хранилище
+
+По умолчанию бэкенд пишет в SQLite (`backend/sauda.db`, создаётся сам с демо-данными).
+Для PostgreSQL и S3-хранилища фото:
+
+```powershell
+docker compose up -d
+$env:SAUDA_DATABASE_URL="postgresql+psycopg://sauda:sauda_dev@localhost:5433/sauda"
+cd backend
+.venv\Scripts\alembic upgrade head
+```
+
+Новая миграция после изменения таблиц в `app/core/db.py`: `.venv\Scripts\alembic revision --autogenerate -m "..."`.
+Настройки описаны в `backend/.env.example`.
 
 ## Что дальше
 
-1. PostgreSQL и миграции вместо хранения в памяти, медиа в S3-совместимом хранилище.
+1. Загрузка фото в S3-хранилище, статусы объявлений, модерация.
 2. Подключение SMS-провайдера, чат, уведомления, избранное и слежение за ценой.
 3. Казахская локализация интерфейса.
 4. Настоящий NLP-парсер для бота вместо правил (этап E).

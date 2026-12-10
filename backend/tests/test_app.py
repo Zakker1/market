@@ -1,8 +1,8 @@
 from fastapi.testclient import TestClient
 
+from app.core.models import MatchType
 from app.main import app
 from app.modules.bot import find_matches, parse_request
-from app.core.models import MatchType
 
 client = TestClient(app)
 API = "/api/v1"

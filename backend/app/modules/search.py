@@ -1,4 +1,4 @@
-"""Search module: catalog filtering and sorting over the listing store.
+"""Search module: catalog filtering and sorting over the listings table.
 
 In production this module talks to the search index; here it filters in memory.
 Sorting is by objective criteria only (no paid boosts), as the concept requires.
@@ -9,8 +9,8 @@ from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, Query
 
-from ..core import store
-from ..core.models import Condition, Direction, Listing, ListingStatus
+from ..core import repo
+from ..core.models import Condition, Direction, Listing
 
 router = APIRouter(prefix="/search", tags=["search"])
 
@@ -27,20 +27,10 @@ def search_listings(
     condition: Condition | None = None,
     sort: str = "new",
 ) -> list[Listing]:
-    items = [x for x in store.LISTINGS if x.status in (ListingStatus.active, ListingStatus.reserved)]
-    if direction:
-        items = [x for x in items if x.direction == direction]
-    if category:
-        slugs = store.child_slugs(category)
-        items = [x for x in items if x.category in slugs]
-    if city:
-        items = [x for x in items if x.city == city]
-    if price_min is not None:
-        items = [x for x in items if x.price >= price_min]
-    if price_max is not None:
-        items = [x for x in items if x.price <= price_max]
-    if condition:
-        items = [x for x in items if x.condition == condition]
+    items = repo.find_listings(
+        direction=direction, categories_in=repo.child_slugs(category) if category else None, city=city,
+        price_min=price_min, price_max=price_max, condition=condition,
+    )
     if q:
         words = q.lower().split()
         def hay(x: Listing) -> str:

@@ -6,14 +6,11 @@ The SMS provider is not connected yet. In development the code is fixed
 from __future__ import annotations
 
 import re
-import secrets
-import uuid
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, field_validator
 
-from ..core import store
+from ..core import repo
 from ..core.config import settings
 from ..core.models import Account
 
@@ -52,34 +49,28 @@ class TokenOut(BaseModel):
 
 @router.post("/start")
 def start(body: StartIn):
-    store.PENDING_CODES[body.phone] = settings.dev_sms_code
+    # TODO(SMS provider): generate a random code and send it. Until then the dev code is used.
+    repo.put_sms_code(body.phone, settings.dev_sms_code)
     return {"sent": True, "phone": body.phone}
 
 
 @router.post("/verify", response_model=TokenOut)
 def verify(body: VerifyIn):
-    expected = store.PENDING_CODES.get(body.phone)
-    if expected is None or not secrets.compare_digest(expected, body.code.strip()):
-        raise HTTPException(400, "Неверный код")
-    del store.PENDING_CODES[body.phone]
-    account = next((a for a in store.ACCOUNTS.values() if a.phone == body.phone), None)
-    if account is None:
-        account = Account(id=str(uuid.uuid4()), phone=body.phone, created_at=datetime.now(timezone.utc))
-        store.ACCOUNTS[account.id] = account
-    token = secrets.token_urlsafe(32)
-    store.SESSIONS[token] = account.id
-    return TokenOut(token=token, account=account)
+    if not repo.check_sms_code(body.phone, body.code.strip()):
+        raise HTTPException(400, "Неверный или просроченный код")
+    account = repo.get_or_create_account(body.phone)
+    return TokenOut(token=repo.create_session(account.id), account=account)
 
 
 def current_account(authorization: str = Header(default="")) -> Account:
     token = authorization.removeprefix("Bearer ").strip()
-    account_id = store.SESSIONS.get(token)
-    if not account_id:
+    account = repo.account_for_token(token)
+    if account is None:
         raise HTTPException(401, "Требуется вход")
-    return store.ACCOUNTS[account_id]
+    return account
 
 
 @router.post("/logout")
 def logout(authorization: str = Header(default=""), _: Account = Depends(current_account)):
-    store.SESSIONS.pop(authorization.removeprefix("Bearer ").strip(), None)
+    repo.delete_session(authorization.removeprefix("Bearer ").strip())
     return {"ok": True}

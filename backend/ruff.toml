@@ -1,2 +1,6 @@
 line-length = 120
 target-version = "py312"
+
+# FastAPI declares dependencies as Depends()/Query() defaults; dict() is fine for template contexts.
+[lint]
+ignore = ["B008", "C408"]

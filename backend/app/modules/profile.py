@@ -1,9 +1,10 @@
 """User & Profile module."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from ..core import repo
 from ..core.models import Account, SellerType
 from .auth import current_account
 
@@ -23,6 +24,9 @@ def me(account: Account = Depends(current_account)):
 
 @router.patch("/me", response_model=Account)
 def update_me(body: ProfileUpdate, account: Account = Depends(current_account)):
-    for key, value in body.model_dump(exclude_none=True).items():
-        setattr(account, key, value)
-    return account
+    data = body.model_dump(exclude_none=True)
+    if "city" in data and data["city"] not in repo.CITIES:
+        raise HTTPException(422, "Неизвестный город")
+    if "name" in data:
+        data["name"] = data["name"].strip()[:60]
+    return repo.update_account(account.id, **data) if data else account

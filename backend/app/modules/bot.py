@@ -15,8 +15,8 @@ from decimal import Decimal
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from ..core import store
-from ..core.models import Direction, Listing, Match, MatchType, SearchTaskParams
+from ..core import repo
+from ..core.models import Direction, Listing, ListingStatus, Match, MatchType, SearchTaskParams
 
 router = APIRouter(prefix="/bot", tags=["bot"])
 
@@ -64,7 +64,7 @@ def parse_request(text: str) -> SearchTaskParams:
         mult = {"млн": 1_000_000, "тыс": 1_000}.get(m.group(2) or "", 1)
         params.budget_max = value * mult
 
-    for city in store.CITIES:
+    for city in repo.CITIES:
         if city.lower()[:5] in low:
             params.city = city
             break
@@ -77,7 +77,7 @@ def parse_request(text: str) -> SearchTaskParams:
     params.keywords = [
         t for t in tokens
         if t not in STOP_WORDS and not t.isdigit() and len(t) > 2
-        and not any(t.startswith(c.lower()[:5]) for c in store.CITIES)
+        and not any(t.startswith(c.lower()[:5]) for c in repo.CITIES)
     ][:6]
     return params
 
@@ -91,9 +91,8 @@ def _score(listing: Listing, keywords: list[str]) -> float:
 
 
 def find_matches(p: SearchTaskParams) -> list[Match]:
-    pool = [x for x in store.LISTINGS if x.direction == Direction.sale and x.status.value == "active"]
-    if p.category:
-        pool = [x for x in pool if x.category in store.child_slugs(p.category)]
+    pool = repo.find_listings(direction=Direction.sale, statuses=(ListingStatus.active,),
+                              categories_in=repo.child_slugs(p.category) if p.category else None)
     if p.city:
         pool = [x for x in pool if x.city == p.city] or pool
     scored = sorted(((x, _score(x, p.keywords)) for x in pool), key=lambda t: -t[1])

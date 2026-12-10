@@ -6,6 +6,26 @@
 
 ## 11.12.2026
 
+### Хранение данных: БД вместо памяти (Roadmap C)
+Сделано:
+- `app/core/db.py`: таблицы SQLAlchemy 2 (аккаунты, сессии, SMS-коды, категории, объявления, история цен).
+- `app/core/repo.py`: весь доступ к данным; модули API и сайт ходят только через него. `store.py` → `seed.py`
+  (только справочники и демо-данные, заливаются в пустую БД при старте).
+- Токены сессий и SMS-коды хранятся только как SHA-256 хеш; код живёт 5 минут, не больше 5 попыток.
+- Alembic: `backend/migrations`, первая миграция `initial schema`; адрес БД берётся из `SAUDA_DATABASE_URL`.
+- `docker-compose.yml`: PostgreSQL 17 (порт 5433) и S3 на SeaweedFS (порт 8333), только на localhost.
+- По умолчанию SQLite, тесты работают на временной SQLite-базе (`tests/conftest.py`). ADR-0002.
+- README и ADR-0001 обновлены под Flutter. ruff добавлен в venv.
+
+Проблемы и решения:
+- Docker Desktop не стартовал: "remove ...\Docker\run\dockerInference: The file cannot be accessed".
+  Причина: застрявшие файлы-сокеты (reparse point) в `%LOCALAPPDATA%\Docker\run`. Решение: закрыть Docker
+  Desktop, удалить `dockerInference`, `dockerEthernetVfkit`, `userAnalyticsOtlpHttp.sock`, запустить снова.
+- `minio/minio`: pull access denied. MinIO убрал образы с Docker Hub в 2026, quay.io тоже закрыт.
+  Решение: SeaweedFS (`chrislusf/seaweedfs`, Apache 2.0) с S3 API.
+- Порт 5432 может быть занят локальной службой PostgreSQL 18, поэтому контейнер на 5433.
+
+
 ### Правила от пользователя
 - Работать по `docs/ROADMAP.md` до конца проекта; при трудностях искать готовые скилы на GitHub;
   без промежуточных перепроверок, полная проверка (уязвимости, баги, ошибки) только в конце сессии.

@@ -1,16 +1,11 @@
-"""In-memory store with demo data.
-
-Stands in for PostgreSQL in the skeleton so the web pages and API can be
-shown end to end. Everything here is synthetic.
-"""
+"""Reference data (cities, categories) and synthetic demo listings loaded into an empty database."""
 from __future__ import annotations
 
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from .models import (
-    Account,
     Category,
     Condition,
     Direction,
@@ -48,7 +43,7 @@ CATEGORIES: list[Category] = [
     Category(slug="other", name="Прочее", name_kk="Басқа", icon="box"),
 ]
 
-_NOW = datetime.now(timezone.utc)
+_NOW = datetime.now(UTC)
 
 
 def _l(i, direction, title, category, price, city, seller, hours_ago, *, desc="", qty=1,
@@ -67,7 +62,7 @@ def _l(i, direction, title, category, price, city, seller, hours_ago, *, desc=""
     )
 
 
-LISTINGS: list[Listing] = [
+DEMO_LISTINGS: list[Listing] = [
     _l(1, Direction.sale, "iPhone 15 Pro 256 ГБ, титановый", "phones", 465000, "Алматы", "Айдар", 2,
        attrs={"Бренд": "Apple", "Модель": "iPhone 15 Pro", "Память": "256 ГБ", "Цвет": "Титан"},
        hue=200, old_price=499000),
@@ -114,23 +109,3 @@ LISTINGS: list[Listing] = [
     _l(202, Direction.exchange, "Обменяю Nintendo Switch на наушники", "gaming", 0, "Караганда", "Олжас", 18,
        hue=0, exchange_for="Sony WH-1000XM4/XM5, доплата с моей стороны"),
 ]
-
-ACCOUNTS: dict[str, Account] = {}
-SESSIONS: dict[str, str] = {}          # token -> account id
-PENDING_CODES: dict[str, str] = {}     # phone -> code
-
-
-def category_by_slug(slug: str) -> Category | None:
-    return next((c for c in CATEGORIES if c.slug == slug), None)
-
-
-def child_slugs(slug: str) -> set[str]:
-    return {slug} | {c.slug for c in CATEGORIES if c.parent == slug}
-
-
-def listing_by_id(listing_id: str) -> Listing | None:
-    return next((x for x in LISTINGS if x.id == listing_id), None)
-
-
-def new_listing_id() -> str:
-    return f"L{len(LISTINGS) + 1000:05d}{secrets.token_hex(2)}"

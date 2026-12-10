@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     # In development the SMS provider is not connected: every code is accepted if it equals this value.
     dev_sms_code: str = "1234"
     default_language: str = "ru"
+    # SQLite file for quick local runs; PostgreSQL in docker-compose:
+    # SAUDA_DATABASE_URL=postgresql+psycopg://sauda:sauda@localhost:5432/sauda
+    database_url: str = "sqlite:///./sauda.db"
+    seed_demo_data: bool = True
 
 
 settings = Settings()

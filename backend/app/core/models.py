@@ -1,7 +1,6 @@
 """Domain models shared by the API modules and the web pages.
 
-For the skeleton they are Pydantic models kept in memory (see store.py).
-They will become database tables once the storage ADR is approved.
+They are the API schemas; the database tables live in db.py and repo.py converts between them.
 """
 from __future__ import annotations
 
