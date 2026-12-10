@@ -6,6 +6,23 @@
 
 ## 11.12.2026
 
+### CI и локальная проверка перед коммитом (Roadmap C)
+Скил: `agent-skills:ci-cd-and-automation`.
+Сделано:
+- `.github/workflows/ci.yml`: backend (ruff, тесты на SQLite, миграции и `alembic check` на PostgreSQL 17,
+  те же тесты на PostgreSQL, pip-audit) и mobile (flutter analyze, flutter test) параллельно.
+- `.github/dependabot.yml`: еженедельные обновления pip, pub и GitHub Actions.
+- `.githooks/pre-commit`: ruff + pytest при изменениях в backend, flutter analyze при изменениях в mobile.
+  Включено командой `git config core.hooksPath .githooks`.
+- Тесты можно гонять на Postgres: `SAUDA_TEST_DATABASE_URL=...sauda_test` (схема пересоздаётся).
+  Все 26 тестов проходят и на SQLite, и на PostgreSQL. Первые тесты Flutter (`mobile/test`).
+- pip-audit: известных уязвимостей в зависимостях backend нет.
+
+Ограничения:
+- У репозитория нет удалённого GitHub, поэтому workflow заработает после push. Проверка actionlint через
+  Docker была заблокирована политикой безопасности, workflow проверится при первом запуске на GitHub.
+
+
 ### Админ-панель, RBAC, журнал действий (Roadmap C)
 Скил: `agent-skills:security-and-hardening` (модель угроз STRIDE, проверка прав на каждом запросе,
 аудит, заголовки безопасности, ограничение попыток входа).

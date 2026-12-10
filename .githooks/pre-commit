@@ -1,0 +1,20 @@
+#!/bin/sh
+# Local quality gate before each commit (enable once: git config core.hooksPath .githooks).
+# Runs only for the parts that changed. Skip in an emergency with: git commit --no-verify
+set -e
+root=$(git rev-parse --show-toplevel)
+changed=$(git diff --cached --name-only)
+
+if echo "$changed" | grep -q '^backend/'; then
+  py="$root/backend/.venv/Scripts/python"
+  [ -x "$py" ] || py="$root/backend/.venv/bin/python"
+  echo "pre-commit: ruff + pytest (backend)"
+  (cd "$root/backend" && "$py" -m ruff check app tests && "$py" -m pytest -q -x)
+fi
+
+if echo "$changed" | grep -q '^mobile/'; then
+  if command -v flutter >/dev/null 2>&1; then
+    echo "pre-commit: flutter analyze (mobile)"
+    (cd "$root/mobile" && flutter analyze --no-fatal-infos)
+  fi
+fi

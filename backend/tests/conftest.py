@@ -1,16 +1,27 @@
-"""Every test run gets its own fresh SQLite database with the demo data."""
+"""Every test run gets a fresh database with the demo data.
+
+SQLite in a temp folder by default. Set SAUDA_TEST_DATABASE_URL to a PostgreSQL database to run the same
+tests there (CI does): its public schema is dropped and rebuilt by the migrations, so use a database
+made only for tests.
+"""
 import os
 import tempfile
 from pathlib import Path
 
 _db = Path(tempfile.mkdtemp(prefix="sauda-test-")) / "test.db"
-os.environ["SAUDA_DATABASE_URL"] = f"sqlite:///{_db.as_posix()}"
+_pg = os.environ.get("SAUDA_TEST_DATABASE_URL", "")
+os.environ["SAUDA_DATABASE_URL"] = _pg or f"sqlite:///{_db.as_posix()}"
 os.environ["SAUDA_SEED_DEMO_DATA"] = "true"
 os.environ["SAUDA_MEDIA_BACKEND"] = "local"
 os.environ["SAUDA_MEDIA_DIR"] = str(_db.parent / "media")
 
 from app.core import repo
 
+if _pg:
+    from sqlalchemy import text
+
+    with repo.engine.begin() as conn:
+        conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
 repo.init_db(with_demo=True)
 
 

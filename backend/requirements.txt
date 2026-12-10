@@ -12,3 +12,4 @@ psycopg[binary]>=3.2
 pillow>=11
 boto3>=1.35
 ruff>=0.8
+pip-audit>=2.7
