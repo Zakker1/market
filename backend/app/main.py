@@ -5,6 +5,7 @@ Run from the backend folder:  .venv\\Scripts\\uvicorn app.main:app --reload
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -14,6 +15,11 @@ from .web import routes as web
 
 app = FastAPI(title=f"{settings.app_name} API", version="0.1.0",
               description="Маркетплейс объявлений с интеллектуальным поиском (каркас).")
+
+if settings.environment == "development":
+    # The Flutter app in a browser (flutter run -d chrome) runs on a random localhost port.
+    app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+                       allow_methods=["*"], allow_headers=["*"])
 
 for module in (auth, profile, catalog, listings, search, bot):
     app.include_router(module.router, prefix=settings.api_prefix)

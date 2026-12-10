@@ -1,0 +1,102 @@
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import '../theme.dart';
+import '../widgets.dart';
+import 'login_screen.dart';
+
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<Account?>(
+      valueListenable: Api.instance.account,
+      builder: (context, account, _) {
+        if (account == null) {
+          return Center(
+            child: EmptyView(
+              icon: Icons.person_outline,
+              title: 'Войдите в аккаунт',
+              text: 'Чтобы подавать объявления, писать продавцам и получать уведомления от бота.',
+              action: FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(200, 50)),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
+                child: const Text('Войти по номеру'),
+              ),
+            ),
+          );
+        }
+        return _ProfileView(account: account);
+      },
+    );
+  }
+}
+
+class _ProfileView extends StatefulWidget {
+  const _ProfileView({required this.account});
+  final Account account;
+
+  @override
+  State<_ProfileView> createState() => _ProfileViewState();
+}
+
+class _ProfileViewState extends State<_ProfileView> {
+  late final _name = TextEditingController(text: widget.account.name);
+  late String _city = widget.account.city;
+
+  Future<void> _save() async {
+    try {
+      await Api.instance.updateProfile(name: _name.text.trim(), city: _city);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Сохранено')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = widget.account;
+    final masked = '${a.phone.substring(0, 5)} ••• •• ${a.phone.substring(a.phone.length - 2)}';
+    return SafeArea(
+      child: ListView(padding: const EdgeInsets.all(20), children: [
+        Center(
+          child: CircleAvatar(
+            radius: 44,
+            backgroundColor: AppColors.sky,
+            child: Text(a.name.isEmpty ? 'П' : a.name[0], style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800)),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(a.name.isEmpty ? 'Новый пользователь' : a.name,
+            textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        Text('$masked · ${a.city}', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+        const SizedBox(height: 24),
+        TextField(controller: _name, maxLength: 60, decoration: const InputDecoration(labelText: 'Имя')),
+        FutureBuilder(
+          future: Api.instance.cities(),
+          builder: (context, snap) => DropdownButtonFormField<String>(
+            initialValue: _city,
+            decoration: const InputDecoration(labelText: 'Город'),
+            items: [for (final c in snap.data ?? [_city]) DropdownMenuItem(value: c, child: Text(c))],
+            onChanged: (v) => setState(() => _city = v ?? _city),
+          ),
+        ),
+        const SizedBox(height: 16),
+        FilledButton(onPressed: _save, child: const Text('Сохранить')),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), shape: const StadiumBorder()),
+          onPressed: Api.instance.logout,
+          child: const Text('Выйти'),
+        ),
+      ]),
+    );
+  }
+}

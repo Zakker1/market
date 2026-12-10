@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "memory": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-memory@2.2.3"
+      ],
+      "env": {
+        "MEMORY_FILE_PATH": "C:/Users/DEVELOPER/Desktop/work/olx/docs/memory/knowledge-graph.jsonl"
+      }
+    }
+  }
+}

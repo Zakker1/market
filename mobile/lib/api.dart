@@ -1,0 +1,223 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Base URL of the backend API (backend/app/modules).
+/// Override with: flutter run --dart-define=API_URL=http://192.168.1.10:8010/api/v1
+String get apiUrl {
+  const fromEnv = String.fromEnvironment('API_URL');
+  if (fromEnv.isNotEmpty) return fromEnv;
+  // The Android emulator reaches the host computer at 10.0.2.2.
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) return 'http://10.0.2.2:8010/api/v1';
+  return 'http://localhost:8010/api/v1';
+}
+
+class ApiException implements Exception {
+  ApiException(this.status, this.message);
+  final int status;
+  final String message;
+  @override
+  String toString() => message;
+}
+
+num _num(dynamic v) => v is num ? v : num.tryParse('$v') ?? 0;
+
+class PricePoint {
+  PricePoint(this.price, this.changedAt);
+  final num price;
+  final DateTime changedAt;
+}
+
+class Listing {
+  Listing.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        direction = j['direction'],
+        title = j['title'],
+        description = j['description'] ?? '',
+        category = j['category'],
+        price = _num(j['price']),
+        quantity = j['quantity'] ?? 1,
+        condition = j['condition'] ?? 'used',
+        city = j['city'],
+        sellerName = j['seller_name'] ?? '',
+        sellerType = j['seller_type'] ?? 'private',
+        status = j['status'] ?? 'active',
+        attributes = Map<String, String>.from(j['attributes'] ?? {}),
+        hue = j['hue'] ?? 210,
+        createdAt = DateTime.parse(j['created_at']),
+        exchangeFor = j['exchange_for'],
+        priceHistory = [
+          for (final p in (j['price_history'] as List? ?? []))
+            PricePoint(_num(p['price']), DateTime.parse(p['changed_at'])),
+        ];
+
+  final String id, direction, title, description, category, condition, city, sellerName, sellerType, status;
+  final num price;
+  final int quantity, hue;
+  final Map<String, String> attributes;
+  final DateTime createdAt;
+  final String? exchangeFor;
+  final List<PricePoint> priceHistory;
+
+  bool get priceDropped => priceHistory.length > 1 && priceHistory.last.price < priceHistory.first.price;
+}
+
+class Category {
+  Category.fromJson(Map<String, dynamic> j)
+      : slug = j['slug'],
+        name = j['name'],
+        nameKk = j['name_kk'],
+        icon = j['icon'],
+        parent = j['parent'];
+  final String slug, name, nameKk, icon;
+  final String? parent;
+}
+
+class Match {
+  Match.fromJson(Map<String, dynamic> j)
+      : type = j['type'],
+        listings = [for (final x in j['listings']) Listing.fromJson(x)],
+        totalQuantity = j['total_quantity'],
+        totalPrice = _num(j['total_price']),
+        reason = j['reason'],
+        confidence = _num(j['confidence']).toDouble();
+  final String type, reason;
+  final List<Listing> listings;
+  final int totalQuantity;
+  final num totalPrice;
+  final double confidence;
+}
+
+class Account {
+  Account.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        phone = j['phone'],
+        name = j['name'] ?? '',
+        city = j['city'] ?? 'Алматы';
+  final String id, phone, name, city;
+}
+
+/// Thin client over the REST API. The session token is kept in local storage.
+class Api {
+  Api._();
+  static final instance = Api._();
+
+  String? _token;
+  final ValueNotifier<Account?> account = ValueNotifier(null);
+  List<Category>? _categories;
+  List<String>? _cities;
+
+  Future<void> restore() async {
+    final prefs = await SharedPreferences.getInstance();
+    _token = prefs.getString('token');
+    if (_token != null) {
+      try {
+        account.value = Account.fromJson(await _send('GET', '/profile/me'));
+      } catch (_) {
+        await logout();
+      }
+    }
+  }
+
+  Future<dynamic> _send(String method, String path, {Object? body, Map<String, String>? query}) async {
+    final uri = Uri.parse('$apiUrl$path').replace(queryParameters: query);
+    final headers = {
+      'Content-Type': 'application/json',
+      if (_token != null) 'Authorization': 'Bearer $_token',
+    };
+    final req = http.Request(method, uri)..headers.addAll(headers);
+    if (body != null) req.body = jsonEncode(body);
+    final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 10)));
+    final data = res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
+    if (res.statusCode >= 400) {
+      final detail = data is Map ? data['detail'] : null;
+      throw ApiException(res.statusCode, detail is String ? detail : 'Ошибка ${res.statusCode}');
+    }
+    return data;
+  }
+
+  Future<List<Listing>> search({
+    String? q, String? direction, String? category, String? city, String sort = 'new',
+  }) async {
+    final query = {
+      if (q != null && q.isNotEmpty) 'q': q,
+      if (direction != null) 'direction': direction,
+      if (category != null) 'category': category,
+      if (city != null) 'city': city,
+      'sort': sort,
+    };
+    final list = await _send('GET', '/search', query: query) as List;
+    return [for (final x in list) Listing.fromJson(x)];
+  }
+
+  Future<Listing> listing(String id) async => Listing.fromJson(await _send('GET', '/listings/$id'));
+
+  Future<List<Category>> categories() async {
+    final list = await _send('GET', '/catalog/categories') as List;
+    return _categories ??= [for (final x in list) Category.fromJson(x)];
+  }
+
+  Category? categoryBySlug(String slug) => _categories?.where((c) => c.slug == slug).firstOrNull;
+
+  Future<List<String>> cities() async =>
+      _cities ??= List<String>.from(await _send('GET', '/catalog/cities') as List);
+
+  Future<Map<String, dynamic>> botParse(String text) async =>
+      Map<String, dynamic>.from(await _send('POST', '/bot/parse', body: {'text': text}));
+
+  Future<List<Match>> botMatches(Map<String, dynamic> params) async {
+    final list = await _send('POST', '/bot/matches', body: params) as List;
+    return [for (final x in list) Match.fromJson(x)];
+  }
+
+  Future<String> startLogin(String phone) async =>
+      (await _send('POST', '/auth/start', body: {'phone': phone}))['phone'];
+
+  Future<void> verify(String phone, String code) async {
+    final data = await _send('POST', '/auth/verify', body: {'phone': phone, 'code': code});
+    _token = data['token'];
+    account.value = Account.fromJson(data['account']);
+    (await SharedPreferences.getInstance()).setString('token', _token!);
+  }
+
+  Future<void> updateProfile({String? name, String? city}) async {
+    account.value = Account.fromJson(await _send('PATCH', '/profile/me', body: {
+      if (name != null) 'name': name,
+      if (city != null) 'city': city,
+    }));
+  }
+
+  Future<void> logout() async {
+    if (_token != null) {
+      try {
+        await _send('POST', '/auth/logout');
+      } catch (_) {}
+    }
+    _token = null;
+    account.value = null;
+    (await SharedPreferences.getInstance()).remove('token');
+  }
+
+  Future<Listing> createListing(Map<String, dynamic> body) async =>
+      Listing.fromJson(await _send('POST', '/listings', body: body));
+}
+
+String money(num v) {
+  if (v == 0) return 'Бесплатно';
+  final s = v.round().toString();
+  final buf = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) buf.write(' ');
+    buf.write(s[i]);
+  }
+  return '$buf ₸';
+}
+
+String ago(DateTime dt) {
+  final m = DateTime.now().toUtc().difference(dt.toUtc()).inMinutes;
+  if (m < 60) return '${m < 1 ? 1 : m} мин назад';
+  if (m < 60 * 24) return '${m ~/ 60} ч назад';
+  return '${m ~/ (60 * 24)} дн назад';
+}
