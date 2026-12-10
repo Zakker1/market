@@ -4,7 +4,8 @@
 {% block content %}
 <div class="wrap">
   {% if request.query_params.get("new") %}
-  <div class="toast reveal">{{ icon("check") }} Объявление опубликовано. После модерации оно появится в поиске бота.</div>
+  <div class="toast reveal">{{ icon("check") }} Объявление опубликовано. После модерации оно появится в поиске бота.
+    {% if request.query_params.get("skipped") %}Часть фото не подошла по формату или размеру.{% endif %}</div>
   {% endif %}
   <nav class="crumbs crumbs--pad" aria-label="Навигация">
     <a href="/">Главная</a><span>/</span><a href="/catalog?category={{ listing.category }}">{{ category.name if category else "Каталог" }}</a><span>/</span><span>{{ listing.title }}</span>
@@ -14,7 +15,11 @@
     <div class="detail__media reveal">
       {{ thumb(listing, big=True) }}
       <span class="badge badge--{{ listing.direction.value }}">{{ directions[listing.direction][0] }}</span>
-      <div class="detail__dots" aria-hidden="true"><i class="is-on"></i><i></i><i></i></div>
+      {% if listing.photos|length > 1 %}
+      <div class="detail__strip" data-gallery>
+        {% for p in listing.photos %}<button type="button" class="{% if loop.first %}is-on{% endif %}" data-src="{{ p.url }}" aria-label="Фото {{ loop.index }}"><img src="{{ p.thumb_url }}" alt="" loading="lazy"></button>{% endfor %}
+      </div>
+      {% endif %}
     </div>
 
     <aside class="detail__side reveal">

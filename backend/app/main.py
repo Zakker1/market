@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .core import repo
+from .core import media, repo
 from .core.config import settings
 from .modules import auth, bot, catalog, listings, profile, search
 from .web import routes as web
@@ -20,6 +20,8 @@ from .web import routes as web
 async def lifespan(_: FastAPI):
     # Tables are created by Alembic in production; create_all keeps a fresh dev checkout working.
     repo.init_db(with_demo=settings.seed_demo_data)
+    if settings.media_backend == "s3":
+        media.storage.ensure_bucket()
     yield
 
 
@@ -35,6 +37,9 @@ for module in (auth, profile, catalog, listings, search, bot):
     app.include_router(module.router, prefix=settings.api_prefix)
 
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
+if settings.media_backend == "local":
+    Path(settings.media_dir).mkdir(parents=True, exist_ok=True)
+    app.mount("/media", StaticFiles(directory=settings.media_dir), name="media")
 app.include_router(web.router)
 
 

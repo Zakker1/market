@@ -184,6 +184,32 @@
     sync();
   }
 
+  /* Photo picker: previews of chosen files */
+  $$("[data-upload]").forEach((box) => {
+    const input = $("input[type=file]", box);
+    const previews = $("[data-previews]", box);
+    input.addEventListener("change", () => {
+      previews.textContent = "";
+      Array.from(input.files).slice(0, 10).forEach((f) => {
+        const img = document.createElement("img");
+        img.src = URL.createObjectURL(f);
+        img.alt = "";
+        previews.append(img);
+      });
+    });
+  });
+
+  /* Listing gallery: switch the big photo */
+  $$("[data-gallery]").forEach((strip) => {
+    strip.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-src]");
+      const big = strip.closest(".detail__media")?.querySelector(".thumb__img");
+      if (!b || !big) return;
+      big.src = b.dataset.src;
+      $$("button", strip).forEach((x) => x.classList.toggle("is-on", x === b));
+    });
+  });
+
   /* Phone input: keep +7 prefix */
   $$("[data-phone]").forEach((inp) => {
     inp.addEventListener("focus", () => { if (!inp.value) inp.value = "+7 "; });

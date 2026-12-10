@@ -32,7 +32,7 @@ class ListingScreen extends StatelessWidget {
           ),
           flexibleSpace: FlexibleSpaceBar(
             background: Stack(fit: StackFit.expand, children: [
-              Hero(tag: 'thumb-${x.id}', child: ListingThumb(listing: x, iconSize: 96)),
+              Hero(tag: 'thumb-${x.id}', child: ListingThumb(listing: x, iconSize: 96, full: true)),
               Positioned(left: 16, bottom: 16, child: DirectionBadge(x.direction)),
             ]),
           ),

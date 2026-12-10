@@ -6,14 +6,23 @@ import 'theme.dart';
 
 /// Coloured placeholder picture with the category icon, until media storage exists.
 class ListingThumb extends StatelessWidget {
-  const ListingThumb({super.key, required this.listing, this.radius = 0, this.iconSize = 42});
+  const ListingThumb({super.key, required this.listing, this.radius = 0, this.iconSize = 42, this.full = false});
   final Listing listing;
   final double radius, iconSize;
+  final bool full;
 
   @override
   Widget build(BuildContext context) {
     final h = listing.hue.toDouble();
     final cat = Api.instance.categoryBySlug(listing.category);
+    if (listing.photos.isNotEmpty) {
+      final p = listing.photos.first;
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Image.network(full ? p.url : p.thumbUrl, fit: BoxFit.cover, width: double.infinity, height: double.infinity,
+            errorBuilder: (_, _, _) => ColoredBox(color: HSLColor.fromAHSL(1, h, .6, .5).toColor())),
+      );
+    }
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),

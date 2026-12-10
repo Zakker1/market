@@ -14,6 +14,16 @@ String get apiUrl {
   return 'http://localhost:8010/api/v1';
 }
 
+/// Photos stored locally come as "/media/..." paths: they live on the API host.
+String mediaUrl(String url) =>
+    url.startsWith('http') ? url : Uri.parse(apiUrl).replace(path: url, query: null).toString();
+
+class Photo {
+  Photo(this.id, this.url, this.thumbUrl);
+  final int id;
+  final String url, thumbUrl;
+}
+
 class ApiException implements Exception {
   ApiException(this.status, this.message);
   final int status;
@@ -48,6 +58,10 @@ class Listing {
         hue = j['hue'] ?? 210,
         createdAt = DateTime.parse(j['created_at']),
         exchangeFor = j['exchange_for'],
+        photos = [
+          for (final p in (j['photos'] as List? ?? []))
+            Photo(p['id'], mediaUrl(p['url']), mediaUrl(p['thumb_url'])),
+        ],
         priceHistory = [
           for (final p in (j['price_history'] as List? ?? []))
             PricePoint(_num(p['price']), DateTime.parse(p['changed_at'])),
@@ -60,6 +74,7 @@ class Listing {
   final DateTime createdAt;
   final String? exchangeFor;
   final List<PricePoint> priceHistory;
+  final List<Photo> photos;
 
   bool get priceDropped => priceHistory.length > 1 && priceHistory.last.price < priceHistory.first.price;
 }
@@ -202,6 +217,20 @@ class Api {
 
   Future<Listing> createListing(Map<String, dynamic> body) async =>
       Listing.fromJson(await _send('POST', '/listings', body: body));
+
+  /// The server re-encodes the picture, so any JPEG, PNG or WebP is fine here.
+  Future<Listing> uploadPhoto(String listingId, Uint8List bytes, String filename) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$apiUrl/listings/$listingId/photos'))
+      ..headers.addAll({if (_token != null) 'Authorization': 'Bearer $_token'})
+      ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+    final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
+    final data = res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
+    if (res.statusCode >= 400) {
+      final detail = data is Map ? data['detail'] : null;
+      throw ApiException(res.statusCode, detail is String ? detail : 'Ошибка ${res.statusCode}');
+    }
+    return Listing.fromJson(data);
+  }
 }
 
 String money(num v) {

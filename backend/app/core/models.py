@@ -56,6 +56,12 @@ class PricePoint(BaseModel):
     changed_at: datetime
 
 
+class Photo(BaseModel):
+    id: int
+    url: str
+    thumb_url: str
+
+
 class Listing(BaseModel):
     id: str
     direction: Direction
@@ -72,7 +78,8 @@ class Listing(BaseModel):
     seller_type: SellerType = SellerType.private
     status: ListingStatus = ListingStatus.active
     attributes: dict[str, str] = Field(default_factory=dict)
-    hue: int = 210  # colour of the placeholder picture until media storage exists
+    hue: int = 210  # colour of the placeholder picture when there are no photos
+    photos: list[Photo] = Field(default_factory=list)
     created_at: datetime
     price_history: list[PricePoint] = Field(default_factory=list)
     exchange_for: str | None = None

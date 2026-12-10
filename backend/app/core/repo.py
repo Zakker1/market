@@ -13,12 +13,13 @@ from decimal import Decimal
 
 from sqlalchemy import or_, select
 
-from . import seed
+from . import media, seed
 from .db import (
     AccountRow,
     Base,
     CategoryRow,
     ListingRow,
+    PhotoRow,
     PriceHistoryRow,
     SessionLocal,
     SessionRow,
@@ -26,7 +27,7 @@ from .db import (
     engine,
     utcnow,
 )
-from .models import Account, Category, Listing, ListingStatus, PricePoint
+from .models import Account, Category, Listing, ListingStatus, Photo, PricePoint
 
 CITIES = seed.CITIES
 SMS_CODE_TTL = timedelta(minutes=5)
@@ -78,11 +79,13 @@ def _to_model(r: ListingRow) -> Listing:
         seller_name=r.seller_name, owner_id=r.owner_id, seller_type=r.seller_type, status=r.status,
         attributes=dict(r.attributes or {}), hue=r.hue, created_at=r.created_at, exchange_for=r.exchange_for,
         price_history=[PricePoint(price=p.price, changed_at=p.changed_at) for p in r.price_history],
+        photos=[Photo(id=p.id, url=media.storage.url(p.key), thumb_url=media.storage.url(p.thumb_key))
+                for p in r.photos],
     )
 
 
 def _to_row(x: Listing) -> ListingRow:
-    data = x.model_dump(exclude={"price_history"})
+    data = x.model_dump(exclude={"price_history", "photos"})
     data = {k: (v.value if hasattr(v, "value") else v) for k, v in data.items()}
     row = ListingRow(**data)
     row.price_history = [PriceHistoryRow(price=p.price, changed_at=p.changed_at) for p in x.price_history]
@@ -136,6 +139,25 @@ def set_price(listing_id: str, price: Decimal) -> Listing:
         r.price_history.append(PriceHistoryRow(price=price, changed_at=utcnow()))
         s.flush()
         return _to_model(r)
+
+
+def add_photo(listing_id: str, key: str, thumb_key: str) -> Listing:
+    with SessionLocal.begin() as s:
+        r = s.get(ListingRow, listing_id)
+        r.photos.append(PhotoRow(key=key, thumb_key=thumb_key, position=len(r.photos)))
+        s.flush()
+        return _to_model(r)
+
+
+def remove_photo(listing_id: str, photo_id: int) -> tuple[str, str] | None:
+    """Delete the row and return its storage keys, or None if the photo is not on this listing."""
+    with SessionLocal.begin() as s:
+        p = s.get(PhotoRow, photo_id)
+        if p is None or p.listing_id != listing_id:
+            return None
+        keys = (p.key, p.thumb_key)
+        s.delete(p)
+        return keys
 
 
 def set_status(listing_id: str, status: ListingStatus) -> Listing:

@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../api.dart';
 import '../theme.dart';
@@ -22,6 +24,8 @@ class _PostScreenState extends State<PostScreen> {
   String _direction = 'sale', _condition = 'used';
   String? _category, _city;
   bool _busy = false;
+  final _photos = <(String, Uint8List)>[];
+  static const _maxPhotos = 10;
   late final Future<(List<Category>, List<String>)> _refs =
       Future.wait([Api.instance.categories(), Api.instance.cities()]).then((r) => (r[0] as List<Category>, r[1] as List<String>));
 
@@ -35,6 +39,17 @@ class _PostScreenState extends State<PostScreen> {
     if (Api.instance.account.value != null) return;
     final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
     if (ok != true && mounted) Navigator.pop(context);
+  }
+
+  Future<void> _pickPhotos() async {
+    // Resize on the device first: uploads stay small on mobile networks.
+    final files = await ImagePicker().pickMultiImage(maxWidth: 2000, maxHeight: 2000, imageQuality: 85,
+        limit: _maxPhotos - _photos.length);
+    final picked = <(String, Uint8List)>[];
+    for (final f in files.take(_maxPhotos - _photos.length)) {
+      picked.add((f.name, await f.readAsBytes()));
+    }
+    if (mounted) setState(() => _photos.addAll(picked));
   }
 
   Future<void> _submit() async {
@@ -52,10 +67,20 @@ class _PostScreenState extends State<PostScreen> {
         'city': _city,
         if (_direction == 'exchange') 'exchange_for': _exchange.text.trim(),
       });
+      var result = listing;
+      var failed = 0;
+      for (final (name, bytes) in _photos) {
+        try {
+          result = await Api.instance.uploadPhoto(listing.id, bytes, name);
+        } on ApiException {
+          failed++;
+        }
+      }
       if (!mounted) return;
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Объявление опубликовано')));
-      openListing(context, listing);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(failed == 0 ? 'Объявление опубликовано' : 'Опубликовано, но $failed фото не подошли')));
+      openListing(context, result);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     } finally {
@@ -165,18 +190,43 @@ class _PostScreenState extends State<PostScreen> {
                 maxLength: 4000,
                 decoration: const InputDecoration(labelText: 'Описание', alignLabelWithHint: true),
               ),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.line, width: 2),
+              InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: _busy || _photos.length >= _maxPhotos ? null : _pickPhotos,
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppColors.line, width: 2),
+                  ),
+                  child: Column(children: [
+                    const Icon(Icons.add_a_photo_outlined, color: AppColors.sky, size: 30),
+                    const SizedBox(height: 6),
+                    const Text('Добавить фото', style: TextStyle(fontWeight: FontWeight.w700)),
+                    Text('${_photos.length} из $_maxPhotos', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                    if (_photos.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+                        for (var i = 0; i < _photos.length; i++)
+                          Stack(children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.memory(_photos[i].$2, width: 72, height: 72, fit: BoxFit.cover),
+                            ),
+                            Positioned(
+                              right: 2,
+                              top: 2,
+                              child: GestureDetector(
+                                onTap: () => setState(() => _photos.removeAt(i)),
+                                child: const CircleAvatar(radius: 11, backgroundColor: Colors.black54,
+                                    child: Icon(Icons.close, size: 14, color: Colors.white)),
+                              ),
+                            ),
+                          ]),
+                      ]),
+                    ],
+                  ]),
                 ),
-                child: const Column(children: [
-                  Icon(Icons.add_a_photo_outlined, color: AppColors.sky, size: 30),
-                  SizedBox(height: 6),
-                  Text('Добавить фото', style: TextStyle(fontWeight: FontWeight.w700)),
-                  Text('Появится вместе с хранилищем медиа', style: TextStyle(color: AppColors.muted, fontSize: 12)),
-                ]),
               ),
               const SizedBox(height: 20),
               FilledButton(

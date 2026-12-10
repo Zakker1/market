@@ -6,6 +6,8 @@ from pathlib import Path
 _db = Path(tempfile.mkdtemp(prefix="sauda-test-")) / "test.db"
 os.environ["SAUDA_DATABASE_URL"] = f"sqlite:///{_db.as_posix()}"
 os.environ["SAUDA_SEED_DEMO_DATA"] = "true"
+os.environ["SAUDA_MEDIA_BACKEND"] = "local"
+os.environ["SAUDA_MEDIA_DIR"] = str(_db.parent / "media")
 
 from app.core import repo
 

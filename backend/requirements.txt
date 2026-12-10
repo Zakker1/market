@@ -9,3 +9,6 @@ pytest>=8.3
 sqlalchemy>=2.0
 alembic>=1.14
 psycopg[binary]>=3.2
+pillow>=11
+boto3>=1.35
+ruff>=0.8

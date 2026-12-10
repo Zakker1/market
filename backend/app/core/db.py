@@ -98,6 +98,8 @@ class ListingRow(Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow, index=True)
     price_history: Mapped[list[PriceHistoryRow]] = relationship(
         back_populates="listing", order_by="PriceHistoryRow.id", cascade="all, delete-orphan", lazy="selectin")
+    photos: Mapped[list[PhotoRow]] = relationship(
+        order_by="PhotoRow.position", cascade="all, delete-orphan", lazy="selectin")
 
 
 class PriceHistoryRow(Base):
@@ -109,3 +111,15 @@ class PriceHistoryRow(Base):
     price: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     changed_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
     listing: Mapped[ListingRow] = relationship(back_populates="price_history")
+
+
+class PhotoRow(Base):
+    """A stored listing photo. The files live in media storage under these keys."""
+
+    __tablename__ = "listing_photos"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    listing_id: Mapped[str] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), index=True)
+    key: Mapped[str] = mapped_column(String(200))
+    thumb_key: Mapped[str] = mapped_column(String(200))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)

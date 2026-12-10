@@ -11,3 +11,6 @@ dist/
 
 # local database
 *.db
+
+# uploaded photos in local development
+backend/media/

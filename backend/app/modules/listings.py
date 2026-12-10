@@ -4,10 +4,11 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
-from ..core import repo
+from ..core import media, repo
+from ..core.config import settings
 from ..core.models import Account, Condition, Direction, Listing, ListingStatus, PricePoint
 from .auth import current_account
 
@@ -79,3 +80,40 @@ def change_price(listing_id: str, body: PriceIn, account: Account = Depends(curr
 def change_status(listing_id: str, body: StatusIn, account: Account = Depends(current_account)):
     _own(listing_id, account)
     return repo.set_status(listing_id, body.status)
+
+
+def attach_photo(listing: Listing, data: bytes) -> Listing:
+    """Shared by the API and the web form."""
+    if len(listing.photos) >= settings.max_photos:
+        raise HTTPException(400, f"Не больше {settings.max_photos} фото")
+    try:
+        key, thumb_key = media.save(listing.id, data)
+    except media.PhotoError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return repo.add_photo(listing.id, key, thumb_key)
+
+
+async def read_limited(upload: UploadFile) -> bytes:
+    """Read at most max_photo_mb + 1 byte, so a huge upload is refused without filling memory."""
+    limit = settings.max_photo_mb * 1024 * 1024
+    data = await upload.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(400, f"Фото больше {settings.max_photo_mb} МБ")
+    return data
+
+
+@router.post("/{listing_id}/photos", response_model=Listing, status_code=201)
+async def upload_photo(listing_id: str, file: UploadFile = File(...), account: Account = Depends(current_account)):
+    listing = _own(listing_id, account)
+    return attach_photo(listing, await read_limited(file))
+
+
+@router.delete("/{listing_id}/photos/{photo_id}", response_model=Listing)
+def delete_photo(listing_id: str, photo_id: int, account: Account = Depends(current_account)):
+    _own(listing_id, account)
+    keys = repo.remove_photo(listing_id, photo_id)
+    if keys is None:
+        raise HTTPException(404, "Фото не найдено")
+    for key in keys:
+        media.storage.delete(key)
+    return repo.listing_by_id(listing_id)

@@ -9,12 +9,13 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
+from starlette.datastructures import UploadFile  # request.form() returns the Starlette class
 
 from ..core import repo
 from ..core.config import settings
 from ..core.models import Account, Condition, Direction, MatchType
 from ..modules import auth, bot
-from ..modules.listings import ListingIn, create_listing
+from ..modules.listings import ListingIn, attach_photo, create_listing, read_limited
 from ..modules.search import SORTS, search_listings
 
 router = APIRouter(include_in_schema=False)
@@ -61,6 +62,8 @@ templates.env.globals.update(
     directions=DIRECTIONS,
     match_labels=MATCH_LABELS,
     category_by_slug=repo.category_by_slug,
+    max_photos=settings.max_photos,
+    max_photo_mb=settings.max_photo_mb,
 )
 
 
@@ -129,7 +132,11 @@ async def post_submit(request: Request):
     user = user_of(request)
     if not user:
         return RedirectResponse("/login?next=/post", status_code=303)
-    form = dict(await request.form())
+    raw = await request.form()
+    files = [f for f in raw.getlist("photos") if isinstance(f, UploadFile) and f.filename]
+    form = {k: v for k, v in raw.items() if isinstance(v, str)}
+    if len(files) > settings.max_photos:
+        return render(request, "post.html", errors=[f"Не больше {settings.max_photos} фото"], form=form)
     try:
         data = ListingIn(
             direction=form.get("direction", "sale"), title=form.get("title", ""),
@@ -143,7 +150,15 @@ async def post_submit(request: Request):
         return render(request, "post.html", errors=[str(exc).splitlines()[0]], form=form)
     except HTTPException as exc:
         return render(request, "post.html", errors=[exc.detail], form=form)
-    return RedirectResponse(f"/listing/{listing.id}?new=1", status_code=303)
+    # The listing is already saved; a bad photo is skipped and reported instead of losing the whole form.
+    skipped = 0
+    for f in files:
+        try:
+            listing = attach_photo(listing, await read_limited(f))
+        except HTTPException:
+            skipped += 1
+    suffix = f"&skipped={skipped}" if skipped else ""
+    return RedirectResponse(f"/listing/{listing.id}?new=1{suffix}", status_code=303)
 
 
 @router.get("/bot", response_class=HTMLResponse)

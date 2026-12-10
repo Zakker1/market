@@ -10,7 +10,7 @@
 
   {% for e in errors %}<div class="alert">{{ e }}</div>{% endfor %}
 
-  <form method="post" class="panel form" data-postform>
+  <form method="post" class="panel form" enctype="multipart/form-data" data-postform>
     <fieldset class="field">
       <legend>Что вы хотите сделать?</legend>
       <div class="choice">
@@ -63,9 +63,11 @@
       <textarea name="description" rows="5" maxlength="4000" placeholder="Состояние, комплектация, причина продажи">{{ form.get('description','') }}</textarea>
     </label>
 
-    <div class="upload" data-soon>
-      {{ icon("plus") }}<b>Добавить фото</b><span>Загрузка фото появится вместе с хранилищем медиа</span>
-    </div>
+    <label class="upload" data-upload>
+      <input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple hidden>
+      {{ icon("plus") }}<b>Добавить фото</b><span>До {{ max_photos }} фото, JPEG, PNG или WebP, до {{ max_photo_mb }} МБ каждое</span>
+      <div class="upload__previews" data-previews></div>
+    </label>
 
     <button class="btn btn--accent btn--lg btn--block" type="submit">Опубликовать</button>
   </form>
