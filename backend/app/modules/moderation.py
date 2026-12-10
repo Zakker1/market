@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from ..core import repo
 from ..core.models import Account, Listing, ListingStatus, ModerationCase
-from .auth import current_account
+from ..core.rbac import Perm, require
 
 router = APIRouter(prefix="/moderation", tags=["moderation"])
 
@@ -201,6 +201,8 @@ def resolve(case: ModerationCase, body: ResolveIn, moderator: Account) -> Modera
     listing = repo.listing_by_id(case.listing_id)
     if listing is None:
         raise HTTPException(404, "Объявление не найдено")
+    repo.audit(moderator.id, f"moderation.{body.decision}", "listing", listing.id,
+               {"case": case.id, "kind": case.kind, "note": body.note})
     if body.decision == "dismiss":  # the report was unfounded: close just this case
         repo.resolve_cases(listing.id, "dismiss", body.note, moderator.id, only_id=case.id)
         if listing.status == S.pending and not repo.cases(listing_id=listing.id, status="open"):
@@ -219,10 +221,7 @@ def resolve(case: ModerationCase, body: ResolveIn, moderator: Account) -> Modera
 
 # ---------- roles ----------
 
-def require_moderator(account: Account = Depends(current_account)) -> Account:
-    if account.role not in ("moderator", "admin"):
-        raise HTTPException(403, "Нужна роль модератора")
-    return account
+require_moderator = require(Perm.moderate)
 
 
 # ---------- endpoints ----------

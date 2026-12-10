@@ -47,6 +47,8 @@ class AccountRow(Base):
     city: Mapped[str] = mapped_column(String(60), default="Алматы")
     seller_type: Mapped[str] = mapped_column(String(16), default="private")
     role: Mapped[str] = mapped_column(String(16), default="user", server_default="user")
+    blocked: Mapped[bool] = mapped_column(default=False, server_default=false())
+    blocked_reason: Mapped[str] = mapped_column(String(300), default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
 
@@ -164,3 +166,16 @@ class ModerationCaseRow(Base):
     resolver_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
     resolved_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+
+
+class AuditRow(Base):
+    """Append-only journal of staff actions: who did what to which object, and when (design 6.5)."""
+
+    __tablename__ = "audit_log"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow, index=True)
+    actor_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    action: Mapped[str] = mapped_column(String(40), index=True)
+    target_type: Mapped[str] = mapped_column(String(20))
+    target_id: Mapped[str] = mapped_column(String(40), index=True)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)

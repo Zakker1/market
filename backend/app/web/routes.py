@@ -16,6 +16,8 @@ from starlette.datastructures import UploadFile  # request.form() returns the St
 from ..core import repo
 from ..core.config import settings
 from ..core.models import Account, Condition, Direction, ListingStatus, MatchType
+from ..core.rbac import ROLE_NAMES, Perm, can
+from ..modules import admin as adm
 from ..modules import auth, bot
 from ..modules import listings as lst
 from ..modules import moderation as mod
@@ -85,6 +87,9 @@ templates.env.globals.update(
     status_names={s.value: name for s, name in lst.STATUS_NAMES.items()},
     event_names=EVENT_NAMES,
     max_photo_mb=settings.max_photo_mb,
+    can=can,
+    Perm=Perm,
+    role_names=ROLE_NAMES,
 )
 
 
@@ -191,7 +196,7 @@ def moderation_page(request: Request):
     user = user_of(request)
     if not user:
         return RedirectResponse("/login?next=/moderation", status_code=303)
-    if user.role not in ("moderator", "admin"):
+    if not can(user, Perm.moderate):
         raise HTTPException(404)
     items = [(c, repo.listing_by_id(c.listing_id)) for c in repo.cases(status="open")]
     return render(request, "moderation.html", items=[(c, x) for c, x in items if x], kinds=CASE_KINDS)
@@ -200,7 +205,7 @@ def moderation_page(request: Request):
 @router.post("/moderation/{case_id}")
 def moderation_resolve(request: Request, case_id: int, decision: str = Form(...), note: str = Form("")):
     user = user_of(request)
-    if not user or user.role not in ("moderator", "admin"):
+    if not can(user, Perm.moderate):
         raise HTTPException(404)
     case = repo.case_by_id(case_id)
     if case is None or decision not in ("approve", "reject", "dismiss"):
@@ -380,3 +385,99 @@ def profile_save(request: Request, name: str = Form(""), city: str = Form("")):
         return RedirectResponse("/login?next=/profile", status_code=303)
     repo.update_account(user.id, name=name.strip()[:60], **({"city": city} if city in repo.CITIES else {}))
     return RedirectResponse("/profile?saved=1", status_code=303)
+
+
+# ---------- admin panel ----------
+# Staff pages answer 404 to everyone without the permission, so their existence is not advertised.
+
+AUDIT_NAMES = {
+    "user.block": "Блокировка", "user.unblock": "Разблокировка", "user.role": "Смена роли",
+    "listing.archive": "Объявление в архив", "category.create": "Новая категория",
+    "category.rename": "Переименование категории", "moderation.approve": "Модерация: одобрено",
+    "moderation.reject": "Модерация: отклонено", "moderation.dismiss": "Жалоба отклонена",
+}
+
+
+def _staff(request: Request, perm: Perm) -> Account:
+    user = user_of(request)
+    if not can(user, perm):
+        raise HTTPException(404)
+    return user
+
+
+@router.get("/admin", response_class=HTMLResponse)
+def admin_page(request: Request, tab: str = "users", q: str = ""):
+    user = user_of(request)
+    if not user:
+        return RedirectResponse("/login?next=/admin", status_code=303)
+    tabs = [t for t, p in (("users", Perm.users_view), ("categories", Perm.categories_manage),
+                           ("audit", Perm.audit_view)) if can(user, p)]
+    if not tabs:
+        raise HTTPException(404)
+    tab = tab if tab in tabs else tabs[0]
+    ctx: dict = {"tab": tab, "tabs": tabs, "q": q}
+    if tab == "users":
+        ctx["accounts"] = repo.find_accounts(q.strip()[:60])
+    elif tab == "audit":
+        entries = repo.audit_entries()
+        actors = {e.actor_id for e in entries if e.actor_id}
+        ctx["entries"] = entries
+        ctx["actors"] = {a: repo.account_by_id(a) for a in actors}
+        ctx["audit_names"] = AUDIT_NAMES
+    return render(request, "admin.html", **ctx)
+
+
+def _back(tab: str, msg: str | None = None, err: str | None = None) -> RedirectResponse:
+    tail = f"&done={quote(msg)}" if msg else f"&err={quote(err)}" if err else ""
+    return RedirectResponse(f"/admin?tab={tab}{tail}", status_code=303)
+
+
+@router.post("/admin/users/{account_id}")
+def admin_user_action(request: Request, account_id: str, action: str = Form(...), reason: str = Form(""),
+                      role: str = Form("")):
+    perm = Perm.roles_assign if action == "role" else Perm.users_block
+    actor = _staff(request, perm)
+    target = repo.account_by_id(account_id)
+    if not target or action not in ("block", "unblock", "role"):
+        raise HTTPException(404)
+    try:
+        if action == "block":
+            if len(reason.strip()) < 3:
+                return _back("users", err="Укажите причину блокировки")
+            adm.block_user(target, actor, reason.strip()[:300])
+        elif action == "unblock":
+            adm.unblock_user(target, actor)
+        else:
+            adm.assign_role(target, actor, role)
+    except HTTPException as exc:
+        return _back("users", err=str(exc.detail))
+    return _back("users", msg="Сохранено")
+
+
+@router.post("/admin/categories")
+def admin_category(request: Request, slug: str = Form(""), name: str = Form(""), name_kk: str = Form(""),
+                   parent: str = Form(""), mode: str = Form("create")):
+    actor = _staff(request, Perm.categories_manage)
+    try:
+        if mode == "rename":
+            adm.rename_category(slug, adm.CategoryRename(name=name, name_kk=name_kk), actor)
+        else:
+            adm.create_category(adm.CategoryIn(slug=slug.strip(), name=name, name_kk=name_kk,
+                                               parent=parent or None), actor)
+    except ValidationError:
+        return _back("categories", err="Проверьте поля: названия от 2 символов")
+    except HTTPException as exc:
+        return _back("categories", err=str(exc.detail))
+    return _back("categories", msg="Сохранено")
+
+
+@router.post("/admin/listings/{listing_id}/archive")
+def admin_archive(request: Request, listing_id: str, reason: str = Form("")):
+    actor = _staff(request, Perm.listings_manage)
+    listing = repo.listing_by_id(listing_id)
+    if not listing:
+        raise HTTPException(404)
+    if len(reason.strip()) < 3:
+        return RedirectResponse(f"/listing/{listing_id}?err={quote('Укажите причину')}", status_code=303)
+    adm.force_archive(listing, actor, reason.strip()[:300])
+    return RedirectResponse(f"/listing/{listing_id}?done=archive", status_code=303)

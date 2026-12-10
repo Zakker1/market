@@ -12,3 +12,15 @@ os.environ["SAUDA_MEDIA_DIR"] = str(_db.parent / "media")
 from app.core import repo
 
 repo.init_db(with_demo=True)
+
+
+import pytest
+
+from app.core.ratelimit import sms_limiter
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    """Tests sign in many times from one address; each test starts with clean counters."""
+    sms_limiter.reset()
+    yield

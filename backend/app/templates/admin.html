@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon with context %}
+{% block title %}Админка · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="section__head reveal"><h1>Администрирование</h1><span class="muted">{{ role_names[user.role] }}</span></div>
+  <nav class="tabs" aria-label="Разделы">
+    {% for t in tabs %}<a class="tabs__item{% if tab == t %} is-on{% endif %}" href="/admin?tab={{ t }}">{{ {"users": "Пользователи", "categories": "Категории", "audit": "Журнал действий"}[t] }}</a>{% endfor %}
+  </nav>
+  {% if request.query_params.get("done") %}<div class="toast toast--in">{{ icon("check") }} {{ request.query_params.get("done") }}</div>{% endif %}
+  {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
+
+  {% if tab == "users" %}
+  <form class="adm__search" method="get" action="/admin">
+    <input type="hidden" name="tab" value="users">
+    <input name="q" value="{{ q }}" placeholder="Телефон или имя" maxlength="60">
+    <button class="btn btn--primary">Найти</button>
+  </form>
+  <div class="panel adm__table-wrap">
+    <table class="adm__table">
+      <thead><tr><th>Пользователь</th><th>Город</th><th>С нами с</th><th>Роль</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+      {% for a in accounts %}
+        <tr>
+          <td><b>{{ a.name or "Без имени" }}</b><br><span class="muted small">{{ a.phone }}</span></td>
+          <td>{{ a.city }}</td>
+          <td>{{ a.created_at|local("%d.%m.%Y") }}</td>
+          <td>
+            {% if can(user, Perm.roles_assign) and a.id != user.id %}
+            <form method="post" action="/admin/users/{{ a.id }}" class="adm__inline">
+              <input type="hidden" name="action" value="role">
+              <select name="role">{% for key, name in role_names.items() %}<option value="{{ key }}" {% if a.role == key %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+              <button class="btn btn--soft btn--sm">OK</button>
+            </form>
+            {% else %}{{ role_names[a.role] }}{% endif %}
+          </td>
+          <td>{% if a.blocked %}<span class="card__status status--rejected adm__pill">Заблокирован</span><br><span class="muted small">{{ a.blocked_reason }}</span>{% else %}<span class="adm__pill status--active">Активен</span>{% endif %}</td>
+          <td>
+            {% if can(user, Perm.users_block) and a.id != user.id %}
+            <form method="post" action="/admin/users/{{ a.id }}" class="adm__inline">
+              {% if a.blocked %}
+              <button class="btn btn--soft btn--sm" name="action" value="unblock">Разблокировать</button>
+              {% else %}
+              <input name="reason" placeholder="Причина" maxlength="300" required minlength="3">
+              <button class="btn btn--soft btn--sm" name="action" value="block">Заблокировать</button>
+              {% endif %}
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="muted">Никого не нашли</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif tab == "categories" %}
+  <div class="adm__grid">
+    <form class="panel form" method="post" action="/admin/categories">
+      <h2>Новая категория</h2>
+      <label class="field"><span>Код (латиница)</span><input name="slug" pattern="[a-z][a-z0-9-]{1,38}" required></label>
+      <label class="field"><span>Название</span><input name="name" required minlength="2" maxlength="80"></label>
+      <label class="field"><span>Атауы (қазақша)</span><input name="name_kk" required minlength="2" maxlength="80"></label>
+      <label class="field"><span>Родитель</span><select name="parent"><option value="">— верхний уровень —</option>{% for c in categories if not c.parent %}<option value="{{ c.slug }}">{{ c.name }}</option>{% endfor %}</select></label>
+      <button class="btn btn--primary">Добавить</button>
+    </form>
+    <div class="panel">
+      <h2>Переименовать</h2>
+      {% for c in categories %}
+      <form method="post" action="/admin/categories" class="adm__inline adm__cat">
+        <input type="hidden" name="mode" value="rename"><input type="hidden" name="slug" value="{{ c.slug }}">
+        <span class="muted small">{% if c.parent %}— {% endif %}{{ c.slug }}</span>
+        <input name="name" value="{{ c.name }}" required minlength="2" maxlength="80">
+        <input name="name_kk" value="{{ c.name_kk }}" required minlength="2" maxlength="80">
+        <button class="btn btn--soft btn--sm">OK</button>
+      </form>
+      {% endfor %}
+    </div>
+  </div>
+  {% elif tab == "audit" %}
+  <div class="panel adm__table-wrap">
+    <table class="adm__table">
+      <thead><tr><th>Когда</th><th>Кто</th><th>Действие</th><th>Объект</th><th>Подробности</th></tr></thead>
+      <tbody>
+      {% for e in entries %}
+        {% set who = actors.get(e.actor_id) %}
+        <tr>
+          <td>{{ e.at|local }}</td>
+          <td>{{ (who.name or who.phone) if who else "система" }}</td>
+          <td>{{ audit_names.get(e.action, e.action) }}</td>
+          <td>{% if e.target_type == "listing" %}<a href="/listing/{{ e.target_id }}">{{ e.target_id }}</a>{% else %}{{ e.target_id }}{% endif %}</td>
+          <td class="small">{% for k, v in e.data.items() %}{{ k }}: {{ v }}{% if not loop.last %}; {% endif %}{% endfor %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="muted">Записей пока нет</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -371,3 +371,100 @@ def test_web_moderation_page_and_report_form():
         assert "Очередь модерации" in page and listing["title"] in page
     finally:
         client.cookies.clear()
+
+
+# ---------- admin panel, RBAC, audit log ----------
+
+def _staff(phone: str, role: str) -> dict:
+    from app.core import repo
+
+    token = login_as(phone)
+    repo.set_role(phone, role)
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_rbac_permissions_per_role():
+    user = {"Authorization": f"Bearer {login_as('+77010000020')}"}
+    support = _staff("+77010000021", "support")
+    moderator = _staff("+77010000022", "moderator")
+    admin = _staff("+77010000023", "admin")
+    for headers, users_ok, queue_ok, audit_ok in [(user, 403, 403, 403), (support, 200, 403, 403),
+                                                  (moderator, 403, 200, 403), (admin, 200, 200, 200)]:
+        assert client.get(f"{API}/admin/users", headers=headers).status_code == users_ok
+        assert client.get(f"{API}/moderation/queue", headers=headers).status_code == queue_ok
+        assert client.get(f"{API}/admin/audit", headers=headers).status_code == audit_ok
+    target = login_as("+77010000024")
+    target_id = client.get(f"{API}/profile/me", headers={"Authorization": f"Bearer {target}"}).json()["id"]
+    assert client.post(f"{API}/admin/users/{target_id}/role", json={"role": "admin"},
+                       headers=support).status_code == 403  # support cannot grant roles
+
+
+def test_block_signs_out_hides_listings_and_is_audited():
+    admin = _staff("+77010000025", "admin")
+    seller = login_as("+77010000026")
+    seller_auth = {"Authorization": f"Bearer {seller}"}
+    listing = _post(seller)
+    seller_id = client.get(f"{API}/profile/me", headers=seller_auth).json()["id"]
+
+    assert client.post(f"{API}/admin/users/{seller_id}/block", json={"reason": "x"}, headers=admin).status_code == 422
+    r = client.post(f"{API}/admin/users/{seller_id}/block", json={"reason": "Мошенничество"}, headers=admin)
+    assert r.json()["blocked"] is True
+    assert client.get(f"{API}/profile/me", headers=seller_auth).status_code == 401  # session revoked
+    client.post(f"{API}/auth/start", json={"phone": "+77010000026"})
+    r = client.post(f"{API}/auth/verify", json={"phone": "+77010000026", "code": "1234"})
+    assert r.status_code == 403
+    assert listing["id"] not in [x["id"] for x in client.get(f"{API}/search").json()]
+
+    client.post(f"{API}/admin/users/{seller_id}/unblock", headers=admin)
+    assert listing["id"] in [x["id"] for x in client.get(f"{API}/search").json()]
+    actions = [e["action"] for e in client.get(f"{API}/admin/audit", params={"target_id": seller_id},
+                                               headers=admin).json()]
+    assert actions == ["user.unblock", "user.block"]
+
+    me = client.get(f"{API}/profile/me", headers=admin).json()["id"]
+    assert client.post(f"{API}/admin/users/{me}/block", json={"reason": "тест"}, headers=admin).status_code == 409
+    assert client.post(f"{API}/admin/users/{me}/role", json={"role": "user"}, headers=admin).status_code == 409
+
+
+def test_admin_categories_and_forced_archive():
+    admin = _staff("+77010000027", "admin")
+    slug = f"hobby-{uuid.uuid4().hex[:4]}"
+    r = client.post(f"{API}/admin/categories", json={"slug": slug, "name": "Хобби", "name_kk": "Хобби"}, headers=admin)
+    assert r.status_code == 201
+    assert client.post(f"{API}/admin/categories", json={"slug": "Bad Slug", "name": "Хобби", "name_kk": "Хобби"},
+                       headers=admin).status_code == 422
+    r = client.patch(f"{API}/admin/categories/{slug}", json={"name": "Хобби и творчество", "name_kk": "Хобби"},
+                     headers=admin)
+    assert r.json()["name"] == "Хобби и творчество"
+    listing = _post(login_as("+77010000028"))
+    r = client.post(f"{API}/admin/listings/{listing['id']}/archive", json={"reason": "Нарушение правил"},
+                    headers=admin)
+    assert r.json()["status"] == "archived"
+    actions = {e["action"] for e in client.get(f"{API}/admin/audit", headers=admin).json()}
+    assert {"category.create", "category.rename", "listing.archive"} <= actions
+
+
+def test_web_admin_page_only_for_staff():
+    from app.core import repo
+
+    token = login_as("+77010000029")
+    client.cookies.set("sauda_session", token)
+    try:
+        assert client.get("/admin").status_code == 404
+        repo.set_role("+77010000029", "admin")
+        page = client.get("/admin?tab=users&q=7010000029").text
+        assert "Администрирование" in page and "+77010000029" in page
+        assert "Журнал действий" in client.get("/admin?tab=audit").text
+    finally:
+        client.cookies.clear()
+
+
+def test_sms_rate_limit_and_security_headers():
+    for _ in range(10):
+        assert client.post(f"{API}/auth/start", json={"phone": "+77010000030"}).status_code == 200
+    r = client.post(f"{API}/auth/start", json={"phone": "+77010000030"})
+    assert r.status_code == 429 and "Retry-After" in r.headers
+    page = client.get("/")
+    assert page.headers["X-Frame-Options"] == "DENY"
+    assert "default-src 'self'" in page.headers["Content-Security-Policy"]
+    assert page.headers["X-Content-Type-Options"] == "nosniff"

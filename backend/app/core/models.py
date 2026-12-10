@@ -106,7 +106,9 @@ class Account(BaseModel):
     name: str = ""
     city: str = "Алматы"
     seller_type: SellerType = SellerType.private
-    role: str = "user"  # user | moderator | admin
+    role: str = "user"  # user | support | moderator | admin (see core/rbac.py)
+    blocked: bool = False
+    blocked_reason: str = ""
     created_at: datetime
 
 
@@ -144,3 +146,13 @@ class ModerationCase(BaseModel):
     resolver_id: str | None = None
     created_at: datetime
     resolved_at: datetime | None = None
+
+
+class AuditEntry(BaseModel):
+    id: int
+    at: datetime
+    actor_id: str | None
+    action: str
+    target_type: str
+    target_id: str
+    data: dict = Field(default_factory=dict)

@@ -92,6 +92,15 @@
             <button class="btn btn--soft btn--block" type="button" data-fav>{{ icon("heart") }} В избранное</button>
             <button class="btn btn--soft btn--block" type="button" data-soon>{{ icon("bell") }} Следить за ценой</button>
           </div>
+          {% if user and can(user, Perm.listings_manage) and listing.status.value != "archived" %}
+          <details class="report">
+            <summary>Снять объявление (сотрудник)</summary>
+            <form method="post" action="/admin/listings/{{ listing.id }}/archive" class="form">
+              <label class="field"><span>Причина, попадёт в журнал</span><input name="reason" minlength="3" maxlength="300" required></label>
+              <button class="btn btn--soft">В архив</button>
+            </form>
+          </details>
+          {% endif %}
           {% if can_report %}
           <details class="report">
             <summary>Пожаловаться</summary>

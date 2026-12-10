@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .core import media, repo
 from .core.config import settings
-from .modules import auth, bot, catalog, listings, moderation, profile, search
+from .modules import admin, auth, bot, catalog, listings, moderation, profile, search
 from .web import routes as web
 
 
@@ -33,7 +33,7 @@ if settings.environment == "development":
     app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
                        allow_methods=["*"], allow_headers=["*"])
 
-for module in (auth, profile, catalog, listings, search, bot, moderation):
+for module in (auth, profile, catalog, listings, search, bot, moderation, admin):
     app.include_router(module.router, prefix=settings.api_prefix)
 
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
@@ -41,6 +41,30 @@ if settings.media_backend == "local":
     Path(settings.media_dir).mkdir(parents=True, exist_ok=True)
     app.mount("/media", StaticFiles(directory=settings.media_dir), name="media")
 app.include_router(web.router)
+
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "geolocation=(), camera=(), microphone=()",
+}
+# Templates use inline style="--h: ..." for card colours, hence 'unsafe-inline' for styles only; scripts stay 'self'.
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {media}; "
+       "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for key, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(key, value)
+    if not request.url.path.startswith(("/docs", "/redoc")):  # Swagger UI loads its scripts from a CDN
+        media = (settings.s3_public_url or settings.s3_endpoint) if settings.media_backend == "s3" else ""
+        response.headers.setdefault("Content-Security-Policy", CSP.format(media=media).replace("  ", " "))
+    if settings.environment != "development":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
 
 
 @app.get(f"{settings.api_prefix}/health", tags=["system"])

@@ -502,6 +502,20 @@ p { margin: 0; }
 .modq__text { margin: 0; padding: 10px 12px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 8px; font-size: 14px; }
 .modq__desc { margin: 0; font-size: 14px; color: var(--muted); }
 .modq__form { display: grid; gap: 8px; }
+.adm__search { display: flex; gap: 8px; margin-bottom: 14px; max-width: 520px; }
+.adm__search input { flex: 1; }
+.adm__table-wrap { overflow-x: auto; padding: 8px; }
+.adm__table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.adm__table th { text-align: left; padding: 10px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--line); }
+.adm__table td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.adm__inline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.adm__inline input, .adm__inline select { padding: 6px 10px; font-size: 13px; min-width: 0; }
+.adm__pill { position: static; display: inline-block; margin: 0; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+.adm__grid { display: grid; gap: 16px; grid-template-columns: minmax(260px, 360px) 1fr; align-items: start; }
+.adm__cat { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.adm__cat span { width: 110px; }
+.btn--sm { padding: 6px 12px; font-size: 13px; }
+@media (max-width: 760px) { .adm__grid { grid-template-columns: 1fr; } }
 .pick__box { position: absolute; z-index: 3; top: 12px; right: 52px; width: 22px; height: 22px; accent-color: var(--sky); cursor: pointer; }
 .detail__actions { display: grid; gap: 8px; }
 .detail__row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

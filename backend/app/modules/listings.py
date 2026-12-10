@@ -26,6 +26,7 @@ from ..core.models import (
     ModerationCase,
     PricePoint,
 )
+from ..core.rbac import Perm, can
 from . import moderation
 from .auth import current_account
 
@@ -191,7 +192,7 @@ def visible_listing(listing_id: str, account: Account | None) -> Listing:
     if not found:
         raise HTTPException(404, "Объявление не найдено")
     if found.status in PRIVATE:
-        allowed = account is not None and (account.id == found.owner_id or account.role in ("moderator", "admin"))
+        allowed = account is not None and (account.id == found.owner_id or can(account, Perm.view_private))
         if not allowed:
             raise HTTPException(404, "Объявление не найдено")
     return found

@@ -17,6 +17,7 @@ from sqlalchemy import inspect, or_, select
 from . import media, seed
 from .db import (
     AccountRow,
+    AuditRow,
     CategoryRow,
     ListingEventRow,
     ListingRow,
@@ -31,6 +32,7 @@ from .db import (
 )
 from .models import (
     Account,
+    AuditEntry,
     Category,
     Direction,
     Listing,
@@ -133,7 +135,9 @@ def find_listings(*, direction=None, categories_in: set[str] | None = None, city
                   price_max=None, condition=None, words: list[str] | None = None,
                   statuses=(ListingStatus.active, ListingStatus.reserved)) -> list[Listing]:
     expire_due()
-    q = select(ListingRow).where(ListingRow.status.in_([s.value for s in statuses]))
+    blocked = select(AccountRow.id).where(AccountRow.blocked.is_(True))
+    q = select(ListingRow).where(ListingRow.status.in_([s.value for s in statuses]),
+                                 or_(ListingRow.owner_id.is_(None), ListingRow.owner_id.not_in(blocked)))
     if direction:
         q = q.where(ListingRow.direction == direction.value)
     if categories_in:
@@ -259,7 +263,7 @@ def listings_of(owner_id: str) -> list[Listing]:
 
 def _account(r: AccountRow) -> Account:
     return Account(id=r.id, phone=r.phone, name=r.name, city=r.city, seller_type=r.seller_type, role=r.role,
-                   created_at=r.created_at)
+                   blocked=r.blocked, blocked_reason=r.blocked_reason, created_at=r.created_at)
 
 
 def get_or_create_account(phone: str) -> Account:
@@ -296,7 +300,7 @@ def account_for_token(token: str) -> Account | None:
         if not sess:
             return None
         r = s.get(AccountRow, sess.account_id)
-        return _account(r) if r else None
+        return _account(r) if r and not r.blocked else None  # a blocked account is signed out everywhere
 
 
 def delete_session(token: str) -> None:
@@ -400,3 +404,76 @@ def set_role(phone: str, role: str) -> Account | None:
         r.role = role
         s.flush()
         return _account(r)
+
+
+# ---------- staff: accounts, blocking, audit log ----------
+
+def account_by_id(account_id: str) -> Account | None:
+    with SessionLocal() as s:
+        r = s.get(AccountRow, account_id)
+        return _account(r) if r else None
+
+
+def account_by_phone(phone: str) -> Account | None:
+    with SessionLocal() as s:
+        r = s.scalar(select(AccountRow).where(AccountRow.phone == phone))
+        return _account(r) if r else None
+
+
+def find_accounts(text: str = "", limit: int = 50) -> list[Account]:
+    q = select(AccountRow).order_by(AccountRow.created_at.desc()).limit(limit)
+    if text:
+        like = f"%{text}%"
+        q = q.where(or_(AccountRow.phone.ilike(like), AccountRow.name.ilike(like)))
+    with SessionLocal() as s:
+        return [_account(r) for r in s.scalars(q)]
+
+
+def set_blocked(account_id: str, blocked: bool, reason: str = "") -> Account:
+    with SessionLocal.begin() as s:
+        r = s.get(AccountRow, account_id)
+        r.blocked, r.blocked_reason = blocked, reason if blocked else ""
+        if blocked:
+            s.execute(SessionRow.__table__.delete().where(SessionRow.account_id == account_id))
+        s.flush()
+        return _account(r)
+
+
+def set_role_by_id(account_id: str, role: str) -> Account:
+    with SessionLocal.begin() as s:
+        r = s.get(AccountRow, account_id)
+        r.role = role
+        s.flush()
+        return _account(r)
+
+
+def audit(actor_id: str | None, action: str, target_type: str, target_id: str, data: dict | None = None) -> None:
+    with SessionLocal.begin() as s:
+        s.add(AuditRow(actor_id=actor_id, action=action, target_type=target_type, target_id=str(target_id),
+                       data=data or {}))
+
+
+def audit_entries(*, action: str | None = None, target_id: str | None = None, limit: int = 200) -> list[AuditEntry]:
+    q = select(AuditRow).order_by(AuditRow.id.desc()).limit(limit)
+    if action:
+        q = q.where(AuditRow.action == action)
+    if target_id:
+        q = q.where(AuditRow.target_id == target_id)
+    with SessionLocal() as s:
+        return [AuditEntry(id=r.id, at=r.at, actor_id=r.actor_id, action=r.action, target_type=r.target_type,
+                           target_id=r.target_id, data=dict(r.data or {})) for r in s.scalars(q)]
+
+
+def add_category(slug: str, name: str, name_kk: str, icon: str, parent: str | None) -> Category:
+    with SessionLocal.begin() as s:
+        position = (s.scalar(select(CategoryRow.position).order_by(CategoryRow.position.desc()).limit(1)) or 0) + 1
+        s.add(CategoryRow(slug=slug, name=name, name_kk=name_kk, icon=icon, parent=parent, position=position,
+                          attributes=[]))
+    return category_by_slug(slug)
+
+
+def rename_category(slug: str, name: str, name_kk: str) -> Category:
+    with SessionLocal.begin() as s:
+        r = s.get(CategoryRow, slug)
+        r.name, r.name_kk = name, name_kk
+    return category_by_slug(slug)
