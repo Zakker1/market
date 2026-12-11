@@ -22,6 +22,7 @@
       </form>
       <nav class="profile__links" aria-label="Разделы профиля">
         <a href="/chats">{{ icon("chat") }} Сообщения{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</a>
+        <a href="/tasks">{{ icon("bot") }} Мои поиски</a>
         <a href="/favorites">{{ icon("heart") }} Избранное</a>
         <a href="/notifications">{{ icon("bell") }} Уведомления{% if bell %} <b class="count">{{ bell }}</b>{% endif %}</a>
         <a href="/access">{{ icon("spark") }} Доступ и платежи</a>

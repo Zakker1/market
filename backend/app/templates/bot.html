@@ -22,15 +22,18 @@
 <div class="wrap wrap--narrow botres">
   <section class="panel reveal">
     <h2>Бот понял так</h2>
-    <p class="muted">Проверьте параметры. Перед запуском длительного мониторинга их можно будет поправить.</p>
-    <div class="params">
-      <span><small>Категория</small><b>{{ category_by_slug(params.category).name if params.category else "не определена" }}</b></span>
-      <span><small>Количество</small><b>{{ params.quantity }} шт.</b></span>
-      <span><small>Бюджет</small><b>{{ "до " ~ (params.budget_max|money) if params.budget_max else "не указан" }}</b></span>
-      <span><small>Город</small><b>{{ params.city or "весь Казахстан" }}</b></span>
-      <span><small>Ключевые слова</small><b>{{ params.keywords|join(", ") or "—" }}</b></span>
-    </div>
-    <button class="btn btn--soft" type="button" data-soon>{{ icon("bell") }} Следить и уведомлять о новых</button>
+    <p class="muted">Проверьте параметры и поправьте, если бот ошибся. Задание будет искать новые объявления и пришлёт уведомление.</p>
+    <form method="post" action="/tasks">
+      <input type="hidden" name="q" value="{{ q }}">
+      {% set P = params %}<div class="params params--edit">
+        <label><small>Категория</small><select name="category"><option value="">не определена</option>{% for c in categories %}<option value="{{ c.slug }}" {% if P.category == c.slug %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+        <label><small>Количество</small><input name="quantity" inputmode="numeric" value="{{ P.quantity }}"></label>
+        <label><small>Бюджет, ₸</small><input name="budget" inputmode="numeric" value="{{ P.budget_max|int if P.budget_max else '' }}" placeholder="не указан"></label>
+        <label><small>Город</small><select name="city"><option value="">весь Казахстан</option>{% for c in cities %}<option {% if P.city == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+        <label class="params__wide"><small>Ключевые слова</small><input name="keywords" value="{{ P.keywords|join(' ') }}"></label>
+      </div>
+      <button class="btn btn--soft">{{ icon("bell") }} Следить и уведомлять о новых</button>
+    </form>
   </section>
 
   {% if locked %}

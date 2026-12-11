@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon with context %}
+{% block title %}Мои поиски · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="wrap wrap--narrow">
+  <div class="section__head"><h1>Мои поиски</h1><a class="btn btn--accent" href="/bot">{{ icon("spark") }} Новый поиск</a></div>
+  {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
+  <p class="muted small">Бот проверяет новые объявления и присылает одно уведомление на объявление. До {{ limit }} новых заданий в сутки, изменение задания лимит не расходует.</p>
+  {% if not tasks %}
+  <div class="empty"><span class="empty__ic">{{ icon("bot") }}</span><h2>Заданий пока нет</h2><p>Опишите в умном поиске, что ищете, и нажмите «Следить».</p></div>
+  {% endif %}
+  <div class="tasks">
+    {% for t in tasks %}
+    <a class="panel task" href="/tasks/{{ t.id }}">
+      <div><b>{{ t.name }}</b>
+        <span class="muted small">{{ t.results }} совпад. · {% if t.paused_no_access %}приостановлено: нет доступа{% elif t.active %}ищет{% if t.last_run_at %}, проверено {{ t.last_run_at|local("%d.%m %H:%M") }}{% endif %}{% else %}на паузе{% endif %}</span></div>
+      <span class="task__state task__state--{{ 'on' if t.active and not t.paused_no_access else 'off' }}"></span>
+    </a>
+    {% endfor %}
+  </div>
+  {% if hidden %}
+  <h2>Скрытые из поисков</h2>
+  <div class="tasks">
+    {% for x in hidden %}
+    <form class="panel task" method="post" action="/hidden/{{ x.id }}"><input type="hidden" name="hidden" value="0"><input type="hidden" name="back" value="/tasks">
+      <a href="/listing/{{ x.id }}">{{ x.title }}</a><button class="btn btn--soft btn--sm">Вернуть</button></form>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

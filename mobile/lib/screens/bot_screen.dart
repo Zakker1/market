@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'tasks_screen.dart';
 
 /// Smart search: free text -> parameters to confirm -> classified matches.
 class BotScreen extends StatefulWidget {
@@ -157,6 +158,22 @@ class _ParamsCard extends StatelessWidget {
                 ]),
               ),
           ],
+        ),
+        const SizedBox(height: 12),
+        FilledButton.tonalIcon(
+          icon: const Icon(Icons.notifications_active_outlined),
+          label: const Text('Следить и уведомлять о новых'),
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            try {
+              final t = await Api.instance.createTask(p);
+              if (context.mounted) {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => TaskScreen(task: t)));
+              }
+            } on ApiException catch (e) {
+              messenger.showSnackBar(SnackBar(content: Text(e.message)));
+            }
+          },
         ),
       ]),
     );

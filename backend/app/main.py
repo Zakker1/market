@@ -2,6 +2,7 @@
 
 Run from the backend folder:  .venv\\Scripts\\uvicorn app.main:app --reload
 """
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -26,6 +27,7 @@ from .modules import (
     profile,
     reputation,
     search,
+    tasks,
 )
 from .web import routes as web
 
@@ -36,7 +38,10 @@ async def lifespan(_: FastAPI):
     repo.init_db(with_demo=settings.seed_demo_data)
     if settings.media_backend == "s3":
         media.storage.ensure_bucket()
+    runner = asyncio.create_task(tasks.loop()) if settings.tasks_interval_sec > 0 else None
     yield
+    if runner:
+        runner.cancel()
 
 
 app = FastAPI(title=f"{settings.app_name} API", version="0.1.0", lifespan=lifespan,
@@ -48,7 +53,7 @@ if settings.environment == "development":
                        allow_methods=["*"], allow_headers=["*"])
 
 for module in (auth, profile, catalog, listings, search, bot, moderation, admin, chat, notifications, favorites, payments,
-               reputation):
+               reputation, tasks):
     app.include_router(module.router, prefix=settings.api_prefix)
 
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")

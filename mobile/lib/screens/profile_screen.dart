@@ -8,6 +8,7 @@ import 'access_screen.dart';
 import 'chat_screen.dart';
 import 'favorites_screen.dart';
 import 'notifications_screen.dart';
+import 'tasks_screen.dart';
 import 'my_listings_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -99,6 +100,12 @@ class _ProfileViewState extends State<_ProfileView> {
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FavoritesScreen())),
           icon: const Icon(Icons.favorite_border),
           label: const Text('Избранное'),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TasksScreen())),
+          icon: const Icon(Icons.smart_toy_outlined),
+          label: const Text('Мои поиски'),
         ),
         const SizedBox(height: 8),
         FilledButton.tonalIcon(

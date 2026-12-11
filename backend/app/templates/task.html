@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon, thumb with context %}
+{% block title %}{{ task.name }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="wrap wrap--narrow">
+  <p><a href="/tasks" class="small">← Мои поиски</a></p>
+  <div class="section__head"><h1>{{ task.name }}</h1></div>
+  {% if task.paused_no_access %}<div class="toast toast--err toast--in">Поиск приостановлен: платный доступ закончился. Задание и результаты сохранены. <a href="/access">Продлить</a></div>{% endif %}
+  <div class="task__bar">
+    <form method="post"><button class="btn btn--soft btn--sm" name="action" value="{{ 'pause' if task.active else 'resume' }}">{{ "Поставить на паузу" if task.active else "Возобновить" }}</button></form>
+    <details><summary class="btn btn--soft btn--sm">Изменить параметры</summary>
+      <form method="post" class="panel">
+        <input type="hidden" name="action" value="edit">
+        <label class="field"><span>Запрос</span><input name="q" value="{{ task.params.text }}"></label>
+        {% set P = task.params %}<div class="params params--edit">
+        <label><small>Категория</small><select name="category"><option value="">не определена</option>{% for c in categories %}<option value="{{ c.slug }}" {% if P.category == c.slug %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+        <label><small>Количество</small><input name="quantity" inputmode="numeric" value="{{ P.quantity }}"></label>
+        <label><small>Бюджет, ₸</small><input name="budget" inputmode="numeric" value="{{ P.budget_max|int if P.budget_max else '' }}" placeholder="не указан"></label>
+        <label><small>Город</small><select name="city"><option value="">весь Казахстан</option>{% for c in cities %}<option {% if P.city == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+        <label class="params__wide"><small>Ключевые слова</small><input name="keywords" value="{{ P.keywords|join(' ') }}"></label>
+      </div>
+        <button class="btn btn--primary btn--sm">Сохранить</button>
+      </form>
+    </details>
+    <form method="post"><button class="btn btn--soft btn--sm" name="action" value="delete">Удалить</button></form>
+  </div>
+
+  <h2>Совпадения: {{ results|length }}</h2>
+  {% if not results %}<div class="empty"><span class="empty__ic">{{ icon("search") }}</span><h2>Пока ничего</h2><p>Бот пришлёт уведомление, когда появится подходящее объявление.</p></div>{% endif %}
+  <div class="tasks">
+    {% for r in results %}
+    <div class="panel tres">
+      <a href="/listing/{{ r.listing.id }}" class="mitem">{{ thumb(r.listing) }}
+        <div><b>{{ r.listing.title }}</b><span>{{ r.listing.city }} · {{ r.listing.quantity }} шт. · {{ r.listing.price|money }}</span></div></a>
+      <span class="pill">{% if r.is_new %}новое · {% endif %}{{ labels[r.match_type] }}</span>
+      <form method="post" action="/hidden/{{ r.listing.id }}"><input type="hidden" name="back" value="/tasks/{{ task.id }}"><button class="btn btn--soft btn--sm" title="Скрыть из всех моих поисков">Скрыть</button></form>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

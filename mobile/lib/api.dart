@@ -253,6 +253,30 @@ class SellerProfile {
   final List<Listing> active;
 }
 
+class SearchTask {
+  SearchTask.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        name = j['name'],
+        active = j['active'],
+        pausedNoAccess = j['paused_no_access'] ?? false,
+        results = j['results'] ?? 0,
+        lastRunAt = _date(j['last_run_at']);
+  final int id, results;
+  final String name;
+  final bool active, pausedNoAccess;
+  final DateTime? lastRunAt;
+}
+
+class TaskResult {
+  TaskResult.fromJson(Map<String, dynamic> j)
+      : listing = Listing.fromJson(j['listing']),
+        matchType = j['match_type'],
+        isNew = j['is_new'] ?? false;
+  final Listing listing;
+  final String matchType;
+  final bool isNew;
+}
+
 /// Thin client over the REST API. The session token is kept in local storage.
 class Api {
   Api._();
@@ -441,6 +465,21 @@ class Api {
 
   Future<void> review(String listingId, int rating, String text) async =>
       _send('PUT', '/listings/$listingId/review', body: {'rating': rating, 'text': text});
+
+  Future<List<SearchTask>> tasks() async => [for (final j in await _send('GET', '/tasks')) SearchTask.fromJson(j)];
+
+  Future<SearchTask> createTask(Map<String, dynamic> params) async =>
+      SearchTask.fromJson(await _send('POST', '/tasks', body: {'params': params}));
+
+  Future<SearchTask> setTaskActive(int id, bool active) async =>
+      SearchTask.fromJson(await _send('PATCH', '/tasks/$id', body: {'active': active}));
+
+  Future<void> deleteTask(int id) async => _send('DELETE', '/tasks/$id');
+
+  Future<List<TaskResult>> taskResults(int id) async =>
+      [for (final j in await _send('GET', '/tasks/$id/results')) TaskResult.fromJson(j)];
+
+  Future<void> hideFromSearches(String listingId) async => _send('PUT', '/tasks/hidden/$listingId');
 
   Future<List<Listing>> myListings() async =>
       [for (final j in await _send('GET', '/profile/me/listings') as List) Listing.fromJson(j)];

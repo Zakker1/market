@@ -862,3 +862,82 @@ def test_listing_stats_for_owner_only():
         assert "Как меня видят другие" in client.get("/profile").text
     finally:
         client.cookies.clear()
+
+
+# ---------- search tasks ----------
+
+def _task(token, word, **params):
+    return client.post(f"{API}/tasks", json={"params": {"text": word, "keywords": [word]} | params},
+                       headers=_auth(token))
+
+
+def test_search_task_announces_new_and_changed_once():
+    from app.modules import tasks
+
+    seller = login_as("+77010000090")
+    buyer = login_as("+77010000091")
+    old = _post(seller, title="Zorblax старый")
+    r = _task(buyer, "zorblax")
+    assert r.status_code == 201
+    task = r.json()
+    assert task["results"] == 1  # first run fills results without notifications
+    assert tasks.run_all() == 0
+    second = _task(buyer, "zorblax", city="Алматы").json()
+    fresh = _post(seller, title="Zorblax новый")
+    assert tasks.run_all() == 1  # one notification although the listing fits two tasks
+    notes = client.get(f"{API}/notifications", headers=_auth(buyer)).json()
+    match = next(n for n in notes if n["link"] == f"/listing/{fresh['id']}")
+    assert "Задания:" in match["body"]
+    assert tasks.run_all() == 0  # unchanged results are not repeated
+    client.patch(f"{API}/listings/{fresh['id']}/price", json={"price": 9000}, headers=_auth(seller))
+    assert tasks.run_all() == 1
+    # hiding removes a listing from all searches and can be undone
+    client.put(f"{API}/tasks/hidden/{old['id']}", headers=_auth(buyer))
+    ids = [x["listing"]["id"] for x in client.get(f"{API}/tasks/{task['id']}/results", headers=_auth(buyer)).json()]
+    assert old["id"] not in ids and fresh["id"] in ids
+    client.delete(f"{API}/tasks/hidden/{old['id']}", headers=_auth(buyer))
+    # sold listings drop out of current results
+    _status(seller, fresh["id"], "sold")
+    ids = [x["listing"]["id"] for x in client.get(f"{API}/tasks/{task['id']}/results", headers=_auth(buyer)).json()]
+    assert fresh["id"] not in ids and old["id"] in ids
+    # pause, other people's tasks, delete
+    p = client.patch(f"{API}/tasks/{second['id']}", json={"active": False}, headers=_auth(buyer)).json()
+    assert p["active"] is False
+    assert client.get(f"{API}/tasks/{task['id']}", headers=_auth(seller)).status_code == 404
+    assert client.delete(f"{API}/tasks/{second['id']}", headers=_auth(buyer)).status_code == 204
+
+
+def test_search_task_daily_limit_and_paywall_pause(monkeypatch):
+    from app.core.config import settings
+    from app.modules import tasks
+
+    who = login_as("+77010000092")
+    made = [_task(who, f"limit{i}") for i in range(20)]
+    assert all(r.status_code == 201 for r in made)
+    assert _task(who, "limit20").status_code == 429
+    # editing does not count against the limit
+    edit = client.patch(f"{API}/tasks/{made[0].json()['id']}", json={"params": {"text": "x", "keywords": ["xyz"]}},
+                        headers=_auth(who))
+    assert edit.status_code == 200
+    monkeypatch.setattr(settings, "paywall_enabled", True)
+    listed = client.get(f"{API}/tasks", headers=_auth(who)).json()
+    assert all(t["paused_no_access"] for t in listed)
+    assert _task(login_as("+77010000093"), "nopay").status_code == 402
+    assert tasks.run_all() == 0
+
+
+def test_web_task_from_bot_page():
+    token = login_as("+77010000094")
+    client.cookies.set("sauda_session", token)
+    try:
+        page = client.get("/bot", params={"q": "Ищу iPhone 15 до 500 000"}).text
+        assert 'action="/tasks"' in page
+        r = client.post("/tasks", data={"q": "Ищу iPhone 15 до 500 000", "category": "phones", "quantity": "1",
+                                         "budget": "500 000", "city": "", "keywords": "iphone"},
+                        follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"].startswith("/tasks/")
+        page = client.get(r.headers["location"]).text
+        assert "Ищу iPhone 15" in page and "Совпадения" in page
+        assert "Ищу iPhone 15" in client.get("/tasks").text
+    finally:
+        client.cookies.clear()

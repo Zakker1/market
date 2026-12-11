@@ -15,6 +15,7 @@ os.environ["SAUDA_SEED_DEMO_DATA"] = "true"
 os.environ["SAUDA_MEDIA_BACKEND"] = "local"
 os.environ["SAUDA_MEDIA_DIR"] = str(_db.parent / "media")
 os.environ["SAUDA_NOTIFY_ASYNC"] = "false"
+os.environ["SAUDA_TASKS_INTERVAL_SEC"] = "0"
 
 from app.core import repo
 

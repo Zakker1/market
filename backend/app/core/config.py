@@ -50,6 +50,7 @@ class Settings(BaseSettings):
 
     # Paid access to "Покупка", "Обмен" and the bot (concept 9). Off until prices are approved:
     # then everyone has access. Month price 0 = the monthly plan is not offered yet.
+    tasks_interval_sec: int = 300  # background search tasks; 0 turns the loop off (tests, one-off scripts)
     paywall_enabled: bool = False
     price_day: int = 50
     price_month: int = 0

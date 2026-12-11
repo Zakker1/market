@@ -557,6 +557,20 @@ a.panel.seller:hover { box-shadow: var(--shadow-lg); }
 .review__reply { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--sky); background: var(--bg); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 .review__reply p { margin: 4px 0 0; }
 @media (max-width: 600px) { .uprof { flex-direction: column; text-align: center; } .uprof__facts { justify-content: center; } }
+.params--edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0 14px; }
+.params--edit label { display: grid; gap: 4px; }
+.params--edit small { color: var(--muted); font-size: 12px; }
+.params--edit input, .params--edit select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card, #fff); font: inherit; }
+.params__wide { grid-column: 1 / -1; }
+.tasks { display: grid; gap: 10px; margin: 12px 0 24px; }
+.task { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
+.task > div { display: grid; gap: 2px; }
+.task__state { width: 10px; height: 10px; border-radius: 50%; background: var(--line); flex: none; }
+.task__state--on { background: #22a06b; box-shadow: 0 0 0 4px rgba(34,160,107,.15); }
+.task__bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin-bottom: 16px; }
+.task__bar details[open] { flex-basis: 100%; }
+.tres { display: flex; align-items: center; gap: 12px; }
+.tres .mitem { flex: 1; min-width: 0; }
 .access { display: grid; gap: 16px; padding-bottom: 32px; }
 .access__status h2 { display: flex; gap: 8px; align-items: center; }
 .access__plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
