@@ -863,7 +863,7 @@ def compare_page(request: Request, ids: str = ""):
 
 # ---------- SEO and app links ----------
 
-PRIVATE_PATHS = ["/profile", "/chats", "/notifications", "/favorites", "/access", "/tasks", "/pay/", "/admin",
+PRIVATE_PATHS = ["/offline", "/profile", "/chats", "/notifications", "/favorites", "/access", "/tasks", "/pay/", "/admin",
                  "/moderation", "/login", "/post", "/compare", "/lang/", "/api/"]
 
 
@@ -933,3 +933,49 @@ def feedback_submit(request: Request, kind: str = Form("other"), text: str = For
     except ValueError:
         return RedirectResponse(f"/feedback?err={quote(i18n.gettext('Сообщение слишком короткое'))}", status_code=303)
     return RedirectResponse("/feedback?sent=1", status_code=303)
+
+
+# ---------- installable web app (PWA) ----------
+
+@router.get("/manifest.webmanifest")
+def manifest(request: Request):
+    lang = i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language"))
+    i18n.set_lang(lang)
+    data = {
+        "name": f"{settings.app_name}: " + i18n.gettext("покупка, продажа и обмен"),
+        "short_name": settings.app_name,
+        "description": i18n.gettext("Маркетплейс объявлений с умным поиском: продавайте, покупайте и меняйте товары по всему Казахстану."),
+        "lang": lang, "start_url": "/?source=pwa", "scope": "/", "display": "standalone",
+        "background_color": "#0b1530", "theme_color": "#0b1530",
+        "icons": [
+            {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+            {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+            {"src": "/static/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        ],
+        "shortcuts": [
+            {"name": i18n.gettext("Умный поиск"), "url": "/bot"},
+            {"name": i18n.gettext("Подать объявление"), "url": "/post"},
+            {"name": i18n.gettext("Каталог"), "url": "/catalog"},
+        ],
+    }
+    return JSONResponse(data, media_type="application/manifest+json")
+
+
+@router.get("/sw.js")
+def service_worker():
+    """Served from the root so it controls the whole site; never cached by the browser itself."""
+    import json
+    import re
+    from pathlib import Path
+
+    app_dir = Path(__file__).parents[1]
+    base = (app_dir / "templates" / "base.html").read_text(encoding="utf-8")
+    assets = sorted(set(re.findall(r'/static/(?:css|js)/[\w.-]+\?v=\w+', base)))
+    body = (app_dir / "static" / "sw.js").read_text(encoding="utf-8").replace("/*ASSETS*/", json.dumps(assets)[1:-1])
+    return Response(body, media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/offline", response_class=HTMLResponse)
+def offline(request: Request):
+    return render(request, "offline.html")
+

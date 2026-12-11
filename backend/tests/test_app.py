@@ -1108,3 +1108,16 @@ def test_home_3d_background_switch(monkeypatch):
         "content-encoding"] == "gzip"
     monkeypatch.setitem(templates.env.globals, "hero_3d", False)
     assert "hero3d.js" not in client.get("/").text
+
+
+def test_installable_web_app():
+    m = client.get("/manifest.webmanifest")
+    assert m.headers["content-type"].startswith("application/manifest+json")
+    data = m.json()
+    assert data["display"] == "standalone" and {i["sizes"] for i in data["icons"]} == {"192x192", "512x512"}
+    for icon in data["icons"]:
+        assert client.get(icon["src"]).status_code == 200
+    sw = client.get("/sw.js")
+    assert sw.headers["cache-control"] == "no-cache" and "/static/css/app.css?v=" in sw.text and "/*ASSETS*/" not in sw.text
+    assert client.get("/offline").status_code == 200
+    assert 'rel="manifest"' in client.get("/").text

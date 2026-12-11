@@ -367,4 +367,14 @@
     clearTimeout(t._h);
     t._h = setTimeout(() => t.classList.remove("is-on"), 2600);
   }
+
+  /* Installable app: service worker (offline page, cached static files) */
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+  }
+  const retry = $("[data-retry]");
+  if (retry) {
+    retry.addEventListener("click", (e) => { e.preventDefault(); location.reload(); });
+    addEventListener("online", () => location.reload());
+  }
 })();

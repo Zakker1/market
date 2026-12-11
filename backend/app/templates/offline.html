@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Нет соединения") }} · {{ app_name }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="wrap wrap--narrow">
+  <div class="empty empty--page">
+    <h1>{{ _("Нет соединения") }}</h1>
+    <p>{{ _("Проверьте интернет. Как только связь появится, страница откроется.") }}</p>
+    <a class="btn btn--primary" href="/" data-retry>{{ _("Попробовать снова") }}</a>
+  </div>
+</div>
+{% endblock %}
