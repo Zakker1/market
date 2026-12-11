@@ -108,3 +108,36 @@ def test_no_third_party_origins_in_csp_or_pages():
     assert "https://" not in csp.replace("https://schema.org", "")
     assert "fonts.googleapis.com" not in client.get("/").text
     assert client.get("/static/fonts/fonts.css").status_code == 200
+
+
+def test_cross_site_form_post_with_session_is_rejected():
+    from tests.test_app import login_as
+
+    client.cookies.set("sauda_session", login_as("+77010000096"))
+    try:
+        r = client.post("/logout", headers={"Origin": "https://evil.example"}, follow_redirects=False)
+        assert r.status_code == 403
+        r = client.post("/logout", headers={"Origin": "http://testserver"}, follow_redirects=False)
+        assert r.status_code == 303
+    finally:
+        client.cookies.clear()
+
+
+def test_export_and_erase_my_account():
+    from app.core import repo
+    from tests.test_app import login_as
+
+    phone = "+77010000097"
+    token = login_as(phone)
+    auth = {"Authorization": f"Bearer {token}"}
+    created = client.post("/api/v1/listings", headers=auth, json={
+        "title": "Велосипед горный", "category": "bikes", "price": 50000, "city": "Алматы",
+        "attributes": {"Тип": "Горный"}})
+    assert created.status_code == 201, created.text
+    data = client.get("/api/v1/profile/me/export", headers=auth).json()
+    assert data["account"]["phone"] == phone and "Велосипед горный" in {x["title"] for x in data["listings"]}
+    assert client.delete("/api/v1/profile/me", headers=auth).status_code == 204
+    assert client.get("/api/v1/profile/me", headers=auth).status_code == 401  # all sessions ended
+    listing = repo.listing_by_id(created.json()["id"])
+    assert listing.status.value == "archived" and listing.seller_name == "Удалённый пользователь"
+    assert repo.account_by_phone(phone) is None  # the phone is free for a new sign-up

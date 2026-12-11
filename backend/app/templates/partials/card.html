@@ -4,7 +4,7 @@
 
 {% macro thumb(item, big=False) -%}
 {% set cat = category_by_slug(item.category) %}
-<div class="thumb{% if big %} thumb--big{% endif %}" style="--h: {{ item.hue }}">
+<div class="thumb{% if big %} thumb--big{% endif %}" style="--h: {{ item.hue|brand_hue }}">
   {% if item.photos %}
   <img class="thumb__img" src="{{ item.photos[0].url if big else item.photos[0].thumb_url }}" alt="{{ item.title }}" loading="lazy" decoding="async">
   {% else %}

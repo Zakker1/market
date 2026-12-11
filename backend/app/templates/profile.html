@@ -29,6 +29,16 @@
         <a href="/access">{{ icon("spark") }} {{ _("Доступ и платежи") }}</a>
       </nav>
       <form method="post" action="/logout"><button class="btn btn--ghost-dark btn--block">{{ _("Выйти") }}</button></form>
+      <details class="privacy" id="privacy"{% if request.query_params.get("erase") %} open{% endif %}>
+        <summary>{{ _("Мои данные") }}</summary>
+        <p>{{ _("Скачайте всё, что мы храним о вас, или удалите аккаунт: объявления уйдут в архив, имя и телефон будут стёрты.") }}</p>
+        <a class="btn btn--soft btn--block" href="/profile/export">{{ _("Скачать мои данные") }}</a>
+        <form method="post" action="/profile/delete" class="privacy__erase">
+          <label class="field"><span>{{ _("Чтобы удалить аккаунт, введите УДАЛИТЬ") }}</span>
+            <input name="confirm" autocomplete="off" required {% if request.query_params.get("erase") %}aria-invalid="true"{% endif %}></label>
+          <button class="btn btn--danger btn--block" type="submit">{{ _("Удалить аккаунт") }}</button>
+        </form>
+      </details>
     </aside>
 
     <section class="profile__main">

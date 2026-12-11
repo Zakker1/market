@@ -5978,6 +5978,41 @@
       }
     },
     "/api/v1/profile/me": {
+      "delete": {
+        "description": "Delete my account: personal data is removed, listings are archived, all sessions end.",
+        "operationId": "erase_me_api_v1_profile_me_delete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Erase Me",
+        "tags": [
+          "profile"
+        ]
+      },
       "get": {
         "operationId": "me_api_v1_profile_me_get",
         "parameters": [
@@ -6066,6 +6101,48 @@
           }
         },
         "summary": "Update Me",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/profile/me/export": {
+      "get": {
+        "description": "Everything stored about me (personal data access).",
+        "operationId": "export_me_api_v1_profile_me_export_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Me",
         "tags": [
           "profile"
         ]

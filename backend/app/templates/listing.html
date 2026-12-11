@@ -155,7 +155,7 @@
       </form>
       {% endif %}
       <a class="panel seller" {% if listing.owner_id %}href="/user/{{ listing.owner_id }}"{% endif %}>
-        <span class="seller__ava" style="--h:{{ listing.hue }}">{{ listing.seller_name[:1] }}</span>
+        <span class="seller__ava" style="--h:{{ listing.hue|brand_hue }}">{{ listing.seller_name[:1] }}</span>
         <div><b>{{ listing.seller_name }}</b><span>{{ _("Бизнес-продавец") if listing.seller_type.value == "business" else _("Частное лицо") }}{% if seller and seller.level %} · {{ seller.level }}{% endif %}</span>
         {% if seller %}<span class="small">{% if seller.rating %}★ {{ seller.rating }} · {{ seller.ratings_count }} {{ _("отзыв.") }}{% else %}{{ _("Мало оценок для рейтинга") }}{% endif %}{% if seller.since %} {{ _("· с") }} {{ seller.since.strftime("%Y") }}{% endif %}</span>{% endif %}</div>
       </a>

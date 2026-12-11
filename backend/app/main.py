@@ -106,6 +106,23 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
 app.middleware("http")(observability.middleware)
 
 
+UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+@app.middleware("http")
+async def same_origin_forms(request: Request, call_next):
+    """CSRF defence in depth on top of SameSite=Lax: a state-changing request that carries the session cookie
+    must come from our own pages. Browsers send Origin with every such request; API clients use a Bearer token
+    and no cookie, so they are not affected."""
+    if request.method in UNSAFE_METHODS and request.cookies.get("sauda_session"):
+        origin = request.headers.get("origin")
+        own = f"{request.url.scheme}://{request.headers.get('host', '')}"
+        allowed = {own, settings.public_url.rstrip("/")}
+        if origin and origin != "null" and origin not in allowed:
+            return JSONResponse({"detail": "Запрос с чужого сайта отклонён"}, status_code=403)
+    return await call_next(request)
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)

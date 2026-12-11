@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from ..core import repo
+from ..core import privacy, repo
 from ..core.models import Account, Listing, SellerType
 from .auth import current_account
 
@@ -32,6 +32,19 @@ def update_me(body: ProfileUpdate, account: Account = Depends(current_account)):
     if "name" in data:
         data["name"] = data["name"].strip()[:60]
     return repo.update_account(account.id, **data) if data else account
+
+
+@router.get("/me/export")
+def export_me(account: Account = Depends(current_account)):
+    """Everything stored about me (personal data access)."""
+    return privacy.export(account.id)
+
+
+@router.delete("/me", status_code=204)
+def erase_me(account: Account = Depends(current_account)):
+    """Delete my account: personal data is removed, listings are archived, all sessions end."""
+    privacy.erase(account.id)
+    repo.audit(account.id, "account.erase", "account", account.id)
 
 
 @router.get("/me/listings", response_model=list[Listing])

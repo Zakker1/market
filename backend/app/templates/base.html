@@ -16,7 +16,7 @@
   <link rel="preload" href="/static/fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/unbounded-cyrillic-800-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/fonts/fonts.css?v=1">
-  <link rel="stylesheet" href="/static/css/app.css?v=8">
+  <link rel="stylesheet" href="/static/css/app.css?v=10">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -67,9 +67,9 @@
       <p class="foot__tag">{{ _("Покупайте, продавайте и меняйтесь по всему Казахстану. Выдачу нельзя купить: только релевантность и честные параметры.") }}</p>
     </div>
     <div class="foot__cols">
-      <div><h4>{{ _("Разделы") }}</h4><a href="/catalog?direction=sale">{{ _("Продажа") }}</a><a href="/catalog?direction=buy">{{ _("Покупка") }}</a><a href="/catalog?direction=exchange">{{ _("Обмен") }}</a></div>
-      <div><h4>{{ _("Сервис") }}</h4><a href="/bot">{{ _("Умный поиск") }}</a><a href="/post">{{ _("Подать объявление") }}</a><a href="/feedback">{{ _("Обратная связь") }}</a></div>
-      <div><h4>{{ _("Языки") }}</h4>{% for code, label in langs.items() %}<a href="/lang/{{ code }}?next={{ (request.url.path ~ ('?' ~ request.url.query if request.url.query else ''))|urlencode }}"{% if code == lang %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
+      <div><h2 class="foot__h">{{ _("Разделы") }}</h2><a href="/catalog?direction=sale">{{ _("Продажа") }}</a><a href="/catalog?direction=buy">{{ _("Покупка") }}</a><a href="/catalog?direction=exchange">{{ _("Обмен") }}</a></div>
+      <div><h2 class="foot__h">{{ _("Сервис") }}</h2><a href="/bot">{{ _("Умный поиск") }}</a><a href="/post">{{ _("Подать объявление") }}</a><a href="/feedback">{{ _("Обратная связь") }}</a></div>
+      <div><h2 class="foot__h">{{ _("Языки") }}</h2>{% for code, label in langs.items() %}<a href="/lang/{{ code }}?next={{ (request.url.path ~ ('?' ~ request.url.query if request.url.query else ''))|urlencode }}"{% if code == lang %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
     </div>
   </div>
   <div class="wrap foot__bottom">© 2026 {{ app_name }}{{ _(". Рабочее название, демо-данные.") }}</div>

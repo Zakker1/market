@@ -84,6 +84,10 @@ templates.env.add_extension("jinja2.ext.i18n")
 templates.env.install_gettext_callables(i18n.gettext, i18n.ngettext, newstyle=True)
 templates.env.filters["t"] = i18n.gettext  # for labels that come from data: categories, statuses
 templates.env.filters["money"] = money
+# Card and avatar colours come from a hash of the title; they stay inside the brand's sky, sea and teal band
+# (no purple or pink), with an occasional warm sun tone.
+BRAND_HUES = (190, 196, 202, 208, 214, 182, 176, 220, 198, 38)
+templates.env.filters["brand_hue"] = lambda h: BRAND_HUES[int(h or 0) % len(BRAND_HUES)]
 templates.env.globals["public_url"] = settings.public_url.rstrip("/")
 templates.env.globals["hero_3d"] = settings.hero_3d
 
@@ -407,6 +411,33 @@ def switch_lang(request: Request, code: str, next: str = "/"):
     if code in i18n.LANGS:
         response.set_cookie(i18n.COOKIE, code, max_age=365 * 24 * 3600, samesite="lax", httponly=True)
     return response
+
+
+@router.get("/profile/export")
+def profile_export(request: Request):
+    user = user_of(request)
+    if not user:
+        return RedirectResponse("/login?next=/profile", status_code=303)
+    from ..core import privacy
+
+    return JSONResponse(privacy.export(user.id),
+                        headers={"Content-Disposition": 'attachment; filename="sauda-my-data.json"'})
+
+
+@router.post("/profile/delete")
+def profile_delete(request: Request, confirm: str = Form("")):
+    user = user_of(request)
+    if not user:
+        return RedirectResponse("/login?next=/profile", status_code=303)
+    if confirm.strip().upper() not in ("УДАЛИТЬ", "ЖОЮ"):
+        return RedirectResponse("/profile?erase=confirm#privacy", status_code=303)
+    from ..core import privacy
+
+    privacy.erase(user.id)
+    repo.audit(user.id, "account.erase", "account", user.id)
+    resp = RedirectResponse("/?bye=1", status_code=303)
+    resp.delete_cookie(COOKIE)
+    return resp
 
 
 @router.post("/logout")
