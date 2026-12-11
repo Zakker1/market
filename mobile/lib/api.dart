@@ -121,6 +121,40 @@ class Account {
   final String id, phone, name, city;
 }
 
+class Conversation {
+  Conversation.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        listingId = j['listing_id'],
+        listingTitle = j['listing_title'] ?? '',
+        listingPrice = j['listing_price'] == null ? null : num.parse('${j['listing_price']}'),
+        otherName = j['other_name'] ?? 'Пользователь',
+        lastMessage = j['last_message'] ?? '',
+        lastMessageAt = _date(j['last_message_at']),
+        unread = j['unread'] ?? 0,
+        blockedByMe = j['blocked_by_me'] ?? false,
+        blockedMe = j['blocked_me'] ?? false;
+  final int id, unread;
+  final String listingId, listingTitle, otherName, lastMessage;
+  final num? listingPrice;
+  final DateTime? lastMessageAt;
+  final bool blockedByMe, blockedMe;
+}
+
+class ChatMessage {
+  ChatMessage.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        body = j['body'],
+        mine = j['mine'] ?? false,
+        warning = j['warning'] ?? false,
+        createdAt = DateTime.parse(j['created_at']),
+        readAt = _date(j['read_at']);
+  final int id;
+  final String body;
+  final bool mine, warning;
+  final DateTime createdAt;
+  final DateTime? readAt;
+}
+
 /// Thin client over the REST API. The session token is kept in local storage.
 class Api {
   Api._();
@@ -230,6 +264,29 @@ class Api {
 
   Future<void> report(String id, String reason, String text) async =>
       _send('POST', '/listings/$id/report', body: {'reason': reason, 'text': text});
+
+  Future<List<Conversation>> chats() async =>
+      [for (final j in await _send('GET', '/chats')) Conversation.fromJson(j)];
+
+  Future<int> unreadChats() async => (await _send('GET', '/chats/unread'))['unread'] as int;
+
+  Future<Conversation> startChat(String listingId) async =>
+      Conversation.fromJson(await _send('POST', '/chats', body: {'listing_id': listingId}));
+
+  /// The dialog and its messages after [after]; opening it marks the other side's messages read.
+  Future<(Conversation, List<ChatMessage>)> chatThread(int id, {int after = 0}) async {
+    final data = await _send('GET', '/chats/$id', query: {'after': '$after'});
+    return (
+      Conversation.fromJson(data['conversation']),
+      [for (final m in data['messages']) ChatMessage.fromJson(m)],
+    );
+  }
+
+  Future<ChatMessage> sendMessage(int id, String text) async =>
+      ChatMessage.fromJson(await _send('POST', '/chats/$id/messages', body: {'text': text}));
+
+  Future<Conversation> blockChat(int id, bool on) async =>
+      Conversation.fromJson(await _send('POST', '/chats/$id/${on ? 'block' : 'unblock'}'));
 
   Future<List<Listing>> myListings() async =>
       [for (final j in await _send('GET', '/profile/me/listings') as List) Listing.fromJson(j)];

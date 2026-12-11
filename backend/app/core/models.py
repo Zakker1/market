@@ -156,3 +156,32 @@ class AuditEntry(BaseModel):
     target_type: str
     target_id: str
     data: dict = Field(default_factory=dict)
+
+
+class ChatMessage(BaseModel):
+    id: int
+    conversation_id: int
+    sender_id: str
+    body: str
+    created_at: datetime
+    read_at: datetime | None = None
+    mine: bool = False
+    warning: bool = False  # the text looks like a prepayment or off-platform payment request
+
+
+class Conversation(BaseModel):
+    id: int
+    listing_id: str
+    listing_title: str = ""
+    listing_price: Decimal | None = None
+    listing_status: str = ""
+    owner_id: str
+    peer_id: str
+    other_id: str = ""
+    other_name: str = ""
+    created_at: datetime
+    last_message_at: datetime | None = None
+    last_message: str = ""
+    unread: int = 0
+    blocked_by_me: bool = False
+    blocked_me: bool = False

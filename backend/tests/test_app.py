@@ -468,3 +468,96 @@ def test_sms_rate_limit_and_security_headers():
     assert page.headers["X-Frame-Options"] == "DENY"
     assert "default-src 'self'" in page.headers["Content-Security-Policy"]
     assert page.headers["X-Content-Type-Options"] == "nosniff"
+
+
+# ---------- chat ----------
+
+def test_chat_dialog_unread_and_warning():
+    seller = login_as("+77010000040")
+    buyer = login_as("+77010000041")
+    s_auth, b_auth = {"Authorization": f"Bearer {seller}"}, {"Authorization": f"Bearer {buyer}"}
+    listing = _post(seller)
+
+    assert client.post(f"{API}/chats", json={"listing_id": listing["id"]}, headers=s_auth).status_code == 409
+    r = client.post(f"{API}/chats", json={"listing_id": listing["id"], "text": "Здравствуйте, ещё продаётся?"},
+                    headers=b_auth)
+    assert r.status_code == 201
+    conv = r.json()
+    again = client.post(f"{API}/chats", json={"listing_id": listing["id"]}, headers=b_auth).json()
+    assert again["id"] == conv["id"]  # one dialog per listing and person
+
+    assert client.get(f"{API}/chats/unread", headers=s_auth).json()["unread"] == 1
+    seller_list = client.get(f"{API}/chats", headers=s_auth).json()
+    assert seller_list[0]["id"] == conv["id"] and seller_list[0]["unread"] == 1
+    thread = client.get(f"{API}/chats/{conv['id']}", headers=s_auth).json()
+    assert [m["mine"] for m in thread["messages"]] == [False]
+    assert client.get(f"{API}/chats/unread", headers=s_auth).json()["unread"] == 0  # read on open
+
+    r = client.post(f"{API}/chats/{conv['id']}/messages", json={"text": "Да. Нужна предоплата на карту"},
+                    headers=s_auth)
+    last_id = r.json()["id"]
+    msgs = client.get(f"{API}/chats/{conv['id']}", headers=b_auth).json()["messages"]
+    assert msgs[-1]["warning"] is True and msgs[-1]["mine"] is False
+    assert client.get(f"{API}/chats/{conv['id']}", params={"after": last_id}, headers=b_auth).json()["messages"] == []
+
+    outsider = {"Authorization": f"Bearer {login_as('+77010000042')}"}
+    assert client.get(f"{API}/chats/{conv['id']}", headers=outsider).status_code == 404
+
+
+def test_chat_block_stops_both_sides():
+    seller = {"Authorization": f"Bearer {login_as('+77010000043')}"}
+    buyer = {"Authorization": f"Bearer {login_as('+77010000044')}"}
+    listing = _post(seller["Authorization"].split()[1])
+    conv = client.post(f"{API}/chats", json={"listing_id": listing["id"], "text": "Привет"}, headers=buyer).json()
+
+    r = client.post(f"{API}/chats/{conv['id']}/block", headers=seller)
+    assert r.json()["blocked_by_me"] is True
+    assert client.post(f"{API}/chats/{conv['id']}/messages", json={"text": "?"}, headers=buyer).status_code == 403
+    assert client.post(f"{API}/chats/{conv['id']}/messages", json={"text": "!"}, headers=seller).status_code == 403
+    assert client.get(f"{API}/chats/{conv['id']}", headers=buyer).json()["conversation"]["blocked_me"] is True
+
+    client.post(f"{API}/chats/{conv['id']}/unblock", headers=seller)
+    assert client.post(f"{API}/chats/{conv['id']}/messages", json={"text": "ок"}, headers=buyer).status_code == 201
+
+
+def test_chat_only_on_open_listings_and_rate_limited():
+    seller = login_as("+77010000045")
+    buyer = {"Authorization": f"Bearer {login_as('+77010000046')}"}
+    listing = _post(seller)
+    conv = client.post(f"{API}/chats", json={"listing_id": listing["id"]}, headers=buyer).json()
+    for i in range(30):
+        client.post(f"{API}/chats/{conv['id']}/messages", json={"text": f"m{i}"}, headers=buyer)
+    assert client.post(f"{API}/chats/{conv['id']}/messages", json={"text": "x"}, headers=buyer).status_code == 429
+
+    _status(seller, listing["id"], "archived")
+    assert client.post(f"{API}/chats", json={"listing_id": listing["id"]}, headers=buyer).status_code == 404
+    assert client.post(f"{API}/chats", json={"listing_id": "Lnope"}, headers=buyer).status_code == 404
+
+
+def test_web_chat_flow():
+    seller = login_as("+77010000047")
+    listing = _post(seller)
+    buyer = login_as("+77010000048")
+    client.cookies.set("sauda_session", buyer)
+    try:
+        r = client.post(f"/listing/{listing['id']}/chat", data={"text": "Добрый день"}, follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"].startswith("/chats/")
+        url = r.headers["location"]
+        page = client.get(url).text
+        assert "Добрый день" in page and "Не переводите предоплату" in page
+        r = client.post(url, data={"text": "Второе"}, headers={"x-requested-with": "fetch"})
+        assert r.json() == {"ok": True}
+        assert [m["body"] for m in client.get(f"{url}/poll").json()["messages"]] == ["Добрый день", "Второе"]
+        client.cookies.set("sauda_session", seller)
+        assert '<b class="badge">2</b>' in client.get("/").text
+    finally:
+        client.cookies.clear()
+
+
+def test_web_login_flow_and_safe_redirect():
+    r = client.post("/login", data={"phone": "+77010000049"})
+    assert r.status_code == 200 and 'name="code"' in r.text
+    r = client.post("/login", data={"phone": "+77010000049", "code": "1234", "next": "/\\evil.example"},
+                    follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/profile"
+    client.cookies.clear()

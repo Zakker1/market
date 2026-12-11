@@ -226,6 +226,64 @@
     inp.addEventListener("focus", () => { if (!inp.value) inp.value = "+7 "; });
   });
 
+  /* Chat: send without reload and fetch new messages every 4 s while the page is visible */
+  const box = $("[data-chat]");
+  if (box) {
+    const id = box.dataset.chat;
+    let after = Number(box.dataset.after || 0);
+    const end = $("#end", box);
+    const scroll = () => { box.scrollTop = box.scrollHeight; };
+    const add = (m) => {
+      const el = document.createElement("div");
+      el.className = "msg" + (m.mine ? " msg--mine" : "") + (m.warning ? " msg--warn" : "");
+      const p = document.createElement("p");
+      p.textContent = m.body;
+      el.append(p);
+      if (m.warning) {
+        const w = document.createElement("span");
+        w.className = "msg__warn";
+        w.textContent = "Похоже на просьбу о предоплате. Будьте осторожны.";
+        el.append(w);
+      }
+      const t = document.createElement("time");
+      t.textContent = m.time;
+      el.append(t);
+      $(".chat__empty", box)?.remove();
+      box.insertBefore(el, end);
+    };
+    const poll = async () => {
+      if (document.hidden) return;
+      try {
+        const r = await fetch(`/chats/${id}/poll?after=${after}`, { credentials: "same-origin" });
+        if (!r.ok) return;
+        const data = await r.json();
+        data.messages.forEach((m) => { add(m); after = Math.max(after, m.id); });
+        if (data.messages.length) scroll();
+      } catch (_) { /* offline: try again on the next tick */ }
+    };
+    scroll();
+    setInterval(poll, 4000);
+    const form = $("[data-chat-form]");
+    const area = form && $("textarea", form);
+    if (form) {
+      area.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+      });
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = area.value.trim();
+        if (!text) return;
+        const r = await fetch(form.action, {
+          method: "POST", credentials: "same-origin", headers: { "x-requested-with": "fetch" },
+          body: new URLSearchParams({ text }),
+        });
+        if (r.redirected || !r.ok) { location.href = r.url || location.href; return; }
+        area.value = "";
+        poll();
+      });
+    }
+  }
+
   function toast(msg) {
     let t = $(".flash");
     if (!t) {

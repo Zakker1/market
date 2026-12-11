@@ -87,7 +87,11 @@
         </form>
         {% else %}
         <div class="detail__actions">
-          <button class="btn btn--accent btn--lg btn--block" type="button" data-soon>{{ icon("chat") }} Написать {{ "покупателю" if listing.direction.value == "buy" else "продавцу" }}</button>
+          {% if listing.status.value in ("active", "reserved") %}
+          <form method="post" action="/listing/{{ listing.id }}/chat">
+            <button class="btn btn--accent btn--lg btn--block">{{ icon("chat") }} Написать {{ "покупателю" if listing.direction.value == "buy" else "продавцу" }}</button>
+          </form>
+          {% endif %}
           <div class="detail__row">
             <button class="btn btn--soft btn--block" type="button" data-fav>{{ icon("heart") }} В избранное</button>
             <button class="btn btn--soft btn--block" type="button" data-soon>{{ icon("bell") }} Следить за ценой</button>

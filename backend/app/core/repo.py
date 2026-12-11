@@ -12,21 +12,24 @@ from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from sqlalchemy import inspect, or_, select
+from sqlalchemy import and_, delete, func, inspect, or_, select
 
 from . import media, seed
 from .db import (
     AccountRow,
     AuditRow,
     CategoryRow,
+    ConversationRow,
     ListingEventRow,
     ListingRow,
+    MessageRow,
     ModerationCaseRow,
     PhotoRow,
     PriceHistoryRow,
     SessionLocal,
     SessionRow,
     SmsCodeRow,
+    UserBlockRow,
     engine,
     utcnow,
 )
@@ -34,6 +37,8 @@ from .models import (
     Account,
     AuditEntry,
     Category,
+    ChatMessage,
+    Conversation,
     Direction,
     Listing,
     ListingEvent,
@@ -477,3 +482,118 @@ def rename_category(slug: str, name: str, name_kk: str) -> Category:
         r = s.get(CategoryRow, slug)
         r.name, r.name_kk = name, name_kk
     return category_by_slug(slug)
+
+
+# ---------- chat ----------
+
+def _names(s, ids: set[str]) -> dict[str, str]:
+    if not ids:
+        return {}
+    rows = s.scalars(select(AccountRow).where(AccountRow.id.in_(ids))).all()
+    return {r.id: r.name or "Пользователь" for r in rows}
+
+
+def _blocks(s, me: str, other: str) -> tuple[bool, bool]:
+    rows = s.scalars(select(UserBlockRow).where(or_(
+        and_(UserBlockRow.blocker_id == me, UserBlockRow.blocked_id == other),
+        and_(UserBlockRow.blocker_id == other, UserBlockRow.blocked_id == me)))).all()
+    return any(r.blocker_id == me for r in rows), any(r.blocker_id == other for r in rows)
+
+
+def _conversation(s, r: ConversationRow, me: str) -> Conversation:
+    other = r.peer_id if me == r.owner_id else r.owner_id
+    listing = s.get(ListingRow, r.listing_id)
+    last = s.scalars(select(MessageRow).where(MessageRow.conversation_id == r.id)
+                     .order_by(MessageRow.id.desc()).limit(1)).first()
+    unread = s.scalar(select(func.count()).select_from(MessageRow).where(
+        MessageRow.conversation_id == r.id, MessageRow.sender_id != me, MessageRow.read_at.is_(None)))
+    by_me, me_blocked = _blocks(s, me, other)
+    return Conversation(
+        id=r.id, listing_id=r.listing_id, owner_id=r.owner_id, peer_id=r.peer_id, other_id=other,
+        other_name=_names(s, {other}).get(other, "Пользователь"), created_at=r.created_at,
+        last_message_at=r.last_message_at, last_message=last.body[:120] if last else "", unread=unread or 0,
+        listing_title=listing.title if listing else "Объявление удалено",
+        listing_price=listing.price if listing else None,
+        listing_status=listing.status if listing else "", blocked_by_me=by_me, blocked_me=me_blocked)
+
+
+def open_conversation(listing_id: str, owner_id: str, peer_id: str) -> Conversation:
+    with SessionLocal.begin() as s:
+        row = s.scalars(select(ConversationRow).where(ConversationRow.listing_id == listing_id,
+                                                      ConversationRow.peer_id == peer_id)).first()
+        if row is None:
+            row = ConversationRow(listing_id=listing_id, owner_id=owner_id, peer_id=peer_id)
+            s.add(row)
+            s.flush()
+        return _conversation(s, row, peer_id)
+
+
+def conversation_for(conversation_id: int, me: str) -> Conversation | None:
+    """The dialog, only if `me` takes part in it."""
+    with SessionLocal() as s:
+        row = s.get(ConversationRow, conversation_id)
+        if row is None or me not in (row.owner_id, row.peer_id):
+            return None
+        return _conversation(s, row, me)
+
+
+def conversations_of(me: str) -> list[Conversation]:
+    """Dialogs with at least one message, plus empty ones the person started; newest first."""
+    with SessionLocal() as s:
+        rows = s.scalars(select(ConversationRow).where(
+            or_(ConversationRow.peer_id == me,
+                and_(ConversationRow.owner_id == me, ConversationRow.last_message_at.is_not(None))))
+            .order_by(func.coalesce(ConversationRow.last_message_at, ConversationRow.created_at).desc())
+            .limit(200)).all()
+        return [_conversation(s, r, me) for r in rows]
+
+
+def unread_total(me: str) -> int:
+    with SessionLocal() as s:
+        return s.scalar(select(func.count()).select_from(MessageRow).join(
+            ConversationRow, ConversationRow.id == MessageRow.conversation_id).where(
+            or_(ConversationRow.owner_id == me, ConversationRow.peer_id == me),
+            MessageRow.sender_id != me, MessageRow.read_at.is_(None))) or 0
+
+
+def _message(r: MessageRow, me: str) -> ChatMessage:
+    return ChatMessage(id=r.id, conversation_id=r.conversation_id, sender_id=r.sender_id, body=r.body,
+                       created_at=r.created_at, read_at=r.read_at, mine=r.sender_id == me)
+
+
+def add_message(conversation_id: int, sender_id: str, body: str) -> ChatMessage:
+    with SessionLocal.begin() as s:
+        row = MessageRow(conversation_id=conversation_id, sender_id=sender_id, body=body)
+        s.add(row)
+        conv = s.get(ConversationRow, conversation_id)
+        conv.last_message_at = utcnow()
+        s.flush()
+        return _message(row, sender_id)
+
+
+def messages_of(conversation_id: int, me: str, after: int = 0, limit: int = 200) -> list[ChatMessage]:
+    """Messages after the given id, oldest first; the other side's messages become read."""
+    with SessionLocal.begin() as s:
+        s.execute(MessageRow.__table__.update().where(
+            MessageRow.conversation_id == conversation_id, MessageRow.sender_id != me,
+            MessageRow.read_at.is_(None)).values(read_at=utcnow()))
+        rows = s.scalars(select(MessageRow).where(MessageRow.conversation_id == conversation_id,
+                                                  MessageRow.id > after)
+                         .order_by(MessageRow.id.desc()).limit(limit)).all()
+        return [_message(r, me) for r in reversed(rows)]
+
+
+def is_blocked_between(a: str, b: str) -> bool:
+    with SessionLocal() as s:
+        by_a, by_b = _blocks(s, a, b)
+        return by_a or by_b
+
+
+def set_user_block(blocker_id: str, blocked_id: str, on: bool) -> None:
+    with SessionLocal.begin() as s:
+        if on:
+            if s.get(UserBlockRow, (blocker_id, blocked_id)) is None:
+                s.add(UserBlockRow(blocker_id=blocker_id, blocked_id=blocked_id))
+        else:
+            s.execute(delete(UserBlockRow).where(UserBlockRow.blocker_id == blocker_id,
+                                                 UserBlockRow.blocked_id == blocked_id))

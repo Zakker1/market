@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'chat_screen.dart';
 
 class ListingScreen extends StatelessWidget {
   const ListingScreen({super.key, required this.listing});
@@ -132,7 +133,9 @@ class ListingScreen extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: FilledButton.icon(
-                onPressed: () => _soon(context),
+                onPressed: x.ownerId != null && x.ownerId == Api.instance.account.value?.id
+                    ? null
+                    : () => openChatAbout(context, x),
                 icon: const Icon(Icons.chat_bubble_outline),
                 label: Text(x.direction == 'buy' ? 'Написать покупателю' : 'Написать продавцу'),
               ),

@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .core import media, repo
 from .core.config import settings
-from .modules import admin, auth, bot, catalog, listings, moderation, profile, search
+from .modules import admin, auth, bot, catalog, chat, listings, moderation, profile, search
 from .web import routes as web
 
 
@@ -33,7 +33,7 @@ if settings.environment == "development":
     app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
                        allow_methods=["*"], allow_headers=["*"])
 
-for module in (auth, profile, catalog, listings, search, bot, moderation, admin):
+for module in (auth, profile, catalog, listings, search, bot, moderation, admin, chat):
     app.include_router(module.router, prefix=settings.api_prefix)
 
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")

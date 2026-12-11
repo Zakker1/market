@@ -8,7 +8,7 @@ from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile  # request.form() returns the Starlette class
@@ -19,6 +19,7 @@ from ..core.models import Account, Condition, Direction, ListingStatus, MatchTyp
 from ..core.rbac import ROLE_NAMES, Perm, can
 from ..modules import admin as adm
 from ..modules import auth, bot
+from ..modules import chat as ch
 from ..modules import listings as lst
 from ..modules import moderation as mod
 from ..modules.listings import ListingIn, attach_photo, create_listing, read_limited
@@ -99,7 +100,8 @@ def user_of(request: Request) -> Account | None:
 
 def render(request: Request, name: str, **ctx) -> HTMLResponse:
     cats = repo.categories()
-    common = {"user": user_of(request), "categories": cats,
+    user = user_of(request)
+    common = {"user": user, "categories": cats, "unread": repo.unread_total(user.id) if user else 0,
               "top_categories": [c for c in cats if c.slug not in ("electronics", "other")]}
     return templates.TemplateResponse(request, name, {**common, **ctx})
 
@@ -307,7 +309,8 @@ def login_page(request: Request, next: str = "/profile"):
 
 
 def _safe(path: str) -> str:
-    return path if path.startswith("/") and not path.startswith("//") else "/profile"
+    # "//host" and "/\\host" would leave the site (browsers read a backslash as a slash).
+    return path if path.startswith("/") and not path.startswith(("//", "/\\")) else "/profile"
 
 
 @router.post("/login", response_class=HTMLResponse)
@@ -316,7 +319,7 @@ def login_submit(request: Request, phone: str = Form(""), code: str = Form(""), 
     try:
         if not code:
             body = auth.StartIn(phone=phone)
-            auth.start(body)
+            auth.start(body, request)
             return render(request, "login.html", step="code", phone=body.phone, error="", next=nxt,
                           dev_code=settings.dev_sms_code if settings.environment == "development" else "")
         result = auth.verify(auth.VerifyIn(phone=phone, code=code))
@@ -481,3 +484,71 @@ def admin_archive(request: Request, listing_id: str, reason: str = Form("")):
         return RedirectResponse(f"/listing/{listing_id}?err={quote('Укажите причину')}", status_code=303)
     adm.force_archive(listing, actor, reason.strip()[:300])
     return RedirectResponse(f"/listing/{listing_id}?done=archive", status_code=303)
+
+
+# ---------- chat ----------
+# The page shows the dialog; app.js asks /chats/{id}/poll every few seconds for new messages.
+
+def _need_user(request: Request, back: str) -> Account | RedirectResponse:
+    user = user_of(request)
+    return user or RedirectResponse(f"/login?next={quote(back)}", status_code=303)
+
+
+@router.post("/listing/{listing_id}/chat")
+def listing_chat(request: Request, listing_id: str, text: str = Form("")):
+    user = _need_user(request, f"/listing/{listing_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        conv = ch.start(listing_id, user, text[: ch.MAX_LEN])
+    except HTTPException as exc:
+        return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}", status_code=303)
+    return RedirectResponse(f"/chats/{conv.id}", status_code=303)
+
+
+@router.get("/chats", response_class=HTMLResponse)
+def chats_page(request: Request):
+    user = _need_user(request, "/chats")
+    if isinstance(user, RedirectResponse):
+        return user
+    return render(request, "chats.html", conversations=repo.conversations_of(user.id), current=None)
+
+
+@router.get("/chats/{conversation_id}", response_class=HTMLResponse)
+def chat_page(request: Request, conversation_id: int):
+    user = _need_user(request, f"/chats/{conversation_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    t = ch.thread(conversation_id, user)
+    return render(request, "chats.html", conversations=repo.conversations_of(user.id), current=t.conversation,
+                  messages=t.messages, risky_note=any(m.warning for m in t.messages))
+
+
+@router.get("/chats/{conversation_id}/poll")
+def chat_poll(request: Request, conversation_id: int, after: int = 0):
+    user = user_of(request)
+    if not user:
+        raise HTTPException(401)
+    t = ch.thread(conversation_id, user, after)
+    return JSONResponse({"messages": [
+        {"id": m.id, "body": m.body, "mine": m.mine, "warning": m.warning,
+         "time": local_time(m.created_at, "%H:%M")} for m in t.messages]})
+
+
+@router.post("/chats/{conversation_id}")
+def chat_send(request: Request, conversation_id: int, text: str = Form(""), action: str = Form("send")):
+    user = _need_user(request, f"/chats/{conversation_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        if action in ("block", "unblock"):
+            ch.block(conversation_id, user, action == "block")
+        else:
+            ch.send(conversation_id, user, text[: ch.MAX_LEN])
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise
+        return RedirectResponse(f"/chats/{conversation_id}?err={quote(str(exc.detail))}", status_code=303)
+    if request.headers.get("x-requested-with") == "fetch":
+        return JSONResponse({"ok": True})
+    return RedirectResponse(f"/chats/{conversation_id}#end", status_code=303)

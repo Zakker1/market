@@ -28,10 +28,12 @@ repo.init_db(with_demo=True)
 import pytest
 
 from app.core.ratelimit import sms_limiter
+from app.modules.chat import message_limiter
 
 
 @pytest.fixture(autouse=True)
 def _fresh_rate_limits():
     """Tests sign in many times from one address; each test starts with clean counters."""
     sms_limiter.reset()
+    message_limiter.reset()
     yield
