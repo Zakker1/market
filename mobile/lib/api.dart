@@ -217,6 +217,42 @@ class Payment {
   final DateTime? periodEnd;
 }
 
+class SellerReview {
+  SellerReview.fromJson(Map<String, dynamic> j)
+      : rating = j['rating'],
+        text = j['text'] ?? '',
+        author = j['author_name'] ?? '',
+        reply = j['reply'] ?? '',
+        createdAt = DateTime.parse(j['created_at']);
+  final int rating;
+  final String text, author, reply;
+  final DateTime createdAt;
+}
+
+class SellerProfile {
+  SellerProfile.fromJson(Map<String, dynamic> j)
+      : name = j['name'],
+        city = j['city'],
+        business = j['seller_type'] == 'business',
+        since = _date(j['since']),
+        level = j['level'],
+        sales = j['sales'],
+        confirmedSales = j['confirmed_sales'] ?? 0,
+        rating = (j['rating'] as num?)?.toDouble(),
+        ratingsCount = j['ratings_count'] ?? 0,
+        reviews = [for (final r in j['reviews']) SellerReview.fromJson(r)],
+        active = [for (final x in j['active']) Listing.fromJson(x)];
+  final String name, city;
+  final bool business;
+  final DateTime? since;
+  final String? level;
+  final int? sales;
+  final int confirmedSales, ratingsCount;
+  final double? rating;
+  final List<SellerReview> reviews;
+  final List<Listing> active;
+}
+
 /// Thin client over the REST API. The session token is kept in local storage.
 class Api {
   Api._();
@@ -398,6 +434,13 @@ class Api {
 
   Future<Payment> testPaymentAnswer(String id, bool pay) async =>
       Payment.fromJson(await _send('POST', '/payments/$id/test-answer', body: {'answer': pay ? 'pay' : 'fail'}));
+
+  Future<SellerProfile> seller(String id) async => SellerProfile.fromJson(await _send('GET', '/users/$id'));
+
+  Future<void> confirmDeal(String listingId) async => _send('POST', '/listings/$listingId/deal');
+
+  Future<void> review(String listingId, int rating, String text) async =>
+      _send('PUT', '/listings/$listingId/review', body: {'rating': rating, 'text': text});
 
   Future<List<Listing>> myListings() async =>
       [for (final j in await _send('GET', '/profile/me/listings') as List) Listing.fromJson(j)];

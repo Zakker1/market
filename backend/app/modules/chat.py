@@ -79,6 +79,11 @@ def send(conversation_id: int, account: Account, text: str) -> ChatMessage:
     return msg
 
 
+def has_dialog(listing_id: str, account_id: str) -> bool:
+    return any(c.listing_id == listing_id and c.peer_id == account_id and c.last_message_at
+               for c in repo.conversations_of(account_id))
+
+
 def dialog(conversation_id: int, account: Account) -> Conversation:
     conv = repo.conversation_for(conversation_id, account.id)
     if conv is None:

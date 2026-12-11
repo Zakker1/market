@@ -1,0 +1,61 @@
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+/// Public seller profile: level by sales, rating from three reviews, active listings. No phone.
+class SellerScreen extends StatelessWidget {
+  const SellerScreen({super.key, required this.accountId});
+  final String accountId;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Продавец')),
+      body: FutureBuilder<SellerProfile>(
+        future: Api.instance.seller(accountId),
+        builder: (context, snap) {
+          if (snap.hasError) return Center(child: Text('${snap.error}'));
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          final p = snap.data!;
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            Text(p.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+            Text('${p.business ? 'Бизнес-продавец' : 'Частное лицо'} · ${p.city}'
+                '${p.since != null ? ' · с ${p.since!.year}' : ''}', style: const TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              if (p.level != null) Chip(avatar: const Icon(Icons.workspace_premium, size: 18), label: Text(p.level!)),
+              if (p.sales != null) Chip(label: Text('Продаж: ${p.sales}')),
+              Chip(
+                avatar: const Icon(Icons.star, size: 18, color: Color(0xFFFFB020)),
+                label: Text(p.rating == null ? 'Рейтинг после трёх оценок' : '${p.rating} · ${p.ratingsCount}'),
+              ),
+            ]),
+            const SizedBox(height: 16),
+            Text('Объявления · ${p.active.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            for (final x in p.active)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: SizedBox(width: 56, height: 56, child: ListingThumb(listing: x)),
+                title: Text(x.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                subtitle: Text(money(x.price)),
+                onTap: () => openListing(context, x),
+              ),
+            if (p.reviews.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              const Text('Отзывы', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              for (final r in p.reviews)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('${'★' * r.rating}${'☆' * (5 - r.rating)}  ${r.author}',
+                      style: const TextStyle(color: Color(0xFFE09400))),
+                  subtitle: Text(r.text + (r.reply.isEmpty ? '' : '\nОтвет продавца: ${r.reply}')),
+                ),
+            ],
+          ]);
+        },
+      ),
+    );
+  }
+}

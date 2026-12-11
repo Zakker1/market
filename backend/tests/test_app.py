@@ -790,3 +790,75 @@ def test_web_bot_paywall(monkeypatch):
     assert "Открыть доступ" in page and "Совпадения:" not in page
     monkeypatch.setattr(settings, "paywall_enabled", False)
     assert "Совпадения:" in client.get("/bot", params={"q": "куплю ноутбук Lenovo"}).text
+
+
+# ---------- reputation: deals, reviews, levels, statistics ----------
+
+def test_levels_by_sales():
+    from app.modules.reputation import level_for
+
+    assert [level_for(n) for n in (0, 1, 5, 20, 50, 100, 500)] == [
+        None, "Начинающий продавец", "Активный продавец", "Опытный продавец", "Профессиональный продавец",
+        "Эксперт продаж", "Мастер продаж"]
+
+
+def test_deal_review_rating_after_three_and_reply():
+    seller = login_as("+77010000080")
+    seller_id = client.get(f"{API}/profile/me", headers=_auth(seller)).json()["id"]
+    for i, rating in enumerate((5, 4, 2)):
+        buyer = login_as(f"+7701000008{i + 1}")
+        listing = _post(seller)
+        lid = listing["id"]
+        assert client.post(f"{API}/listings/{lid}/deal", headers=_auth(buyer)).status_code == 409  # still active
+        _status(seller, lid, "sold")
+        assert client.post(f"{API}/listings/{lid}/deal", headers=_auth(buyer)).status_code == 409  # never wrote
+        conv = client.post(f"{API}/chats", json={"listing_id": lid}, headers=_auth(buyer))
+        assert conv.status_code == 404  # sold listings take no new dialogs
+        assert client.put(f"{API}/listings/{lid}/review", json={"rating": 5}, headers=_auth(buyer)).status_code == 403
+        assert client.post(f"{API}/listings/{lid}/deal", headers=_auth(seller)).status_code == 409  # self
+        # buyer who wrote while it was active
+        listing2 = _post(seller)
+        client.post(f"{API}/chats", json={"listing_id": listing2["id"], "text": "Беру"}, headers=_auth(buyer))
+        _status(seller, listing2["id"], "sold")
+        assert client.post(f"{API}/listings/{listing2['id']}/deal", headers=_auth(buyer)).status_code == 201
+        assert client.put(f"{API}/listings/{listing2['id']}/review", json={"rating": rating, "text": f"Отзыв {i}"},
+                          headers=_auth(buyer)).status_code == 200
+        p = client.get(f"{API}/users/{seller_id}").json()
+        if i < 2:
+            assert p["rating"] is None and p["reviews"] == []  # published from three ratings
+    assert p["rating"] == 3.7 and len(p["reviews"]) == 3 and p["confirmed_sales"] == 3
+    assert p["sales"] == 6 and p["level"] == "Активный продавец"
+    assert "phone" not in p
+    bad = next(r for r in p["reviews"] if r["rating"] == 2)
+    good = next(r for r in p["reviews"] if r["rating"] == 5)
+    assert client.post(f"{API}/reviews/{good['id']}/reply", json={"text": "Спасибо"},
+                       headers=_auth(seller)).status_code == 409
+    assert client.post(f"{API}/reviews/{bad['id']}/reply", json={"text": "Товар был исправен, жаль"},
+                       headers=_auth(seller)).json() == {"ok": True}
+    client.patch(f"{API}/profile/me", json={"hide_sales": True, "hide_since": True}, headers=_auth(seller))
+    p = client.get(f"{API}/users/{seller_id}").json()
+    assert p["sales"] is None and p["since"] is None and p["level"] == "Активный продавец"
+    assert next(r for r in p["reviews"] if r["id"] == bad["id"])["reply"] == "Товар был исправен, жаль"
+
+
+def test_listing_stats_for_owner_only():
+    seller = login_as("+77010000085")
+    listing = _post(seller)
+    lid = listing["id"]
+    client.get(f"{API}/listings/{lid}")  # anonymous
+    client.get(f"{API}/listings/{lid}")  # same visitor again: not counted twice
+    client.get(f"{API}/listings/{lid}", headers=_auth(seller))  # owner: not counted
+    fan = login_as("+77010000086")
+    client.get(f"{API}/listings/{lid}", headers=_auth(fan))
+    client.put(f"{API}/favorites/{lid}", json={"watch": True}, headers=_auth(fan))
+    stats = client.get(f"{API}/listings/{lid}/stats", headers=_auth(seller)).json()
+    assert stats["views_total"] == 2 and stats["favorites"] == 1 and stats["watching_price"] == 1
+    assert len(stats["views_7d"]) == 7 and stats["views_7d"][-1][1] == 2
+    assert client.get(f"{API}/listings/{lid}/stats", headers=_auth(fan)).status_code == 404
+    client.cookies.set("sauda_session", seller)
+    try:
+        page = client.get(f"/listing/{lid}").text
+        assert "Статистика" in page and "Просмотры" in page
+        assert "Как меня видят другие" in client.get("/profile").text
+    finally:
+        client.cookies.clear()

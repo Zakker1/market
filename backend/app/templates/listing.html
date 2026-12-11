@@ -128,10 +128,44 @@
         </div>
         {% endif %}
       </div>
-      <div class="panel seller">
+      {% if can_confirm %}
+      <form class="panel deal" method="post" action="/listing/{{ listing.id }}/deal">
+        <b>Купили этот товар?</b>
+        <p class="muted small">Подтвердите покупку, и вы сможете оставить отзыв продавцу.</p>
+        <button class="btn btn--soft btn--block">{{ icon("check") }} Подтвердить покупку</button>
+      </form>
+      {% endif %}
+      {% if deal_id %}
+      <form class="panel deal" id="review" method="post" action="/listing/{{ listing.id }}/review">
+        <b>{{ "Изменить отзыв" if reviewed else "Оцените продавца" }}</b>
+        <div class="stars" role="radiogroup" aria-label="Оценка">
+          {% for n in range(5, 0, -1) %}<input type="radio" name="rating" id="star{{ n }}" value="{{ n }}" required><label for="star{{ n }}" title="{{ n }}">★</label>{% endfor %}
+        </div>
+        <textarea name="text" rows="3" maxlength="1000" placeholder="Как прошла сделка?"></textarea>
+        <button class="btn btn--primary btn--block">Отправить отзыв</button>
+      </form>
+      {% endif %}
+      <a class="panel seller" {% if listing.owner_id %}href="/user/{{ listing.owner_id }}"{% endif %}>
         <span class="seller__ava" style="--h:{{ listing.hue }}">{{ listing.seller_name[:1] }}</span>
-        <div><b>{{ listing.seller_name }}</b><span>{{ "Бизнес-продавец" if listing.seller_type.value == "business" else "Частное лицо" }}</span></div>
-      </div>
+        <div><b>{{ listing.seller_name }}</b><span>{{ "Бизнес-продавец" if listing.seller_type.value == "business" else "Частное лицо" }}{% if seller and seller.level %} · {{ seller.level }}{% endif %}</span>
+        {% if seller %}<span class="small">{% if seller.rating %}★ {{ seller.rating }} · {{ seller.ratings_count }} отзыв.{% else %}Мало оценок для рейтинга{% endif %}{% if seller.since %} · с {{ seller.since.strftime("%Y") }}{% endif %}</span>{% endif %}</div>
+      </a>
+      {% if stats %}
+      <section class="panel stats">
+        <b>Статистика</b>
+        <div class="stats__grid">
+          <span><small>Просмотры</small><b>{{ stats.views_total }}</b></span>
+          <span><small>В избранном</small><b>{{ stats.favorites }}</b></span>
+          <span><small>Следят за ценой</small><b>{{ stats.watching_price }}</b></span>
+          <span><small>Написали</small><b>{{ stats.chats }}</b></span>
+        </div>
+        {% set peak = stats.views_7d|map(attribute=1)|max %}
+        <div class="stats__bars" aria-label="Просмотры за 7 дней">
+          {% for d, n in stats.views_7d %}<i style="--v:{{ (n / peak * 100)|int if peak else 0 }}%" title="{{ d[8:] }}.{{ d[5:7] }}: {{ n }}"></i>{% endfor %}
+        </div>
+        <p class="muted small">Уникальные просмотры за 7 дней. Кто смотрел, не хранится.</p>
+      </section>
+      {% endif %}
     </aside>
 
     <div class="detail__info">

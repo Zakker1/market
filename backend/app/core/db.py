@@ -64,6 +64,8 @@ class AccountRow(Base):
     email: Mapped[str] = mapped_column(String(120), default="", server_default="")
     notify_prefs: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # None = defaults (core/notify.py)
     access_until: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)  # paid access end
+    hide_since: Mapped[bool] = mapped_column(default=False, server_default=false())  # privacy (PROF-001)
+    hide_sales: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
 
@@ -294,3 +296,39 @@ class PaymentEventRow(Base):
     at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
     kind: Mapped[str] = mapped_column(String(20))
     data: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class DealRow(Base):
+    """A purchase the buyer confirmed in the app (PROF-003): one deal = one right to a review."""
+
+    __tablename__ = "deals"
+    __table_args__ = (UniqueConstraint("listing_id", "buyer_id", name="uq_deal_listing_buyer"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    listing_id: Mapped[str] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), index=True)
+    seller_id: Mapped[str] = mapped_column(String(36), index=True)
+    buyer_id: Mapped[str] = mapped_column(String(36), index=True)
+    confirmed_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+
+
+class ReviewRow(Base):
+    __tablename__ = "reviews"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    deal_id: Mapped[int] = mapped_column(ForeignKey("deals.id", ondelete="CASCADE"), unique=True)
+    seller_id: Mapped[str] = mapped_column(String(36), index=True)
+    author_id: Mapped[str] = mapped_column(String(36), index=True)
+    rating: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+    updated_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    reply: Mapped[str] = mapped_column(Text, default="", server_default="")
+    replied_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    hidden: Mapped[bool] = mapped_column(default=False, server_default=false())  # removed by a moderator
+
+
+class ListingViewRow(Base):
+    """One row per listing, day and viewer: counts unique views without keeping who viewed (USER-003)."""
+
+    __tablename__ = "listing_views"
+    listing_id: Mapped[str] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)
+    viewer: Mapped[str] = mapped_column(String(16), primary_key=True)  # truncated salted hash

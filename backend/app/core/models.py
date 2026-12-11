@@ -110,6 +110,8 @@ class Account(BaseModel):
     blocked: bool = False
     blocked_reason: str = ""
     email: str = ""
+    hide_since: bool = False
+    hide_sales: bool = False
     created_at: datetime
 
 

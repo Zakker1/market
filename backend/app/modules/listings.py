@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 
 from ..core import media, repo
@@ -204,8 +204,12 @@ def visible_listing(listing_id: str, account: Account | None) -> Listing:
 
 
 @router.get("/{listing_id}", response_model=Listing)
-def get_listing(listing_id: str, account: Account | None = Depends(optional_account)):
-    return visible_listing(listing_id, account)
+def get_listing(listing_id: str, request: Request, account: Account | None = Depends(optional_account)):
+    listing = visible_listing(listing_id, account)
+    from .reputation import record_view  # reputation imports this module
+
+    record_view(listing, request, account)
+    return listing
 
 
 def owned(listing_id: str, account: Account) -> Listing:

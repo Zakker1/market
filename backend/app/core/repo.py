@@ -279,7 +279,8 @@ def listings_of(owner_id: str) -> list[Listing]:
 
 def _account(r: AccountRow) -> Account:
     return Account(id=r.id, phone=r.phone, name=r.name, city=r.city, seller_type=r.seller_type, role=r.role,
-                   blocked=r.blocked, blocked_reason=r.blocked_reason, email=r.email or "", created_at=r.created_at)
+                   blocked=r.blocked, blocked_reason=r.blocked_reason, email=r.email or "",
+                   hide_since=bool(r.hide_since), hide_sales=bool(r.hide_sales), created_at=r.created_at)
 
 
 def get_or_create_account(phone: str) -> Account:

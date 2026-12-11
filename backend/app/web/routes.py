@@ -24,6 +24,7 @@ from ..modules import favorites as fav_mod
 from ..modules import listings as lst
 from ..modules import moderation as mod
 from ..modules import payments as pay
+from ..modules import reputation as rep
 from ..modules.listings import ListingIn, attach_photo, create_listing, read_limited
 from ..modules.search import SORTS, search_listings
 
@@ -156,11 +157,18 @@ def listing_page(request: Request, listing_id: str):
         }
     can_report = bool(user and not is_owner and listing.status.value in ("active", "reserved"))
     watching = bool(user and repo.favorite_state(user.id, listing.id)[1])
+    rep.record_view(listing, request, user)
+    seller = rep.profile(listing.owner_id) if listing.owner_id else None
+    deal_id, reviewed = rep.deal_for(listing.id, user.id) if user and not is_owner else (None, False)
+    can_confirm = bool(user and not is_owner and not deal_id and listing.status.value in ("reserved", "sold")
+                       and ch.has_dialog(listing.id, user.id))
     return render(request, "listing.html", listing=listing, similar=similar, is_owner=is_owner,
                   history=repo.events_of(listing.id)[-12:][::-1] if is_owner else [],
                   moderation=moderation_info, can_report=can_report, report_reasons=mod.REPORT_REASONS,
                   category=repo.category_by_slug(listing.category), watching=watching,
-                  fav_count=repo.favorites_count(listing.id) if is_owner else 0)
+                  fav_count=repo.favorites_count(listing.id) if is_owner else 0,
+                  stats=rep.stats(listing.id) if is_owner else None, seller=seller, deal_id=deal_id,
+                  reviewed=reviewed, can_confirm=can_confirm)
 
 
 @router.post("/listing/{listing_id}/report")
@@ -390,11 +398,13 @@ async def profile_bulk(request: Request):
 
 
 @router.post("/profile", response_class=HTMLResponse)
-def profile_save(request: Request, name: str = Form(""), city: str = Form("")):
+def profile_save(request: Request, name: str = Form(""), city: str = Form(""), hide_since: str = Form(""),
+                 hide_sales: str = Form("")):
     user = user_of(request)
     if not user:
         return RedirectResponse("/login?next=/profile", status_code=303)
-    repo.update_account(user.id, name=name.strip()[:60], **({"city": city} if city in repo.CITIES else {}))
+    repo.update_account(user.id, name=name.strip()[:60], hide_since=hide_since == "on", hide_sales=hide_sales == "on",
+                        **({"city": city} if city in repo.CITIES else {}))
     return RedirectResponse("/profile?saved=1", status_code=303)
 
 
@@ -683,3 +693,47 @@ def test_checkout_answer(request: Request, payment_id: str, answer: str = Form(.
     return RedirectResponse(f"/access?{'done' if out.status == 'paid' else 'err'}="
                             f"{quote('Оплата прошла' if out.status == 'paid' else 'Оплата не прошла')}",
                             status_code=303)
+
+
+# ---------- public profile, deals, reviews ----------
+
+@router.get("/user/{account_id}", response_class=HTMLResponse)
+def user_page(request: Request, account_id: str):
+    return render(request, "user.html", p=rep.profile(account_id), negative=rep.NEGATIVE)
+
+
+@router.post("/listing/{listing_id}/deal")
+def listing_deal(request: Request, listing_id: str):
+    user = _need_user(request, f"/listing/{listing_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        rep.confirm_purchase(listing_id, user)
+    except HTTPException as exc:
+        return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}", status_code=303)
+    return RedirectResponse(f"/listing/{listing_id}?done=deal#review", status_code=303)
+
+
+@router.post("/listing/{listing_id}/review")
+def listing_review(request: Request, listing_id: str, rating: int = Form(...), text: str = Form("")):
+    user = _need_user(request, f"/listing/{listing_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        rep.write_review(listing_id, user, rep.ReviewIn(rating=rating, text=text[:1000]))
+    except (HTTPException, ValidationError) as exc:
+        detail = exc.detail if isinstance(exc, HTTPException) else "Оценка от 1 до 5"
+        return RedirectResponse(f"/listing/{listing_id}?err={quote(str(detail))}", status_code=303)
+    return RedirectResponse(f"/listing/{listing_id}?done=review", status_code=303)
+
+
+@router.post("/reviews/{review_id}/reply")
+def review_reply(request: Request, review_id: int, text: str = Form("")):
+    user = _need_user(request, "/profile")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        rep.reply(review_id, user, rep.ReplyIn(text=text[:1000]))
+    except (HTTPException, ValidationError):
+        return RedirectResponse(f"/user/{user.id}?err={quote('Ответ не сохранён')}", status_code=303)
+    return RedirectResponse(f"/user/{user.id}#reviews", status_code=303)

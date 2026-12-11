@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon, listing_card with context %}
+{% block title %}{{ p.name }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="wrap">
+  <section class="panel uprof reveal">
+    <span class="seller__ava seller__ava--xl" style="--h:200">{{ p.name[:1] }}</span>
+    <div>
+      <h1>{{ p.name }}</h1>
+      <p class="muted">{{ "Бизнес-продавец" if p.seller_type == "business" else "Частное лицо" }} · {{ p.city }}{% if p.since %} · на {{ app_name }} с {{ p.since.strftime("%m.%Y") }}{% endif %}</p>
+      <div class="uprof__facts">
+        {% if p.level %}<span class="pill">{{ icon("spark") }} {{ p.level }}</span>{% endif %}
+        {% if p.sales is not none %}<span>Продаж: <b>{{ p.sales }}</b></span>{% endif %}
+        {% if p.confirmed_sales %}<span>Подтверждено покупателями: <b>{{ p.confirmed_sales }}</b></span>{% endif %}
+        <span>{% if p.rating %}<b class="uprof__rating">★ {{ p.rating }}</b> · {{ p.ratings_count }} оценок{% else %}Рейтинг появится после трёх оценок{% endif %}</span>
+      </div>
+    </div>
+  </section>
+  {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
+
+  <div class="section__head"><h2>Объявления</h2><span class="muted">{{ p.active|length }}</span></div>
+  {% if p.active %}<div class="grid">{% for x in p.active %}{{ listing_card(x) }}{% endfor %}</div>{% else %}<p class="muted">Активных объявлений нет</p>{% endif %}
+
+  {% if p.reviews %}
+  <div class="section__head" id="reviews"><h2>Отзывы</h2><span class="muted">{{ p.reviews|length }}</span></div>
+  <div class="reviews">
+    {% for r in p.reviews %}
+    <article class="panel review">
+      <header><b class="review__stars" aria-label="{{ r.rating }} из 5">{{ "★" * r.rating }}<span>{{ "★" * (5 - r.rating) }}</span></b><span class="muted small">{{ r.author_name }} · {{ r.listing_title }} · {{ r.created_at|local("%d.%m.%Y") }}</span></header>
+      {% if r.text %}<p>{{ r.text }}</p>{% endif %}
+      {% if r.reply %}<blockquote class="review__reply"><b>Ответ продавца</b><p>{{ r.reply }}</p></blockquote>{% endif %}
+      {% if user and user.id == p.id and r.rating <= negative %}
+      <details><summary class="small">{{ "Изменить ответ" if r.reply else "Ответить" }}</summary>
+        <form method="post" action="/reviews/{{ r.id }}/reply" class="form"><textarea name="text" rows="2" minlength="2" maxlength="1000" required>{{ r.reply }}</textarea><button class="btn btn--soft btn--sm">Сохранить</button></form>
+      </details>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if p.sold %}
+  <div class="section__head"><h2>Продано</h2><span class="muted">{{ p.sold|length }}</span></div>
+  <div class="grid">{% for x in p.sold %}{{ listing_card(x) }}{% endfor %}</div>
+  {% endif %}
+</div>
+{% endblock %}

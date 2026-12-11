@@ -15,6 +15,8 @@ class ProfileUpdate(BaseModel):
     name: str | None = None
     city: str | None = None
     seller_type: SellerType | None = None
+    hide_since: bool | None = None
+    hide_sales: bool | None = None
 
 
 @router.get("/me", response_model=Account)

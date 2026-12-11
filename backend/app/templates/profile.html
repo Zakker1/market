@@ -15,6 +15,9 @@
         <label class="field"><span>Город</span>
           <select name="city">{% for c in cities %}<option {% if user.city == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
         </label>
+        <label class="check"><input type="checkbox" name="hide_since" {% if user.hide_since %}checked{% endif %}> Скрыть дату регистрации</label>
+        <label class="check"><input type="checkbox" name="hide_sales" {% if user.hide_sales %}checked{% endif %}> Скрыть число продаж</label>
+        <a class="small" href="/user/{{ user.id }}">Как меня видят другие</a>
         <button class="btn btn--primary btn--block">Сохранить</button>
       </form>
       <nav class="profile__links" aria-label="Разделы профиля">

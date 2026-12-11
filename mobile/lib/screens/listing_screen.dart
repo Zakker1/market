@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'chat_screen.dart';
 import 'favorites_screen.dart';
+import 'seller_screen.dart';
 
 class ListingScreen extends StatelessWidget {
   const ListingScreen({super.key, required this.listing});
@@ -72,7 +73,12 @@ class ListingScreen extends StatelessWidget {
                 child: Text(statusText, style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w800, fontSize: 13)),
               ),
             ])),
-            _card(Row(children: [
+            GestureDetector(
+              onTap: x.ownerId == null
+                  ? null
+                  : () => Navigator.push(
+                      context, MaterialPageRoute(builder: (_) => SellerScreen(accountId: x.ownerId!))),
+              child: _card(Row(children: [
               CircleAvatar(
                 radius: 24,
                 backgroundColor: HSLColor.fromAHSL(1, x.hue.toDouble(), .7, .5).toColor(),
@@ -87,7 +93,9 @@ class ListingScreen extends StatelessWidget {
                       style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                 ]),
               ),
+              const Icon(Icons.chevron_right, color: AppColors.muted),
             ])),
+            ),
             _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Характеристики', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
