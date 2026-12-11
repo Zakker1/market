@@ -25,7 +25,7 @@ services:
     volumes:
       - s3data:/data
 
-  search:  # optional full-text index (ADR-0005); the backend uses it with SAUDA_SEARCH_BACKEND=opensearch
+  search:  # optional full-text index (ADR-0003); the backend uses it with SAUDA_SEARCH_BACKEND=opensearch
     image: opensearchproject/opensearch:3.0.0
     environment:
       discovery.type: single-node

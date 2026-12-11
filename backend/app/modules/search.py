@@ -1,6 +1,6 @@
 """Search module: catalog filtering and sorting over the listings table.
 
-Text matching goes through core/search_index.py: built-in matching or OpenSearch (ADR-0005).
+Text matching goes through core/search_index.py: built-in matching or OpenSearch (ADR-0003).
 Sorting is by objective criteria only (no paid boosts), as the concept requires.
 """
 from __future__ import annotations

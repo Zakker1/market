@@ -1,4 +1,4 @@
-"""Full-text search for the catalog: a built-in matcher or OpenSearch (ADR-0005).
+"""Full-text search for the catalog: a built-in matcher or OpenSearch (ADR-0003).
 
 `settings.search_backend`:
 - "sql" (default): words are matched in the database rows with light normalisation: case, ё, Kazakh and

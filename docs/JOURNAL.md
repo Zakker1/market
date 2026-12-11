@@ -7,7 +7,7 @@
 ## 11.12.2026
 
 ### Поисковый индекс OpenSearch (Roadmap E), PostgreSQL
-- ADR-0005. `app/core/search_index.py`: встроенный режим (синонимы, основы слов) и OpenSearch за
+- ADR-0003. `app/core/search_index.py`: встроенный режим (синонимы, основы слов) и OpenSearch за
   переключателем `SAUDA_SEARCH_BACKEND`. Сортировка «По совпадению» (`sort=relevant`).
 - docker-compose: сервис `search` (OpenSearch 3.0.0). Проверено локально: «айфон» находит iPhone,
   «ноутбуки lenovo» находит ноутбуки, «теледидар» находит телевизор, опечатка «iphnoe 15» находит iPhone 15.

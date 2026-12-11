@@ -50,7 +50,7 @@ class Settings(BaseSettings):
 
     # Paid access to "Покупка", "Обмен" and the bot (concept 9). Off until prices are approved:
     # then everyone has access. Month price 0 = the monthly plan is not offered yet.
-    search_backend: str = "sql"  # sql | opensearch (ADR-0005)
+    search_backend: str = "sql"  # sql | opensearch (ADR-0003)
     opensearch_url: str = "http://localhost:9200"
     opensearch_index: str = "listings"
     tasks_interval_sec: int = 300  # background search tasks; 0 turns the loop off (tests, one-off scripts)
