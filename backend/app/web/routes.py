@@ -375,7 +375,8 @@ def login_submit(request: Request, phone: str = Form(""), code: str = Form(""), 
         return render(request, "login.html", step="code", phone=phone, next=nxt, error=exc.detail,
                       dev_code=settings.dev_sms_code)
     resp = RedirectResponse(nxt, status_code=303)
-    resp.set_cookie(COOKIE, result.token, httponly=True, samesite="lax", max_age=60 * 60 * 24 * 30)
+    resp.set_cookie(COOKIE, result.token, httponly=True, samesite="lax", max_age=60 * 60 * 24 * 30,
+                    secure=settings.environment != "development")
     return resp
 
 

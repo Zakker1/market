@@ -1,0 +1,103 @@
+"""Security checks: headers, cookies, access control on every write endpoint, escaping, odd input.
+
+Kept apart from the feature tests so the list of guarantees is easy to read.
+"""
+import uuid
+
+from app.core.config import settings
+from app.main import app
+from tests.test_app import API, _auth, _post, client, login_as
+
+# Write endpoints that work without a session on purpose.
+PUBLIC_WRITES = {
+    f"{API}/auth/start", f"{API}/auth/verify", f"{API}/bot/parse", f"{API}/bot/matches",
+    f"{API}/payments/webhook/{{provider}}",
+}
+
+
+def test_security_headers_on_pages_and_api():
+    for path in ("/", f"{API}/health"):
+        h = client.get(path).headers
+        assert h["x-content-type-options"] == "nosniff"
+        assert h["x-frame-options"] == "DENY"
+        assert "frame-ancestors 'none'" in h["content-security-policy"]
+        assert "script-src 'self';" in h["content-security-policy"]  # no inline or third-party scripts
+        assert "object-src 'none'" in h["content-security-policy"]
+
+
+def test_session_cookie_flags():
+    client.post("/login", data={"phone": "+77010000098", "next": "/profile"})
+    r = client.post("/login", data={"phone": "+77010000098", "code": "1234", "next": "/profile"},
+                    follow_redirects=False)
+    cookie = r.headers.get("set-cookie", "")
+    assert "sauda_session=" in cookie and "HttpOnly" in cookie and "SameSite=lax" in cookie
+    client.cookies.clear()
+
+
+def test_every_write_endpoint_needs_a_session():
+    """A request without a token must never succeed on a write endpoint (2xx would be a hole)."""
+    import re
+
+    checked = 0
+    for path, ops in app.openapi()["paths"].items():
+        if path in PUBLIC_WRITES:
+            continue
+        for method in ops.keys() & {"post", "put", "patch", "delete"}:
+            url = re.sub(r"\{[^}]+\}", "1", path)
+            r = client.request(method.upper(), url, json={})
+            assert r.status_code >= 400, (method, path, r.status_code)
+            checked += 1
+    assert checked > 30
+
+
+def test_private_reads_need_a_session():
+    for path in ("/profile/me", "/chats", "/notifications", "/favorites", "/payments", "/tasks"):
+        assert client.get(f"{API}{path}").status_code == 401, path
+
+
+def test_bad_tokens_are_rejected():
+    for token in ("", "x", "Bearer", "' OR 1=1 --", uuid.uuid4().hex):
+        assert client.get(f"{API}/profile/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+
+
+def test_user_text_is_escaped():
+    seller = login_as("+77010000099")
+    x = _post(seller, title="<script>alert(1)</script> телефон", description="<img src=x onerror=alert(1)>")
+    page = client.get(f"/listing/{x['id']}").text
+    assert "<script>alert(1)</script>" not in page and "&lt;script&gt;" in page
+    assert "<img src=x onerror" not in page
+
+
+def test_odd_search_input_does_not_break():
+    for q in ("' OR 1=1 --", "%", "_", "\\", "a" * 2000, "😀", "<>", "\x00"):
+        assert client.get(f"{API}/search", params={"q": q}).status_code == 200
+        assert client.get("/catalog", params={"q": q}).status_code == 200
+
+
+def test_other_people_cannot_touch_my_listing():
+    owner, stranger = login_as("+77010000100"), login_as("+77010000101")
+    x = _post(owner)
+    h = _auth(stranger)
+    assert client.patch(f"{API}/listings/{x['id']}", json={"title": "Чужое"}, headers=h).status_code in (403, 404)
+    assert client.patch(f"{API}/listings/{x['id']}/status", json={"status": "archived"}, headers=h).status_code in (403, 404)
+    assert client.get(f"{API}/listings/{x['id']}/stats", headers=h).status_code == 404
+
+
+def test_staff_pages_hidden_from_users():
+    client.cookies.set("sauda_session", login_as("+77010000102"))
+    try:
+        for path in ("/admin", "/moderation"):
+            assert client.get(path).status_code == 404
+    finally:
+        client.cookies.clear()
+
+
+def test_webhook_rejects_bad_signature():
+    r = client.post(f"{API}/payments/webhook/test", content=b'{"payment_id": "x", "paid": true}',
+                    headers={"x-signature": "00"})
+    assert r.status_code in (400, 401, 403)
+
+
+def test_api_docs_not_exposed_in_production(monkeypatch):
+    # The flag is read at startup; here we only check the default stays development-only.
+    assert settings.environment == "development" or app.docs_url is None

@@ -22,7 +22,9 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship,
 from .config import settings
 
 _connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
-engine = create_engine(settings.database_url, connect_args=_connect_args, pool_pre_ping=True)
+_pool = {} if settings.database_url.startswith("sqlite") else {"pool_size": settings.db_pool_size,
+                                                                 "max_overflow": settings.db_max_overflow}
+engine = create_engine(settings.database_url, connect_args=_connect_args, pool_pre_ping=True, **_pool)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 

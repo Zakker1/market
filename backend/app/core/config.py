@@ -53,6 +53,8 @@ class Settings(BaseSettings):
 
     # Paid access to "Покупка", "Обмен" and the bot (concept 9). Off until prices are approved:
     # then everyone has access. Month price 0 = the monthly plan is not offered yet.
+    db_pool_size: int = 10  # per worker process; PostgreSQL max_connections must cover workers × (size + overflow)
+    db_max_overflow: int = 20
     search_backend: str = "sql"  # sql | opensearch (ADR-0003)
     opensearch_url: str = "http://localhost:9200"
     opensearch_index: str = "listings"

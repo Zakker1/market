@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+import time
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -86,6 +87,7 @@ def init_db(with_demo: bool = True) -> None:
         if s.scalar(select(CategoryRow.slug).limit(1)) is None:
             for i, c in enumerate(seed.CATEGORIES):
                 s.add(CategoryRow(position=i, **c.model_dump()))
+            _forget_categories()
             s.flush()
             if with_demo:
                 for x in seed.DEMO_LISTINGS:
@@ -94,15 +96,34 @@ def init_db(with_demo: bool = True) -> None:
 
 # ---------- catalog ----------
 
+# Categories change rarely and are read on every card: cached per process for a short time, dropped on edits.
+CATEGORY_TTL = 30.0
+_category_cache: tuple[float, list[Category], dict[str, Category]] | None = None
+
+
+def _forget_categories() -> None:
+    global _category_cache
+    _category_cache = None
+
+
+def _category_index() -> tuple[list[Category], dict[str, Category]]:
+    global _category_cache
+    now = time.monotonic()
+    if _category_cache is None or now - _category_cache[0] > CATEGORY_TTL:
+        with SessionLocal() as s:
+            rows = s.scalars(select(CategoryRow).order_by(CategoryRow.position)).all()
+            cats = [Category(slug=r.slug, name=r.name, name_kk=r.name_kk, icon=r.icon, parent=r.parent,
+                             attributes=list(r.attributes or [])) for r in rows]
+        _category_cache = (now, cats, {c.slug: c for c in cats})
+    return _category_cache[1], _category_cache[2]
+
+
 def categories() -> list[Category]:
-    with SessionLocal() as s:
-        rows = s.scalars(select(CategoryRow).order_by(CategoryRow.position)).all()
-        return [Category(slug=r.slug, name=r.name, name_kk=r.name_kk, icon=r.icon, parent=r.parent,
-                         attributes=list(r.attributes or [])) for r in rows]
+    return list(_category_index()[0])
 
 
 def category_by_slug(slug: str | None) -> Category | None:
-    return next((c for c in categories() if c.slug == slug), None) if slug else None
+    return _category_index()[1].get(slug) if slug else None
 
 
 def child_slugs(slug: str) -> set[str]:
@@ -227,8 +248,9 @@ def expire_due() -> int:
     changed = 0
     events: list[tuple[str | None, str, str, str]] = []  # owner, listing id, title, kind
     with SessionLocal.begin() as s:
+        # skip_locked: two requests at the same moment must not expire (and announce) the same listing twice.
         for r in s.scalars(select(ListingRow).where(ListingRow.status == ListingStatus.reserved.value,
-                                                    ListingRow.reserved_until <= now)):
+                                                    ListingRow.reserved_until <= now).with_for_update(skip_locked=True)):
             ended = r.reserved_until
             r.status, r.reserved_until, r.reserve_extended, r.updated_at = ListingStatus.active.value, None, False, now
             s.add(ListingEventRow(listing_id=r.id, at=ended, kind="reserve_expired",
@@ -237,7 +259,7 @@ def expire_due() -> int:
             changed += 1
         for r in s.scalars(select(ListingRow).where(
                 ListingRow.status == ListingStatus.active.value, ListingRow.expires_at <= now,
-                ListingRow.direction.in_([Direction.buy.value, Direction.exchange.value]))):
+                ListingRow.direction.in_([Direction.buy.value, Direction.exchange.value])).with_for_update(skip_locked=True)):
             r.status, r.archived_at, r.updated_at = ListingStatus.archived.value, r.expires_at, now
             s.add(ListingEventRow(listing_id=r.id, at=r.expires_at, kind="expired",
                                   data={"from": "active", "to": "archived"}))
@@ -491,6 +513,7 @@ def add_category(slug: str, name: str, name_kk: str, icon: str, parent: str | No
         position = (s.scalar(select(CategoryRow.position).order_by(CategoryRow.position.desc()).limit(1)) or 0) + 1
         s.add(CategoryRow(slug=slug, name=name, name_kk=name_kk, icon=icon, parent=parent, position=position,
                           attributes=[]))
+    _forget_categories()
     return category_by_slug(slug)
 
 
@@ -498,6 +521,7 @@ def rename_category(slug: str, name: str, name_kk: str) -> Category:
     with SessionLocal.begin() as s:
         r = s.get(CategoryRow, slug)
         r.name, r.name_kk = name, name_kk
+    _forget_categories()
     return category_by_slug(slug)
 
 
