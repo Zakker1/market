@@ -194,6 +194,29 @@ class Favorite {
   final bool watch;
 }
 
+class PaymentPlan {
+  PaymentPlan.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        name = j['name'],
+        price = j['price'];
+  final String id, name;
+  final int price;
+}
+
+class Payment {
+  Payment.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        name = j['name'],
+        amount = j['amount'],
+        status = j['status'],
+        createdAt = DateTime.parse(j['created_at']),
+        periodEnd = _date(j['period_end']);
+  final String id, name, status;
+  final int amount;
+  final DateTime createdAt;
+  final DateTime? periodEnd;
+}
+
 /// Thin client over the REST API. The session token is kept in local storage.
 class Api {
   Api._();
@@ -356,6 +379,25 @@ class Api {
       Favorite.fromJson(await _send('PUT', '/favorites/$id', body: {'watch': ?watch}));
 
   Future<void> removeFavorite(String id) async => _send('DELETE', '/favorites/$id');
+
+  Future<(bool paywall, List<PaymentPlan> plans)> paymentPlans() async {
+    final data = await _send('GET', '/payments/plans');
+    return (data['paywall'] as bool, [for (final p in data['plans']) PaymentPlan.fromJson(p)]);
+  }
+
+  Future<(bool active, DateTime? until)> access() async {
+    final data = await _send('GET', '/payments/access');
+    return (data['active'] as bool, _date(data['until']));
+  }
+
+  Future<List<Payment>> payments() async => [for (final j in await _send('GET', '/payments')) Payment.fromJson(j)];
+
+  /// One key per button press: a retry after a network error never creates a second payment.
+  Future<Payment> createPayment(String plan, String key) async =>
+      Payment.fromJson(await _send('POST', '/payments', body: {'plan': plan, 'idempotency_key': key}));
+
+  Future<Payment> testPaymentAnswer(String id, bool pay) async =>
+      Payment.fromJson(await _send('POST', '/payments/$id/test-answer', body: {'answer': pay ? 'pay' : 'fail'}));
 
   Future<List<Listing>> myListings() async =>
       [for (final j in await _send('GET', '/profile/me/listings') as List) Listing.fromJson(j)];

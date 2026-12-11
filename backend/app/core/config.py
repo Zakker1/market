@@ -48,5 +48,13 @@ class Settings(BaseSettings):
     smtp_from: str = "Sauda <no-reply@sauda.kz>"
     public_url: str = "http://127.0.0.1:8010"  # used in links inside email and push
 
+    # Paid access to "Покупка", "Обмен" and the bot (concept 9). Off until prices are approved:
+    # then everyone has access. Month price 0 = the monthly plan is not offered yet.
+    paywall_enabled: bool = False
+    price_day: int = 50
+    price_month: int = 0
+    payment_provider: str = "test"       # test = built-in checkout page for development only
+    payment_webhook_secret: str = "dev-webhook-secret"  # HMAC key of provider callbacks; set a real one
+
 
 settings = Settings()

@@ -23,6 +23,7 @@ from ..modules import chat as ch
 from ..modules import favorites as fav_mod
 from ..modules import listings as lst
 from ..modules import moderation as mod
+from ..modules import payments as pay
 from ..modules.listings import ListingIn, attach_photo, create_listing, read_limited
 from ..modules.search import SORTS, search_listings
 
@@ -280,7 +281,7 @@ async def post_submit(request: Request):
             condition=form.get("condition", "used"), city=form.get("city", ""),
             exchange_for=form.get("exchange_for") or None,
         )
-        listing = create_listing(data, user.name or "Пользователь", user.id)
+        listing = create_listing(data, user.name or "Пользователь", user.id, user)
     except (ValidationError, ValueError) as exc:
         return render(request, "post.html", errors=[str(exc).splitlines()[0]], form=form)
     except HTTPException as exc:
@@ -299,13 +300,15 @@ async def post_submit(request: Request):
 @router.get("/bot", response_class=HTMLResponse)
 def bot_page(request: Request, q: str = ""):
     params = bot.parse_request(q) if q.strip() else None
-    matches = bot.find_matches(params) if params else []
+    locked = bool(params) and not pay.has_access(user_of(request))
+    matches = bot.find_matches(params) if params and not locked else []
     examples = [
         "Куплю 15 ноутбуков Lenovo ThinkPad до 2,7 млн в Алматы",
         "Ищу iPhone 15 Pro до 470 000",
         "PlayStation 5 сатып аламын 270 000 дейін",
     ]
-    return render(request, "bot.html", q=q, params=params, matches=matches, examples=examples)
+    return render(request, "bot.html", q=q, params=params, matches=matches, examples=examples, locked=locked,
+                  plans=pay.plans())
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -636,3 +639,47 @@ def listing_price(request: Request, listing_id: str, price: str = Form("")):
         detail = exc.detail if isinstance(exc, HTTPException) else "Проверьте цену"
         return RedirectResponse(f"/listing/{listing_id}?err={quote(str(detail))}", status_code=303)
     return RedirectResponse(f"/listing/{listing_id}?done=price", status_code=303)
+
+
+# ---------- paid access ----------
+
+@router.get("/access", response_class=HTMLResponse)
+def access_page(request: Request):
+    user = _need_user(request, "/access")
+    if isinstance(user, RedirectResponse):
+        return user
+    return render(request, "access.html", plans=pay.plans(), active=pay.has_access(user),
+                  until=pay.access_until(user.id), paywall=settings.paywall_enabled, payments=pay.history(user.id))
+
+
+@router.post("/access")
+def access_buy(request: Request, plan: str = Form(...), key: str = Form(...)):
+    user = _need_user(request, "/access")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        out = pay.create(user, plan, key[:64])
+    except HTTPException as exc:
+        return RedirectResponse(f"/access?err={quote(str(exc.detail))}", status_code=303)
+    return RedirectResponse(out.checkout_url or "/access", status_code=303)
+
+
+@router.get("/pay/test/{payment_id}", response_class=HTMLResponse)
+def test_checkout(request: Request, payment_id: str):
+    """Development stand-in for a provider's payment page."""
+    user = user_of(request)
+    if not user or settings.payment_provider != "test" or settings.environment != "development":
+        raise HTTPException(404)
+    return render(request, "pay_test.html", payment=pay.payment_of(payment_id, user.id))
+
+
+@router.post("/pay/test/{payment_id}")
+def test_checkout_answer(request: Request, payment_id: str, answer: str = Form(...)):
+    user = user_of(request)
+    if not user or settings.payment_provider != "test" or settings.environment != "development":
+        raise HTTPException(404)
+    pay.payment_of(payment_id, user.id)  # 404 for someone else's payment
+    out = pay.confirm(payment_id, answer == "pay", f"test-{payment_id[:8]}", source="test-page")
+    return RedirectResponse(f"/access?{'done' if out.status == 'paid' else 'err'}="
+                            f"{quote('Оплата прошла' if out.status == 'paid' else 'Оплата не прошла')}",
+                            status_code=303)

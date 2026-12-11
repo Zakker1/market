@@ -97,8 +97,13 @@ def _check_refs(category: str | None, city: str | None) -> None:
         raise HTTPException(422, "Неизвестный город")
 
 
-def create_listing(data: ListingIn, seller_name: str, owner_id: str | None = None) -> Listing:
+def create_listing(data: ListingIn, seller_name: str, owner_id: str | None = None,
+                   account: Account | None = None) -> Listing:
     _check_refs(data.category, data.city)
+    if data.direction != Direction.sale and account is not None:
+        from .payments import require_access  # payments does not import listings
+
+        require_access(account, "«Покупке» и «Обмену»")
     now = datetime.now(UTC)
     listing = Listing(
         id=repo.new_listing_id(), seller_name=seller_name or "Пользователь", owner_id=owner_id,
@@ -214,7 +219,7 @@ def owned(listing_id: str, account: Account) -> Listing:
 
 @router.post("", response_model=Listing, status_code=201)
 def post_listing(body: ListingIn, account: Account = Depends(current_account)):
-    return create_listing(body, account.name or account.phone[-4:], account.id)
+    return create_listing(body, account.name or account.phone[-4:], account.id, account)
 
 
 @router.post("/bulk/status", response_model=BulkResult)

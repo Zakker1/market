@@ -725,3 +725,68 @@ def test_web_favorite_toggle_and_page():
         assert f'data-fav="{listing["id"]}"' in client.get(f"/listing/{listing['id']}").text
     finally:
         client.cookies.clear()
+
+
+# ---------- paid access and payments ----------
+
+def test_paywall_and_payment_flow(monkeypatch):
+    import hashlib
+    import hmac
+    import json as _json
+
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "paywall_enabled", True)
+    token = login_as("+77010000070")
+    me = _auth(token)
+    params = client.post(f"{API}/bot/parse", json={"text": "куплю iPhone до 400 000"}).json()
+    assert client.post(f"{API}/bot/matches", json=params, headers=me).status_code == 402
+    body = {"direction": "buy", "title": "Куплю велосипед", "description": "", "category": "other", "price": 50000,
+            "city": "Алматы"}
+    assert client.post(f"{API}/listings", json=body, headers=me).status_code == 402
+    assert _post(token)["status"] == "active"  # selling stays free
+
+    plans = client.get(f"{API}/payments/plans").json()
+    assert plans["paywall"] is True and [p["id"] for p in plans["plans"]] == ["day"]  # month price not set
+    assert client.post(f"{API}/payments", json={"plan": "month", "idempotency_key": "k-month-0001"},
+                       headers=me).status_code == 409
+    p1 = client.post(f"{API}/payments", json={"plan": "day", "idempotency_key": "k-day-00000001"}, headers=me).json()
+    again = client.post(f"{API}/payments", json={"plan": "day", "idempotency_key": "k-day-00000001"}, headers=me).json()
+    assert again["id"] == p1["id"] and p1["amount"] == 50 and p1["checkout_url"].startswith("/pay/test/")
+
+    raw = _json.dumps({"payment_id": p1["id"], "status": "paid", "provider_ref": "T1"}).encode()
+    assert client.post(f"{API}/payments/webhook/test", content=raw, headers={"x-signature": "bad"}).status_code == 401
+    sig = hmac.new(settings.payment_webhook_secret.encode(), raw, hashlib.sha256).hexdigest()
+    for _ in range(2):  # a repeated callback must not extend access twice
+        r = client.post(f"{API}/payments/webhook/test", content=raw, headers={"x-signature": sig})
+        assert r.json() == {"ok": True, "status": "paid"}
+    access = client.get(f"{API}/payments/access", headers=me).json()
+    assert access["active"] is True
+    hist = client.get(f"{API}/payments", headers=me).json()
+    assert hist[0]["status"] == "paid" and hist[0]["period_end"] == access["until"]
+    assert client.post(f"{API}/bot/matches", json=params, headers=me).status_code == 200
+    assert client.post(f"{API}/listings", json=body, headers=me).status_code == 201
+
+    p2 = client.post(f"{API}/payments", json={"plan": "day", "idempotency_key": "k-day-00000002"}, headers=me).json()
+    client.cookies.set("sauda_session", token)
+    try:
+        r = client.post(f"/pay/test/{p2['id']}", data={"answer": "pay"}, follow_redirects=False)
+        assert r.status_code == 303 and "done" in r.headers["location"]
+        until2 = client.get(f"{API}/payments/access", headers=me).json()["until"]
+        assert until2 > access["until"]  # the second period starts where the first ends
+        assert "Мои платежи" in client.get("/access").text
+    finally:
+        client.cookies.clear()
+    other = _auth(login_as("+77010000071"))
+    p3 = client.post(f"{API}/payments", json={"plan": "day", "idempotency_key": "k-day-00000002"}, headers=other)
+    assert p3.status_code == 409  # someone else's key
+
+
+def test_web_bot_paywall(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "paywall_enabled", True)
+    page = client.get("/bot", params={"q": "куплю ноутбук Lenovo"}).text
+    assert "Открыть доступ" in page and "Совпадения:" not in page
+    monkeypatch.setattr(settings, "paywall_enabled", False)
+    assert "Совпадения:" in client.get("/bot", params={"q": "куплю ноутбук Lenovo"}).text

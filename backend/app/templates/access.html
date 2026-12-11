@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon with context %}
+{% block title %}Доступ и платежи · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="wrap wrap--narrow access">
+  <div class="section__head reveal"><h1>Доступ и платежи</h1></div>
+  {% if request.query_params.get("done") %}<div class="toast toast--in">{{ icon("check") }} {{ request.query_params.get("done") }}</div>{% endif %}
+  {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
+
+  <section class="panel access__status">
+    {% if not paywall %}
+    <h2>Сейчас всё бесплатно</h2>
+    <p class="muted">Умный поиск, «Покупка» и «Обмен» открыты всем на время пилота. Оплата ниже работает в тестовом режиме.</p>
+    {% elif active %}
+    <h2>{{ icon("check") }} Доступ открыт</h2>
+    <p class="muted">До {{ until|local }}. Новый период начнётся после окончания текущего.</p>
+    {% else %}
+    <h2>Доступ не оплачен</h2>
+    <p class="muted">Нужен для умного поиска, запросов «Покупка» и «Обмен». Продажа и просмотр объявлений бесплатны.</p>
+    {% endif %}
+  </section>
+
+  <div class="access__plans">
+    {% for p in plans %}
+    <form class="panel access__plan reveal" method="post" action="/access">
+      <h3>{{ p.name }}</h3>
+      <p class="access__price">{{ p.price }} ₸</p>
+      <input type="hidden" name="plan" value="{{ p.id }}">
+      <input type="hidden" name="key" value="{{ range(10**15, 10**16)|random }}{{ user.id[:8] }}{{ p.id }}">
+      <button class="btn btn--accent btn--block">Оплатить</button>
+    </form>
+    {% endfor %}
+  </div>
+  <p class="muted small">Автопродления нет: каждый период оплачивается вручную. Деньги за товары через {{ app_name }} не принимаются.</p>
+
+  <section class="panel">
+    <h2>Мои платежи</h2>
+    <table class="adm__table">
+      <thead><tr><th>Дата</th><th>Что</th><th>Сумма</th><th>Статус</th></tr></thead>
+      <tbody>
+      {% for p in payments %}
+        <tr>
+          <td>{{ p.created_at|local }}</td><td>{{ p.name }}{% if p.period_end %}<br><span class="muted small">до {{ p.period_end|local }}</span>{% endif %}</td>
+          <td>{{ p.amount }} ₸</td>
+          <td>{{ {"pending": "ожидает оплаты", "paid": "оплачен", "failed": "не прошёл", "refunded": "возвращён"}[p.status] }}{% if p.status == "pending" and p.checkout_url %} · <a href="{{ p.checkout_url }}">оплатить</a>{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="muted">Платежей пока нет</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

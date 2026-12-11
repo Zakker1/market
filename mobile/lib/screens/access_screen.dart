@@ -1,0 +1,111 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import '../theme.dart';
+
+/// Paid access to the bot, "Покупка" and "Обмен": status, plans and "Мои платежи".
+class AccessScreen extends StatefulWidget {
+  const AccessScreen({super.key});
+
+  @override
+  State<AccessScreen> createState() => _AccessScreenState();
+}
+
+class _AccessScreenState extends State<AccessScreen> {
+  late Future<_Data> _future = _load();
+
+  Future<_Data> _load() async {
+    final (paywall, plans) = await Api.instance.paymentPlans();
+    final (active, until) = await Api.instance.access();
+    return _Data(paywall, plans, active, until, await Api.instance.payments());
+  }
+
+  Future<void> _buy(PaymentPlan plan) async {
+    final key = '${DateTime.now().microsecondsSinceEpoch}${Random.secure().nextInt(1 << 30)}';
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final p = await Api.instance.createPayment(plan.id, key);
+      if (!mounted) return;
+      // Test checkout until a real provider is connected (Kaspi Pay, cards).
+      final pay = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: Text('${p.name}: ${p.amount} ₸'),
+          content: const Text('Тестовая касса, деньги не списываются.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Отказ банка')),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Оплатить')),
+          ],
+        ),
+      );
+      if (pay == null) return;
+      final done = await Api.instance.testPaymentAnswer(p.id, pay);
+      messenger.showSnackBar(SnackBar(content: Text(done.status == 'paid' ? 'Оплата прошла' : 'Оплата не прошла')));
+      setState(() => _future = _load());
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Доступ и платежи')),
+      body: FutureBuilder<_Data>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.hasError) return Center(child: Text('${snap.error}'));
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          final d = snap.data!;
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  !d.paywall
+                      ? 'Сейчас умный поиск, «Покупка» и «Обмен» бесплатны для всех.'
+                      : d.active
+                          ? 'Доступ открыт до ${shortDate(d.until!)}'
+                          : 'Доступ не оплачен. Продажа и просмотр объявлений бесплатны.',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final p in d.plans)
+              Card(
+                child: ListTile(
+                  title: Text(p.name),
+                  subtitle: Text('${p.price} ₸ · без автопродления'),
+                  trailing: FilledButton(onPressed: () => _buy(p), child: const Text('Оплатить')),
+                ),
+              ),
+            const SizedBox(height: 16),
+            const Text('Мои платежи', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            if (d.payments.isEmpty)
+              const Padding(padding: EdgeInsets.all(8), child: Text('Платежей пока нет')),
+            for (final p in d.payments)
+              ListTile(
+                title: Text('${p.name} · ${p.amount} ₸'),
+                subtitle: Text(shortDate(p.createdAt)),
+                trailing: Text(_statuses[p.status] ?? p.status,
+                    style: TextStyle(color: p.status == 'paid' ? Colors.green.shade700 : AppColors.muted)),
+              ),
+          ]);
+        },
+      ),
+    );
+  }
+}
+
+const _statuses = {'pending': 'ожидает', 'paid': 'оплачен', 'failed': 'не прошёл', 'refunded': 'возвращён'};
+
+class _Data {
+  _Data(this.paywall, this.plans, this.active, this.until, this.payments);
+  final bool paywall, active;
+  final List<PaymentPlan> plans;
+  final DateTime? until;
+  final List<Payment> payments;
+}

@@ -63,6 +63,7 @@ class AccountRow(Base):
     blocked_reason: Mapped[str] = mapped_column(String(300), default="", server_default="")
     email: Mapped[str] = mapped_column(String(120), default="", server_default="")
     notify_prefs: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # None = defaults (core/notify.py)
+    access_until: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)  # paid access end
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
 
@@ -263,3 +264,33 @@ class FavoriteRow(Base):
     price_at_add: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     watch: Mapped[bool] = mapped_column(default=False, server_default=false())
     target_price: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+
+
+class PaymentRow(Base):
+    """A payment to the platform for digital access (never for goods, design 2.1)."""
+
+    __tablename__ = "payments"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    account_id: Mapped[str] = mapped_column(String(36), index=True)
+    plan: Mapped[str] = mapped_column(String(16))
+    amount: Mapped[int] = mapped_column(Integer)
+    currency: Mapped[str] = mapped_column(String(3), default="KZT")
+    provider: Mapped[str] = mapped_column(String(20))
+    provider_ref: Mapped[str] = mapped_column(String(80), default="")
+    status: Mapped[str] = mapped_column(String(12), default="pending", index=True)  # pending|paid|failed|refunded
+    idempotency_key: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+    paid_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    period_start: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    period_end: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+
+
+class PaymentEventRow(Base):
+    """Append-only journal of everything that happened to a payment (PAY-001)."""
+
+    __tablename__ = "payment_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    payment_id: Mapped[str] = mapped_column(String(36), index=True)
+    at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+    kind: Mapped[str] = mapped_column(String(20))
+    data: Mapped[dict] = mapped_column(JSON, default=dict)

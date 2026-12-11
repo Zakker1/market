@@ -4,6 +4,7 @@ import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'login_screen.dart';
+import 'access_screen.dart';
 import 'chat_screen.dart';
 import 'favorites_screen.dart';
 import 'notifications_screen.dart';
@@ -98,6 +99,12 @@ class _ProfileViewState extends State<_ProfileView> {
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FavoritesScreen())),
           icon: const Icon(Icons.favorite_border),
           label: const Text('Избранное'),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccessScreen())),
+          icon: const Icon(Icons.workspace_premium_outlined),
+          label: const Text('Доступ и платежи'),
         ),
         const SizedBox(height: 8),
         FilledButton.tonalIcon(

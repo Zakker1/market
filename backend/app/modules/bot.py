@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from decimal import Decimal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Header
 from pydantic import BaseModel
 
 from ..core import repo
@@ -159,6 +159,10 @@ def api_parse(body: ParseIn):
 
 
 @router.post("/matches", response_model=list[Match])
-def api_matches(params: SearchTaskParams):
-    """Run a confirmed task once and return classified matches."""
+def api_matches(params: SearchTaskParams, authorization: str = Header(default="")):
+    """Run a confirmed task once and return classified matches. Needs paid access when the paywall is on."""
+    from .payments import require_access
+
+    account = repo.account_for_token(authorization.removeprefix("Bearer ").strip())
+    require_access(account, "умному поиску")
     return find_matches(params)

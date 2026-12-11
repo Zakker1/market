@@ -33,6 +33,14 @@
     <button class="btn btn--soft" type="button" data-soon>{{ icon("bell") }} Следить и уведомлять о новых</button>
   </section>
 
+  {% if locked %}
+  <section class="panel paywall reveal">
+    <span class="empty__ic">{{ icon("spark") }}</span>
+    <h2>Подбор совпадений доступен с платным доступом</h2>
+    <p class="muted">Бот уже понял запрос. Откройте доступ к умному поиску, «Покупке» и «Обмену»: {% for p in plans %}{{ p.price }} ₸ — {{ p.name|lower }}{% if not loop.last %}, {% endif %}{% endfor %}. Без автопродления.</p>
+    <a class="btn btn--accent btn--lg" href="{{ '/access' if user else '/login?next=/access' }}">Открыть доступ</a>
+  </section>
+  {% else %}
   <h2 class="botres__h reveal">Совпадения: {{ matches|length }}</h2>
   {% if not matches %}
   <div class="empty reveal"><span class="empty__ic">{{ icon("search") }}</span><h2>Пока ничего</h2><p>Включите слежение: бот пришлёт уведомление, когда появится подходящее объявление.</p></div>
@@ -58,6 +66,7 @@
       </footer>
     </article>
     {% endfor %}
+  {% endif %}
   </div>
 </div>
 {% endif %}

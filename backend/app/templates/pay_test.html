@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon with context %}
+{% block title %}Тестовая оплата · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="wrap wrap--narrow">
+  <section class="panel paytest">
+    <span class="pill">Тестовая касса, деньги не списываются</span>
+    <h1>{{ payment.name }}</h1>
+    <p class="access__price">{{ payment.amount }} ₸</p>
+    {% if payment.status == "pending" %}
+    <form method="post" class="paytest__actions">
+      <button class="btn btn--accent btn--lg" name="answer" value="pay">Оплатить</button>
+      <button class="btn btn--soft btn--lg" name="answer" value="fail">Отказ банка</button>
+    </form>
+    {% else %}
+    <p class="muted">Платёж уже обработан. <a href="/access">Вернуться</a></p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

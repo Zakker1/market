@@ -17,6 +17,12 @@
         </label>
         <button class="btn btn--primary btn--block">Сохранить</button>
       </form>
+      <nav class="profile__links" aria-label="Разделы профиля">
+        <a href="/chats">{{ icon("chat") }} Сообщения{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</a>
+        <a href="/favorites">{{ icon("heart") }} Избранное</a>
+        <a href="/notifications">{{ icon("bell") }} Уведомления{% if bell %} <b class="count">{{ bell }}</b>{% endif %}</a>
+        <a href="/access">{{ icon("spark") }} Доступ и платежи</a>
+      </nav>
       <form method="post" action="/logout"><button class="btn btn--ghost-dark btn--block">Выйти</button></form>
     </aside>
 
