@@ -1,16 +1,17 @@
 """Auth & Identity module: SMS login.
 
-The SMS provider is not connected yet. In development the code is fixed
-(settings.dev_sms_code) and is never sent anywhere.
+In development with the console provider the code is fixed (settings.dev_sms_code) and nothing is sent.
+Otherwise a random code goes out through the SMS provider (core/channels.py).
 """
 from __future__ import annotations
 
 import re
+import secrets
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, field_validator
 
-from ..core import repo
+from ..core import channels, repo
 from ..core.config import settings
 from ..core.models import Account
 from ..core.ratelimit import client_ip, sms_limiter
@@ -53,8 +54,16 @@ def start(body: StartIn, request: Request):
     # Limit by number and by address: stops SMS flooding of one phone and scanning from one place.
     sms_limiter.hit(f"phone:{body.phone}")
     sms_limiter.hit(f"ip:{client_ip(request)}")
-    # TODO(SMS provider): generate a random code and send it. Until then the dev code is used.
-    repo.put_sms_code(body.phone, settings.dev_sms_code)
+    if settings.environment == "development" and settings.sms_provider == "console":
+        code = settings.dev_sms_code  # shown on the sign-in page; nothing is sent
+    else:
+        code = f"{secrets.randbelow(10_000):04d}"
+    repo.put_sms_code(body.phone, code)
+    if code != settings.dev_sms_code or settings.sms_provider != "console":
+        try:
+            channels.retry(lambda: channels.sms.send(body.phone, f"Код входа в {settings.app_name}: {code}"))
+        except Exception as exc:
+            raise HTTPException(503, "Не удалось отправить SMS. Попробуйте позже.") from exc
     return {"sent": True, "phone": body.phone}
 
 

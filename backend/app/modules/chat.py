@@ -10,7 +10,7 @@ import re
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..core import repo
+from ..core import notify, repo
 from ..core.models import Account, ChatMessage, Conversation, ListingStatus
 from ..core.ratelimit import RateLimiter
 from .auth import current_account
@@ -74,7 +74,9 @@ def send(conversation_id: int, account: Account, text: str) -> ChatMessage:
     if other is None or other.blocked:
         raise HTTPException(403, "Аккаунт собеседника заблокирован")
     message_limiter.hit(account.id)
-    return repo.add_message(conv.id, account.id, body[:MAX_LEN])
+    msg = repo.add_message(conv.id, account.id, body[:MAX_LEN])
+    notify.chat_message(conv.other_id, conv.id, account.name, msg.body, conv.listing_title)
+    return msg
 
 
 def dialog(conversation_id: int, account: Account) -> Conversation:
@@ -87,6 +89,7 @@ def dialog(conversation_id: int, account: Account) -> Conversation:
 def thread(conversation_id: int, account: Account, after: int = 0) -> Thread:
     conv = dialog(conversation_id, account)
     messages = [flag(m) for m in repo.messages_of(conv.id, account.id, after)]
+    notify.mark_read_by_key(account.id, f"chat:{conv.id}")
     return Thread(conversation=conv, messages=messages)
 
 

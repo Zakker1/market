@@ -30,5 +30,23 @@ class Settings(BaseSettings):
     s3_secret_key: str = ""
     s3_public_url: str = ""
 
+    # Delivery channels. "console" only writes to the log (development); real providers need keys in .env.
+    # Notifications are sent in a background thread; tests switch it off to check results at once.
+    notify_async: bool = True
+    sms_provider: str = "console"        # console | mobizon
+    mobizon_api_key: str = ""
+    mobizon_api_url: str = "https://api.mobizon.kz"
+    mobizon_sender: str = ""             # registered alpha name; empty = account default
+    push_provider: str = "console"       # console | fcm
+    fcm_project_id: str = ""
+    fcm_credentials_file: str = ""       # path to the Firebase service account JSON
+    email_provider: str = "console"      # console | smtp
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "Sauda <no-reply@sauda.kz>"
+    public_url: str = "http://127.0.0.1:8010"  # used in links inside email and push
+
 
 settings = Settings()

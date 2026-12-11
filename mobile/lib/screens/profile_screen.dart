@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'login_screen.dart';
 import 'chat_screen.dart';
+import 'notifications_screen.dart';
 import 'my_listings_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -90,6 +91,12 @@ class _ProfileViewState extends State<_ProfileView> {
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatsScreen())),
           icon: const Icon(Icons.chat_bubble_outline),
           label: const Text('Сообщения'),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+          icon: const Icon(Icons.notifications_none),
+          label: const Text('Уведомления'),
         ),
         const SizedBox(height: 16),
         TextField(controller: _name, maxLength: 60, decoration: const InputDecoration(labelText: 'Имя')),

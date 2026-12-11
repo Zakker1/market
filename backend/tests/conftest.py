@@ -14,6 +14,7 @@ os.environ["SAUDA_DATABASE_URL"] = _pg or f"sqlite:///{_db.as_posix()}"
 os.environ["SAUDA_SEED_DEMO_DATA"] = "true"
 os.environ["SAUDA_MEDIA_BACKEND"] = "local"
 os.environ["SAUDA_MEDIA_DIR"] = str(_db.parent / "media")
+os.environ["SAUDA_NOTIFY_ASYNC"] = "false"
 
 from app.core import repo
 

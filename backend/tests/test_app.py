@@ -549,7 +549,7 @@ def test_web_chat_flow():
         assert r.json() == {"ok": True}
         assert [m["body"] for m in client.get(f"{url}/poll").json()["messages"]] == ["Добрый день", "Второе"]
         client.cookies.set("sauda_session", seller)
-        assert '<b class="badge">2</b>' in client.get("/").text
+        assert '<b class="count">2</b>' in client.get("/").text
     finally:
         client.cookies.clear()
 
@@ -561,3 +561,122 @@ def test_web_login_flow_and_safe_redirect():
                     follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/profile"
     client.cookies.clear()
+
+
+# ---------- notifications ----------
+
+def _auth(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_chat_notification_dedup_and_read_on_open():
+    from app.core import channels, notify
+
+    seller, buyer = login_as("+77010000050"), login_as("+77010000051")
+    listing = _post(seller)
+    seller_id = client.get(f"{API}/profile/me", headers=_auth(seller)).json()["id"]
+    notify.add_device(seller_id, "test-device-token-0000000001", "android")
+    before = len(channels.push.sent)
+    conv = client.post(f"{API}/chats", json={"listing_id": listing["id"], "text": "Первое"}, headers=_auth(buyer)).json()
+    client.post(f"{API}/chats/{conv['id']}/messages", json={"text": "Второе"}, headers=_auth(buyer))
+
+    items = client.get(f"{API}/notifications", headers=_auth(seller)).json()
+    chat_items = [n for n in items if n["kind"] == "chat"]
+    assert len(chat_items) == 1 and chat_items[0]["body"] == "Второе"  # one per dialog while unread
+    assert chat_items[0]["link"] == f"/chats/{conv['id']}"
+    assert len(channels.push.sent) == before + 1  # pushed once, not per message
+    client.get(f"{API}/chats/{conv['id']}", headers=_auth(seller))
+    assert client.get(f"{API}/notifications/unread", headers=_auth(seller)).json()["unread"] == 0
+
+
+def test_moderation_decision_notifies_owner_by_settings():
+    from app.core import channels
+
+    owner = login_as("+77010000052")
+    moderator = _staff("+77010000053", "moderator")
+    r = client.put(f"{API}/notifications/settings", headers=_auth(owner),
+                   json={"prefs": {"moderation": {"push": True, "sms": True, "email": True}}, "email": "a@example.com"})
+    assert r.json()["prefs"]["moderation"]["sms"] is True and r.json()["email"] == "a@example.com"
+    assert r.json()["prefs"]["chat"]["push"] is True  # untouched kinds keep defaults
+    sms_before, mail_before = len(channels.sms.sent), len(channels.email.sent)
+
+    listing = _post(owner, title="Продам оружие травмат")  # forbidden word: rejected automatically
+    assert listing["status"] == "rejected"
+    titles = [n["title"] for n in client.get(f"{API}/notifications", headers=_auth(owner)).json()]
+    assert "Объявление отклонено модератором" in titles
+    assert len(channels.sms.sent) == sms_before + 1 and len(channels.email.sent) == mail_before + 1
+
+    client.post(f"{API}/listings/{listing['id']}/appeal", json={"text": "Это сигнальный пистолет, разрешён"},
+                headers=_auth(owner))
+    case = client.get(f"{API}/moderation/queue", headers=moderator).json()
+    case_id = next(c["case"]["id"] for c in case if c["case"]["listing_id"] == listing["id"]
+                   and c["case"]["kind"] == "appeal")
+    client.post(f"{API}/moderation/cases/{case_id}/resolve", json={"decision": "approve", "note": "Ок"},
+                headers=moderator)
+    titles = [n["title"] for n in client.get(f"{API}/notifications", headers=_auth(owner)).json()]
+    assert titles[0] == "Объявление прошло проверку и опубликовано"
+    r = client.post(f"{API}/notifications/read", json={}, headers=_auth(owner))
+    assert r.json()["unread"] == 0
+
+
+def test_reserve_expiry_notifies_and_bad_email_rejected():
+    from datetime import timedelta
+
+    from app.core import repo
+    from app.core.db import utcnow
+
+    owner = login_as("+77010000054")
+    listing = _post(owner)
+    _status(owner, listing["id"], "reserved")
+    repo.update_listing(listing["id"], None, "test", {"reserved_until": utcnow() - timedelta(minutes=1)})
+    repo.expire_due()
+    titles = [n["title"] for n in client.get(f"{API}/notifications", headers=_auth(owner)).json()]
+    assert "Резерв закончился, объявление снова активно" in titles
+    assert client.put(f"{API}/notifications/settings", json={"prefs": {}, "email": "not-an-email"},
+                      headers=_auth(owner)).status_code == 422
+    assert client.post(f"{API}/notifications/devices", json={"token": "short"}, headers=_auth(owner)).status_code == 422
+
+
+def test_web_notifications_page_and_settings():
+    from app.core import notify
+
+    token = login_as("+77010000055")
+    me = client.get(f"{API}/profile/me", headers=_auth(token)).json()["id"]
+    notify.notify(me, "listing", "Проверка уведомления", "текст", "/catalog")
+    client.cookies.set("sauda_session", token)
+    try:
+        assert 'class="count">1<' in client.get("/catalog").text.replace(" ", "")  # bell counter
+        page = client.get("/notifications").text
+        assert "Проверка уведомления" in page and "is-new" in page
+        r = client.post("/notifications/settings", data={"chat.push": "on", "chat.sms": "on", "email": "x@example.com"},
+                        follow_redirects=False)
+        assert r.status_code == 303
+        prefs, email = notify.get_settings(me)
+        assert prefs["chat"]["sms"] is True and prefs["moderation"]["push"] is False and email == "x@example.com"
+    finally:
+        client.cookies.clear()
+
+
+def test_mobizon_request_shape(monkeypatch):
+    from app.core import channels
+    from app.core.config import settings
+
+    seen = {}
+
+    class Resp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"code": 0, "data": {"messageId": "1"}, "message": ""}
+
+    def fake_post(url, params=None, data=None, timeout=None):
+        seen.update(url=url, params=params, data=data)
+        return Resp()
+
+    monkeypatch.setattr(channels.httpx, "post", fake_post)
+    monkeypatch.setattr(settings, "mobizon_api_key", "test-key")
+    channels.MobizonSms().send("+77010000056", "Код 1234")
+    assert seen["url"].endswith("/service/message/sendSmsMessage")
+    assert seen["params"]["apiKey"] == "test-key" and seen["params"]["output"] == "json"
+    assert seen["data"] == {"recipient": "77010000056", "text": "Код 1234"}

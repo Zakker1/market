@@ -14,3 +14,4 @@ dist/
 
 # uploaded photos in local development
 backend/media/
+backend/secrets/

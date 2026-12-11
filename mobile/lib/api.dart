@@ -155,6 +155,35 @@ class ChatMessage {
   final DateTime? readAt;
 }
 
+class AppNotification {
+  AppNotification.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        kind = j['kind'],
+        title = j['title'],
+        body = j['body'] ?? '',
+        link = j['link'] ?? '',
+        createdAt = DateTime.parse(j['created_at']),
+        read = j['read_at'] != null;
+  final int id;
+  final String kind, title, body, link;
+  final DateTime createdAt;
+  final bool read;
+}
+
+class NotifySettings {
+  NotifySettings.fromJson(Map<String, dynamic> j)
+      : prefs = {
+          for (final e in (j['prefs'] as Map).entries)
+            e.key as String: Map<String, bool>.from(e.value as Map),
+        },
+        email = j['email'] ?? '',
+        kinds = Map<String, String>.from(j['kinds']),
+        channels = Map<String, String>.from(j['channels']);
+  final Map<String, Map<String, bool>> prefs;
+  String email;
+  final Map<String, String> kinds, channels;
+}
+
 /// Thin client over the REST API. The session token is kept in local storage.
 class Api {
   Api._();
@@ -287,6 +316,26 @@ class Api {
 
   Future<Conversation> blockChat(int id, bool on) async =>
       Conversation.fromJson(await _send('POST', '/chats/$id/${on ? 'block' : 'unblock'}'));
+
+  Future<List<AppNotification>> notifications() async =>
+      [for (final j in await _send('GET', '/notifications')) AppNotification.fromJson(j)];
+
+  Future<int> unreadNotifications() async => (await _send('GET', '/notifications/unread'))['unread'] as int;
+
+  Future<void> readNotifications() async => _send('POST', '/notifications/read', body: {});
+
+  Future<NotifySettings> notifySettings() async =>
+      NotifySettings.fromJson(await _send('GET', '/notifications/settings'));
+
+  Future<NotifySettings> saveNotifySettings(NotifySettings s) async =>
+      NotifySettings.fromJson(await _send('PUT', '/notifications/settings', body: {
+        'prefs': s.prefs,
+        if (s.email.isNotEmpty) 'email': s.email,
+      }));
+
+  /// Called with the FCM token once Firebase is set up in the app (see README, push).
+  Future<void> registerPushDevice(String token, String platform) async =>
+      _send('POST', '/notifications/devices', body: {'token': token, 'platform': platform});
 
   Future<List<Listing>> myListings() async =>
       [for (final j in await _send('GET', '/profile/me/listings') as List) Listing.fromJson(j)];

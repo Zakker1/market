@@ -32,7 +32,8 @@
       {% if user %}
         {% if can(user, Perm.moderate) %}<a href="/moderation" class="{% if request.url.path == '/moderation' %}is-on{% endif %}">Модерация</a>{% endif %}
         {% if can(user, Perm.users_view) or can(user, Perm.audit_view) or can(user, Perm.categories_manage) %}<a href="/admin" class="{% if request.url.path == '/admin' %}is-on{% endif %}">Админка</a>{% endif %}
-        <a href="/chats" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }} Сообщения{% if unread %} <b class="badge">{{ unread }}</b>{% endif %}</a>
+        <a href="/notifications" class="top__bell{% if request.url.path == '/notifications' %} is-on{% endif %}" aria-label="Уведомления{% if bell %}: {{ bell }} новых{% endif %}">{{ icon("bell") }}{% if bell %}<b class="count">{{ bell }}</b>{% endif %}</a>
+        <a href="/chats" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }} Сообщения{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</a>
         <a href="/profile" class="top__user">{{ icon("user") }} {{ user.name or "Профиль" }}</a>
       {% else %}
         <a href="/login">Войти</a>
@@ -66,11 +67,11 @@
   <a href="/catalog" class="{% if request.url.path == '/catalog' %}is-on{% endif %}">{{ icon("grid") }}<span>Каталог</span></a>
   <a href="/post" class="tabbar__add" aria-label="Подать объявление">{{ icon("plus") }}</a>
   {% if user %}
-  <a href="/chats" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }}<span>Чаты{% if unread %} <b class="badge">{{ unread }}</b>{% endif %}</span></a>
+  <a href="/chats" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }}<span>Чаты{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</span></a>
   {% else %}
   <a href="/bot" class="{% if request.url.path == '/bot' %}is-on{% endif %}">{{ icon("bot") }}<span>Бот</span></a>
   {% endif %}
-  <a href="{{ '/profile' if user else '/login' }}" class="{% if request.url.path in ['/profile','/login'] %}is-on{% endif %}">{{ icon("user") }}<span>Профиль</span></a>
+  <a href="{{ '/profile' if user else '/login' }}" class="{% if request.url.path in ['/profile','/login','/notifications'] %}is-on{% endif %}">{{ icon("user") }}<span>Профиль{% if bell %} <b class="count">{{ bell }}</b>{% endif %}</span></a>
 </nav>
 
 <script src="/static/js/app.js?v=1" defer></script>

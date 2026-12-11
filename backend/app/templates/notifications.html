@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon with context %}
+{% block title %}Уведомления · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="wrap notif">
+  <div class="section__head reveal"><h1>Уведомления</h1></div>
+  <div class="notif__grid">
+    <section class="panel notif__list" aria-label="Список уведомлений">
+      {% for n in items %}
+      <a class="notif__item{% if n.id in fresh %} is-new{% endif %}" href="{{ n.link or '#' }}">
+        <span class="notif__icon notif__icon--{{ n.kind }}">{{ icon({"chat": "chat", "moderation": "shield", "listing": "tag", "price": "heart", "search": "search"}.get(n.kind, "bell")) }}</span>
+        <span class="notif__text"><b>{{ n.title }}</b>{% if n.body %}<span class="muted">{{ n.body }}</span>{% endif %}</span>
+        <time class="muted small">{{ n.created_at|ago }}</time>
+      </a>
+      {% else %}
+      <p class="muted notif__empty">{{ icon("bell") }} Пока ничего нового. Здесь появятся сообщения, решения модерации и изменения по вашим объявлениям.</p>
+      {% endfor %}
+    </section>
+
+    <form class="panel form notif__settings" id="settings" method="post" action="/notifications/settings">
+      <h2>Куда присылать</h2>
+      {% if request.query_params.get("done") %}<div class="toast toast--in">{{ icon("check") }} Настройки сохранены</div>{% endif %}
+      {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
+      <table class="notif__table">
+        <thead><tr><th></th>{% for c, name in channels.items() %}<th>{{ name }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for k, name in kinds.items() %}
+          <tr><td>{{ name }}</td>{% for c in channels %}<td><input type="checkbox" name="{{ k }}.{{ c }}" aria-label="{{ name }}: {{ channels[c] }}" {% if prefs[k][c] %}checked{% endif %}></td>{% endfor %}</tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <label class="field"><span>Email для писем</span><input type="email" name="email" value="{{ email }}" maxlength="120" placeholder="name@example.com"></label>
+      <p class="muted small">Push приходит в приложение на телефоне. SMS отправляем только по выбранным событиям.</p>
+      <button class="btn btn--primary">Сохранить</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

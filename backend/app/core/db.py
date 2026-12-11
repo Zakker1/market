@@ -61,6 +61,8 @@ class AccountRow(Base):
     role: Mapped[str] = mapped_column(String(16), default="user", server_default="user")
     blocked: Mapped[bool] = mapped_column(default=False, server_default=false())
     blocked_reason: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    email: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    notify_prefs: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # None = defaults (core/notify.py)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
 
@@ -222,4 +224,29 @@ class UserBlockRow(Base):
     __tablename__ = "user_blocks"
     blocker_id: Mapped[str] = mapped_column(String(36), primary_key=True)
     blocked_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+
+
+class NotificationRow(Base):
+    """In-app notification; the source for push, SMS and email copies (Roadmap D)."""
+
+    __tablename__ = "notifications"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    account_id: Mapped[str] = mapped_column(String(36), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(String(300), default="")
+    link: Mapped[str] = mapped_column(String(200), default="")
+    dedup_key: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow, index=True)
+    read_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+
+
+class PushDeviceRow(Base):
+    """A phone or browser that receives push for an account (FCM registration token)."""
+
+    __tablename__ = "push_devices"
+    token: Mapped[str] = mapped_column(String(300), primary_key=True)
+    account_id: Mapped[str] = mapped_column(String(36), index=True)
+    platform: Mapped[str] = mapped_column(String(16), default="android")
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)

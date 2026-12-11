@@ -18,7 +18,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..core import repo
+from ..core import notify, repo
 from ..core.models import Account, Listing, ListingStatus, ModerationCase
 from ..core.rbac import Perm, require
 
@@ -116,6 +116,8 @@ def moderate_new(listing: Listing) -> Listing:
     if status == S.active:
         return listing
     _record(listing, "auto", result, status)
+    if listing.owner_id:
+        notify.moderation(listing.owner_id, listing.id, listing.title, result.decision, result.reasons)
     return repo.update_listing(listing.id, None, "moderation", {"status": status},
                                {"decision": result.decision, "reasons": result.reasons})
 
@@ -179,6 +181,8 @@ def report(listing: Listing, account: Account, body: ReportIn) -> ModerationCase
     reporters = {c.reporter_id for c in repo.cases(listing_id=listing.id, kind="report", status="open")}
     if len(reporters) >= REPORTS_TO_HIDE:
         # Several independent people complained: hide it until a moderator looks.
+        if listing.status != S.pending and listing.owner_id:
+            notify.moderation(listing.owner_id, listing.id, listing.title, "hidden")
         repo.update_listing(listing.id, None, "moderation", {"status": S.pending, "reserved_until": None},
                             {"decision": "review", "reasons": [f"{len(reporters)} жалобы от пользователей"]})
     return case
@@ -215,7 +219,8 @@ def resolve(case: ModerationCase, body: ResolveIn, moderator: Account) -> Modera
         reasons = case.reasons if body.decision == "reject" else []
         repo.update_listing(listing.id, moderator.id, "moderation", {"status": status},
                             {"decision": body.decision, "reasons": reasons, "note": body.note})
-    # TODO(notifications): tell the owner about the decision (MOD-001) once the notifications module exists.
+        if listing.owner_id:
+            notify.moderation(listing.owner_id, listing.id, listing.title, body.decision, reasons, body.note)
     return repo.case_by_id(case.id)
 
 

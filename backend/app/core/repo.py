@@ -218,6 +218,7 @@ def expire_due() -> int:
     """
     now = utcnow()
     changed = 0
+    events: list[tuple[str | None, str, str, str]] = []  # owner, listing id, title, kind
     with SessionLocal.begin() as s:
         for r in s.scalars(select(ListingRow).where(ListingRow.status == ListingStatus.reserved.value,
                                                     ListingRow.reserved_until <= now)):
@@ -225,6 +226,7 @@ def expire_due() -> int:
             r.status, r.reserved_until, r.reserve_extended, r.updated_at = ListingStatus.active.value, None, False, now
             s.add(ListingEventRow(listing_id=r.id, at=ended, kind="reserve_expired",
                                   data={"from": "reserved", "to": "active"}))
+            events.append((r.owner_id, r.id, r.title, "reserve_expired"))
             changed += 1
         for r in s.scalars(select(ListingRow).where(
                 ListingRow.status == ListingStatus.active.value, ListingRow.expires_at <= now,
@@ -232,7 +234,14 @@ def expire_due() -> int:
             r.status, r.archived_at, r.updated_at = ListingStatus.archived.value, r.expires_at, now
             s.add(ListingEventRow(listing_id=r.id, at=r.expires_at, kind="expired",
                                   data={"from": "active", "to": "archived"}))
+            events.append((r.owner_id, r.id, r.title, "expired"))
             changed += 1
+    if events:
+        from . import notify  # imported here: notify uses this module
+
+        for owner, lid, title, kind in events:
+            if owner:
+                notify.listing_expired(owner, lid, title, kind)
     return changed
 
 
@@ -268,7 +277,7 @@ def listings_of(owner_id: str) -> list[Listing]:
 
 def _account(r: AccountRow) -> Account:
     return Account(id=r.id, phone=r.phone, name=r.name, city=r.city, seller_type=r.seller_type, role=r.role,
-                   blocked=r.blocked, blocked_reason=r.blocked_reason, created_at=r.created_at)
+                   blocked=r.blocked, blocked_reason=r.blocked_reason, email=r.email or "", created_at=r.created_at)
 
 
 def get_or_create_account(phone: str) -> Account:

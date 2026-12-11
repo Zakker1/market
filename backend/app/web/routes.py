@@ -13,7 +13,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile  # request.form() returns the Starlette class
 
-from ..core import repo
+from ..core import notify, repo
 from ..core.config import settings
 from ..core.models import Account, Condition, Direction, ListingStatus, MatchType
 from ..core.rbac import ROLE_NAMES, Perm, can
@@ -102,6 +102,7 @@ def render(request: Request, name: str, **ctx) -> HTMLResponse:
     cats = repo.categories()
     user = user_of(request)
     common = {"user": user, "categories": cats, "unread": repo.unread_total(user.id) if user else 0,
+              "bell": notify.unread_count(user.id) if user else 0,
               "top_categories": [c for c in cats if c.slug not in ("electronics", "other")]}
     return templates.TemplateResponse(request, name, {**common, **ctx})
 
@@ -552,3 +553,32 @@ def chat_send(request: Request, conversation_id: int, text: str = Form(""), acti
     if request.headers.get("x-requested-with") == "fetch":
         return JSONResponse({"ok": True})
     return RedirectResponse(f"/chats/{conversation_id}#end", status_code=303)
+
+
+# ---------- notifications ----------
+
+@router.get("/notifications", response_class=HTMLResponse)
+def notifications_page(request: Request):
+    user = _need_user(request, "/notifications")
+    if isinstance(user, RedirectResponse):
+        return user
+    items = notify.list_for(user.id)
+    unread_ids = {n.id for n in items if n.read_at is None}
+    notify.mark_read(user.id)  # opening the page reads them; the list still highlights what was new
+    prefs, email = notify.get_settings(user.id)
+    return render(request, "notifications.html", items=items, fresh=unread_ids, prefs=prefs, email=email,
+                  kinds={k: v[0] for k, v in notify.KINDS.items()}, channels=notify.CHANNELS, bell=0)
+
+
+@router.post("/notifications/settings")
+async def notifications_settings(request: Request):
+    user = user_of(request)
+    if not user:
+        return RedirectResponse("/login?next=/notifications", status_code=303)
+    form = await request.form()
+    prefs = {k: {c: form.get(f"{k}.{c}") == "on" for c in notify.CHANNELS} for k in notify.KINDS}
+    email = str(form.get("email", "")).strip()[:120]
+    if email and ("@" not in email or " " in email):
+        return RedirectResponse(f"/notifications?err={quote('Проверьте email')}#settings", status_code=303)
+    notify.save_settings(user.id, prefs, email)
+    return RedirectResponse("/notifications?done=1#settings", status_code=303)

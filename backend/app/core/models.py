@@ -109,6 +109,7 @@ class Account(BaseModel):
     role: str = "user"  # user | support | moderator | admin (see core/rbac.py)
     blocked: bool = False
     blocked_reason: str = ""
+    email: str = ""
     created_at: datetime
 
 
@@ -185,3 +186,13 @@ class Conversation(BaseModel):
     unread: int = 0
     blocked_by_me: bool = False
     blocked_me: bool = False
+
+
+class Notification(BaseModel):
+    id: int
+    kind: str
+    title: str
+    body: str = ""
+    link: str = ""
+    created_at: datetime
+    read_at: datetime | None = None

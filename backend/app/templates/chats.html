@@ -13,7 +13,7 @@
         <span class="chat__listing">{{ c.listing_title }}</span>
         <span class="muted small chat__last">{{ c.last_message or "Нет сообщений" }}</span>
       </span>
-      {% if c.unread %}<b class="badge">{{ c.unread }}</b>{% endif %}
+      {% if c.unread %}<b class="count">{{ c.unread }}</b>{% endif %}
     </a>
     {% else %}
     <p class="muted">Пока нет переписки. Откройте объявление и нажмите «Написать продавцу».</p>

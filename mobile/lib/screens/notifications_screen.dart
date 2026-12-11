@@ -1,0 +1,161 @@
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import '../theme.dart';
+import '../widgets.dart';
+import 'chat_screen.dart';
+
+const _icons = {
+  'chat': Icons.chat_bubble_outline,
+  'moderation': Icons.verified_user_outlined,
+  'listing': Icons.sell_outlined,
+  'price': Icons.favorite_border,
+  'search': Icons.search,
+};
+
+/// The notification list; opening it marks everything read. The gear opens channel settings.
+class NotificationsScreen extends StatefulWidget {
+  const NotificationsScreen({super.key});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  late final Future<List<AppNotification>> _future = _load();
+
+  Future<List<AppNotification>> _load() async {
+    final items = await Api.instance.notifications();
+    await Api.instance.readNotifications();
+    return items;
+  }
+
+  void _open(AppNotification n) {
+    final chat = RegExp(r'^/chats/(\d+)$').firstMatch(n.link);
+    if (chat != null) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(id: int.parse(chat.group(1)!))));
+      return;
+    }
+    final listing = RegExp(r'^/listing/(\w+)$').firstMatch(n.link);
+    if (listing != null) {
+      Api.instance.listing(listing.group(1)!).then((x) {
+        if (mounted) openListing(context, x);
+      }).catchError((_) {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Уведомления'), actions: [
+        IconButton(
+          tooltip: 'Настройки',
+          icon: const Icon(Icons.tune),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotifySettingsScreen())),
+        ),
+      ]),
+      body: FutureBuilder<List<AppNotification>>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.hasError) return Center(child: Text('${snap.error}'));
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          final items = snap.data!;
+          if (items.isEmpty) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Text('Пока ничего нового', textAlign: TextAlign.center),
+              ),
+            );
+          }
+          return ListView.separated(
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, i) {
+              final n = items[i];
+              return ListTile(
+                tileColor: n.read ? null : const Color(0xFFEEF9FC),
+                leading: Icon(_icons[n.kind] ?? Icons.notifications_none, color: AppColors.sky),
+                title: Text(n.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: n.body.isEmpty ? null : Text(n.body, maxLines: 2, overflow: TextOverflow.ellipsis),
+                trailing: Text(ago(n.createdAt), style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                onTap: () => _open(n),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class NotifySettingsScreen extends StatefulWidget {
+  const NotifySettingsScreen({super.key});
+
+  @override
+  State<NotifySettingsScreen> createState() => _NotifySettingsScreenState();
+}
+
+class _NotifySettingsScreenState extends State<NotifySettingsScreen> {
+  NotifySettings? _s;
+  final _email = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    Api.instance.notifySettings().then((s) {
+      if (!mounted) return;
+      setState(() => _s = s);
+      _email.text = s.email;
+    });
+  }
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final s = _s!..email = _email.text.trim();
+    try {
+      final saved = await Api.instance.saveNotifySettings(s);
+      if (!mounted) return;
+      setState(() => _s = saved);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Настройки сохранены')));
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _s;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Куда присылать')),
+      body: s == null
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(padding: const EdgeInsets.all(16), children: [
+              for (final k in s.kinds.entries) ...[
+                Text(k.value, style: const TextStyle(fontWeight: FontWeight.w800)),
+                Wrap(spacing: 8, children: [
+                  for (final c in s.channels.entries)
+                    FilterChip(
+                      label: Text(c.value),
+                      selected: s.prefs[k.key]![c.key]!,
+                      onSelected: (v) => setState(() => s.prefs[k.key]![c.key] = v),
+                    ),
+                ]),
+                const SizedBox(height: 12),
+              ],
+              TextField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Email для писем'),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(onPressed: _save, child: const Text('Сохранить')),
+            ]),
+    );
+  }
+}
