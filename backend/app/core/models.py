@@ -113,6 +113,9 @@ class Account(BaseModel):
     email: str = ""
     hide_since: bool = False
     hide_sales: bool = False
+    email_verified: bool = False
+    deactivated: bool = False
+    delete_after: datetime | None = None
     created_at: datetime
 
 
@@ -174,6 +177,9 @@ class ChatMessage(BaseModel):
     read_at: datetime | None = None
     mine: bool = False
     warning: bool = False  # the text looks like a prepayment or off-platform payment request
+    edited: bool = False
+    deleted: bool = False
+    editable: bool = False  # mine, not deleted and younger than 15 minutes
 
 
 class Conversation(BaseModel):
@@ -192,6 +198,9 @@ class Conversation(BaseModel):
     unread: int = 0
     blocked_by_me: bool = False
     blocked_me: bool = False
+    muted_until: datetime | None = None  # my notifications for this dialog are off until then
+    closed: bool = False
+    closed_by_me: bool = False
 
 
 class Notification(BaseModel):

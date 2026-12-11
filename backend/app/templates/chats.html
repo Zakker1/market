@@ -29,29 +29,66 @@
         <b>{{ current.other_name }}</b>
         <a class="small" href="/listing/{{ current.listing_id }}">{{ current.listing_title }}{% if current.listing_price is not none %} · {{ current.listing_price|money }}{% endif %}</a>
       </div>
-      <form method="post" action="/chats/{{ current.id }}" class="chat__block">
-        {% if current.blocked_by_me %}
-        <button class="btn btn--soft btn--sm" name="action" value="unblock">{{ _("Разблокировать") }}</button>
-        {% else %}
-        <button class="btn btn--ghost-dark btn--sm" name="action" value="block">{{ _("Заблокировать") }}</button>
-        {% endif %}
-      </form>
+      <details class="chat__menu">
+        <summary class="iconbtn" aria-label="{{ _("Настройки чата") }}">{{ icon("bell") }}</summary>
+        <div class="chat__menu-pop">
+          <form method="post" action="/chats/{{ current.id }}" class="chat__mute">
+            <input type="hidden" name="action" value="mute">
+            <label class="field"><span>{{ _("Уведомления этого чата") }}</span>
+              <select name="hours">
+                <option value="-1" {% if not current.muted_until %}selected{% endif %}>{{ _("Включены") }}</option>
+                <option value="1">{{ _("Отключить на 1 час") }}</option>
+                <option value="8">{{ _("Отключить на 8 часов") }}</option>
+                <option value="24">{{ _("Отключить на 24 часа") }}</option>
+                <option value="0">{{ _("Отключить бессрочно") }}</option>
+              </select></label>
+            <button class="btn btn--soft btn--sm">{{ _("Сохранить") }}</button>
+            {% if current.muted_until %}<small class="muted">{{ _("Отключены до") }} {{ current.muted_until|local("%d.%m.%Y %H:%M") if current.muted_until.year < 9000 else _("включения вручную") }}</small>{% endif %}
+          </form>
+          <form method="post" action="/chats/{{ current.id }}">
+            {% if current.closed_by_me %}
+            <button class="btn btn--soft btn--sm btn--block" name="action" value="reopen">{{ _("Открыть чат снова") }}</button>
+            {% elif not current.closed %}
+            <button class="btn btn--ghost-dark btn--sm btn--block" name="action" value="close">{{ _("Закрыть чат") }}</button>
+            {% endif %}
+            {% if current.blocked_by_me %}
+            <button class="btn btn--soft btn--sm btn--block" name="action" value="unblock">{{ _("Разблокировать") }}</button>
+            {% else %}
+            <button class="btn btn--ghost-dark btn--sm btn--block" name="action" value="block">{{ _("Заблокировать") }}</button>
+            {% endif %}
+          </form>
+        </div>
+      </details>
     </header>
-    {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
+    {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err")|t }}</div>{% endif %}
     <div class="chat__safety small">{{ icon("shield") }} {{ _("Не переводите предоплату и не переходите по ссылкам на оплату. Sauda не принимает деньги за товары.") }}</div>
     <div class="chat__msgs" data-chat="{{ current.id }}" data-after="{{ messages[-1].id if messages else 0 }}" aria-live="polite">
       {% for m in messages %}
-      <div class="msg{% if m.mine %} msg--mine{% endif %}{% if m.warning %} msg--warn{% endif %}">
-        <p>{{ m.body }}</p>
-        {% if m.warning %}<span class="msg__warn">{{ _("Похоже на просьбу о предоплате. Будьте осторожны.") }}</span>{% endif %}
-        <time>{{ m.created_at|local("%H:%M") }}{% if m.mine and m.read_at %} {{ _("· прочитано") }}{% endif %}</time>
+      <div class="msg{% if m.mine %} msg--mine{% endif %}{% if m.warning %} msg--warn{% endif %}{% if m.deleted %} msg--deleted{% endif %}" id="m{{ m.id }}">
+        <p>{{ _("Сообщение удалено") if m.deleted else m.body }}</p>
+        {% if m.warning and not m.deleted %}<span class="msg__warn">{{ _("Похоже на просьбу о предоплате. Будьте осторожны.") }}</span>{% endif %}
+        <time>{{ m.created_at|local("%H:%M") }}{% if m.edited and not m.deleted %} · {{ _("изменено") }}{% endif %}{% if m.mine and not m.deleted %} · {{ _("отправлено") }}{% endif %}</time>
+        {% if m.editable %}
+        <details class="msg__edit">
+          <summary>{{ _("Изменить") }}</summary>
+          <form method="post" action="/chats/{{ current.id }}/messages/{{ m.id }}">
+            <textarea name="text" rows="2" maxlength="2000" required aria-label="{{ _("Новый текст") }}">{{ m.body }}</textarea>
+            <div class="msg__edit-actions">
+              <button class="btn btn--soft btn--sm" name="action" value="edit">{{ _("Сохранить") }}</button>
+              <button class="btn btn--ghost-dark btn--sm" name="action" value="delete" formnovalidate>{{ _("Удалить") }}</button>
+            </div>
+          </form>
+        </details>
+        {% endif %}
       </div>
       {% else %}
       <p class="muted chat__empty">{{ _("Напишите первое сообщение.") }}</p>
       {% endfor %}
       <span id="end"></span>
     </div>
-    {% if current.blocked_by_me %}
+    {% if current.closed %}
+    <p class="muted chat__closed">{{ _("Вы закрыли этот чат. История сохранена.") if current.closed_by_me else _("Собеседник закрыл этот чат. История сохранена.") }}</p>
+    {% elif current.blocked_by_me %}
     <p class="muted chat__closed">{{ _("Вы заблокировали собеседника. Он не может вам писать.") }}</p>
     {% elif current.blocked_me %}
     <p class="muted chat__closed">{{ _("Собеседник ограничил переписку.") }}</p>

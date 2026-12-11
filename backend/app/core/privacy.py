@@ -10,12 +10,14 @@ Erasure keeps records other people or the law rely on, but cuts them off from th
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 
 from sqlalchemy import delete, or_, select
 
 from . import media
 from .db import (
     AccountRow,
+    ConfirmCodeRow,
     ConversationRow,
     FavoriteRow,
     HiddenListingRow,
@@ -30,6 +32,7 @@ from .db import (
     SessionRow,
     SmsCodeRow,
     TaskResultRow,
+    utcnow,
 )
 
 log = logging.getLogger("sauda.privacy")
@@ -71,6 +74,7 @@ def erase(account_id: str) -> None:
         if acc is None:
             return
         s.execute(delete(SmsCodeRow).where(SmsCodeRow.phone == acc.phone))
+        s.execute(delete(ConfirmCodeRow).where(ConfirmCodeRow.key.like(f"%:{account_id}")))
         for r in s.scalars(select(ListingRow).where(ListingRow.owner_id == account_id)):
             r.seller_name = DELETED_NAME
             if r.status != "archived":
@@ -91,3 +95,71 @@ def erase(account_id: str) -> None:
             media.storage.delete(key)
         except Exception:  # noqa: BLE001 - a missing file is fine, the record is gone
             log.warning("photo %s was not deleted from storage", key)
+
+
+# ---------- deactivation and delayed deletion (ТЗ section 16) ----------
+
+ERASE_DELAY = timedelta(days=30)
+
+
+def deactivate(account_id: str, *, erase_later: bool = False) -> None:
+    """Hide the listings and pause saved searches; with erase_later=True the account is erased after 30 days
+    unless the owner signs in before then. All sessions end."""
+    with SessionLocal.begin() as s:
+        acc = s.get(AccountRow, account_id)
+        acc.deactivated = True
+        acc.delete_after = utcnow() + ERASE_DELAY if erase_later else None
+        s.execute(delete(SessionRow).where(SessionRow.account_id == account_id))
+
+
+def reactivate(account_id: str) -> bool:
+    """Signing in again cancels deactivation and a scheduled deletion. True if something was cancelled."""
+    with SessionLocal.begin() as s:
+        acc = s.get(AccountRow, account_id)
+        if acc is None or not (acc.deactivated or acc.delete_after):
+            return False
+        acc.deactivated, acc.delete_after = False, None
+        return True
+
+
+def erase_due() -> int:
+    """Erase accounts whose 30 days have passed. Called by the background loop."""
+    with SessionLocal() as s:
+        due = list(s.scalars(select(AccountRow.id).where(AccountRow.delete_after.is_not(None),
+                                                          AccountRow.delete_after <= utcnow())))
+    for account_id in due:
+        erase(account_id)
+        with SessionLocal.begin() as s:
+            s.get(AccountRow, account_id).delete_after = None
+    return len(due)
+
+
+def export_zip(account_id: str) -> bytes:
+    """ТЗ 16: the export as a ZIP: data.json for machines and a readable page that prints to PDF."""
+    import html
+    import io
+    import json
+    import zipfile
+
+    from . import legal
+
+    data = export(account_id)
+    data["consents"] = legal.history(account_id)
+    text = json.dumps(data, ensure_ascii=False, indent=2, default=str)
+    acc = data.get("account", {})
+    rows = "".join(f"<tr><th>{html.escape(str(k))}</th><td>{html.escape(str(v))}</td></tr>" for k, v in acc.items())
+    counts = "".join(f"<li>{html.escape(k)}: {len(v) if isinstance(v, list) else html.escape(str(v))}</li>"
+                     for k, v in data.items() if k != "account")
+    page = (f"<!doctype html><meta charset='utf-8'><title>Мои данные</title>"
+            f"<style>body{{font:15px system-ui;margin:32px;max-width:860px}}th{{text-align:left;padding-right:16px}}"
+            f"td,th{{border-bottom:1px solid #ddd;padding:6px 0}}</style>"
+            f"<h1>Данные аккаунта</h1><p>Выгрузка от {html.escape(str(utcnow())[:16])} UTC. "
+            f"Чтобы сохранить в PDF, откройте файл в браузере и выберите «Печать» → «Сохранить как PDF».</p>"
+            f"<h2>Профиль</h2><table>{rows}</table><h2>Что ещё в архиве</h2><ul>{counts}</ul>"
+            f"<p>Все записи целиком — в файле data.json.</p>")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("data.json", text)
+        z.writestr("Мои данные.html", page)
+    return buf.getvalue()
+

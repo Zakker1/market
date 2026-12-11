@@ -9,7 +9,7 @@
       <span class="seller__ava seller__ava--xl" style="--h:200">{{ (user.name or _("П"))[:1] }}</span>
       <h1>{{ user.name or _("Новый пользователь") }}</h1>
       <p class="muted">{{ user.phone[:5] }} ••• •• {{ user.phone[-2:] }} · {{ user.city }}</p>
-      <p class="muted">{{ _("На") }} {{ app_name }} {{ _("с") }} {{ user.created_at.strftime("%d.%m.%Y") }}</p>
+      <p class="muted">{{ _("На") }} {{ app_name }} {{ _("с") }} {{ user.created_at|local("%d.%m.%Y") }}</p>
       {% if request.query_params.get("saved") %}<div class="toast toast--in">{{ icon("check") }} {{ _("Сохранено") }}</div>{% endif %}
       <form method="post" class="form">
         <label class="field"><span>{{ _("Имя") }}</span><input name="name" value="{{ user.name }}" maxlength="60" placeholder="{{ _("Как к вам обращаться") }}"></label>
@@ -27,16 +27,29 @@
         <a href="/favorites">{{ icon("heart") }} {{ _("Избранное") }}</a>
         <a href="/notifications">{{ icon("bell") }} {{ _("Уведомления") }}{% if bell %} <b class="count">{{ bell }}</b>{% endif %}</a>
         <a href="/access">{{ icon("spark") }} {{ _("Доступ и платежи") }}</a>
+        <a href="/security">{{ icon("shield") }} {{ _("Безопасность") }}</a>
       </nav>
       <form method="post" action="/logout"><button class="btn btn--ghost-dark btn--block">{{ _("Выйти") }}</button></form>
       <details class="privacy" id="privacy"{% if request.query_params.get("erase") %} open{% endif %}>
         <summary>{{ _("Мои данные") }}</summary>
-        <p>{{ _("Скачайте всё, что мы храним о вас, или удалите аккаунт: объявления уйдут в архив, имя и телефон будут стёрты.") }}</p>
+        <p>{{ _("Скачайте всё, что мы храним о вас (архив ZIP), приостановите или удалите аккаунт.") }}</p>
         <a class="btn btn--soft btn--block" href="/profile/export">{{ _("Скачать мои данные") }}</a>
+        <form method="post" action="/profile/deactivate" class="privacy__erase">
+          <p class="small muted">{{ _("Приостановка скрывает объявления и останавливает поиски. Чтобы вернуться, просто войдите снова.") }}</p>
+          <button class="btn btn--ghost-dark btn--block" type="submit">{{ _("Приостановить аккаунт") }}</button>
+        </form>
+        {% if request.query_params.get("err") %}<div class="alert">{{ request.query_params.get("err")|t }}</div>{% endif %}
         <form method="post" action="/profile/delete" class="privacy__erase">
+          <p class="small muted">{{ _("Удаление выполняется через 30 дней. Если за это время войти в аккаунт, удаление отменится.") }}</p>
+          {% if request.query_params.get("erase") == "code" %}
+          <label class="field"><span>{{ _("Код из SMS для подтверждения") }}</span>
+            <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+          <button class="btn btn--danger btn--block" type="submit">{{ _("Подтвердить удаление") }}</button>
+          {% else %}
           <label class="field"><span>{{ _("Чтобы удалить аккаунт, введите УДАЛИТЬ") }}</span>
             <input name="confirm" autocomplete="off" required {% if request.query_params.get("erase") %}aria-invalid="true"{% endif %}></label>
           <button class="btn btn--danger btn--block" type="submit">{{ _("Удалить аккаунт") }}</button>
+          {% endif %}
         </form>
       </details>
     </aside>

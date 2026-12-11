@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 
-from ..core import notify, repo
+from ..core import notify, privacy, repo
 from ..core.config import settings
 from ..core.db import HiddenListingRow, SearchTaskRow, SessionLocal, TaskResultRow, utcnow
 from ..core.models import Account, Listing, ListingStatus, MatchType, SearchTaskParams
@@ -75,7 +75,8 @@ def _out(row: SearchTaskRow, count: int, access: bool) -> TaskOut:
 def _access(account_id: str) -> bool:
     from .payments import has_access
 
-    return has_access(repo.account_by_id(account_id))
+    account = repo.account_by_id(account_id)
+    return bool(account and not account.deactivated) and has_access(account)  # deactivation pauses searches
 
 
 def list_tasks(account: Account) -> list[TaskOut]:
@@ -228,6 +229,10 @@ def run_task(task_id: int, announce: bool = True) -> list[tuple[str, str]]:
 def run_all() -> int:
     """One pass over all active tasks of people with access. Returns the number of notifications sent."""
     purge()
+    try:
+        privacy.erase_due()  # accounts whose 30 days to cancel deletion have passed
+    except Exception:
+        log.exception("scheduled erase failed")
     with SessionLocal() as s:
         tasks = s.execute(select(SearchTaskRow.id, SearchTaskRow.account_id).where(SearchTaskRow.active)).all()
     per_person: dict[str, dict[str, list[str]]] = {}

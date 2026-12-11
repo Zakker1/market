@@ -133,7 +133,9 @@ def save_settings(account_id: str, prefs: dict, email: str | None = None) -> Non
     with SessionLocal.begin() as s:
         acc = s.get(AccountRow, account_id)
         acc.notify_prefs = prefs_of(prefs)
-        if email is not None:
+        if email is not None and email.lower() != (acc.email or "").lower():
+            if acc.email_verified and acc.email:
+                return  # a confirmed address changes only with codes to both addresses (/account/email, AUTH-004)
             acc.email = email
 
 

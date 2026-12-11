@@ -1,6 +1,7 @@
 """Server-rendered web pages. They call the same module functions as the API."""
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -13,10 +14,11 @@ from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile  # request.form() returns the Starlette class
 
-from ..core import i18n, notify, repo
+from ..core import channels, i18n, legal, notify, privacy, repo
 from ..core.config import settings
 from ..core.models import Account, Condition, Direction, ListingStatus, MatchType
 from ..core.rbac import ROLE_NAMES, Perm, can
+from ..modules import account as acct
 from ..modules import admin as adm
 from ..modules import auth, bot
 from ..modules import chat as ch
@@ -31,6 +33,7 @@ from ..modules.listings import ListingIn, attach_photo, create_listing, read_lim
 from ..modules.search import SORTS, parse_attrs, search_listings
 
 router = APIRouter(include_in_schema=False)
+log = logging.getLogger("sauda.web")
 templates = Jinja2Templates(directory=Path(__file__).resolve().parent.parent / "templates")
 
 COOKIE = "sauda_session"
@@ -75,7 +78,7 @@ def local_time(dt: datetime | None, fmt: str = "%d.%m.%Y %H:%M") -> str:
 
 
 EVENT_NAMES = {
-    "created": "Создано", "copied": "Создано копированием", "status": "Статус", "price": "Цена",
+    "created": "Создано", "published": "Опубликовано", "copied": "Создано копированием", "status": "Статус", "price": "Цена",
     "edit": "Изменено", "reserve_extended": "Резерв продлён", "reserve_expired": "Резерв истёк",
     "expired": "Срок запроса истёк", "photo_added": "Добавлено фото", "photo_removed": "Удалено фото",
 }
@@ -121,6 +124,7 @@ templates.env.globals.update(
     max_photos=settings.max_photos,
     status_names={s.value: name for s, name in lst.STATUS_NAMES.items()},
     event_names=EVENT_NAMES,
+    daily_publications=settings.daily_publications,
     max_photo_mb=settings.max_photo_mb,
     can=can,
     Perm=Perm,
@@ -142,7 +146,8 @@ def render(request: Request, name: str, **ctx) -> HTMLResponse:
               "fav_ids": repo.favorite_ids(user.id) if user else set(),
               "top_categories": [c for c in cats if c.parent is None and c.slug != "other"],
               "sections": [(c, [x for x in cats if x.parent == c.slug]) for c in cats if c.parent is None],
-              "lang": lang, "langs": i18n.LANGS}
+              "lang": lang, "langs": i18n.LANGS, "consent_docs": legal.missing(user.id) if user else [],
+              "legal_docs": legal.DOCS}
     return templates.TemplateResponse(request, name, {**common, **ctx})
 
 
@@ -350,7 +355,7 @@ async def post_submit(request: Request):
             description=form.get("description", ""), category=form.get("category", ""),
             price=_dec(form.get("price")) or 0, quantity=int(form.get("quantity") or 1),
             condition=form.get("condition", "used"), city=form.get("city", ""),
-            exchange_for=form.get("exchange_for") or None, attributes=attrs,
+            exchange_for=form.get("exchange_for") or None, attributes=attrs, draft=form.get("draft") == "1",
         )
         listing = create_listing(data, user.name or "Пользователь", user.id, user)
     except (ValidationError, ValueError) as exc:
@@ -365,6 +370,8 @@ async def post_submit(request: Request):
         except HTTPException:
             skipped += 1
     suffix = f"&skipped={skipped}" if skipped else ""
+    if data.draft:
+        return RedirectResponse(f"/listing/{listing.id}?draft=1{suffix}", status_code=303)
     return RedirectResponse(f"/listing/{listing.id}?new=1{suffix}", status_code=303)
 
 
@@ -392,23 +399,30 @@ def _safe(path: str) -> str:
     return path if path.startswith("/") and not path.startswith(("//", "/\\")) else "/profile"
 
 
+def _needs_terms(phone: str) -> bool:
+    acc = repo.account_by_phone(phone)
+    return acc is None or bool(legal.missing(acc.id))
+
+
 @router.post("/login", response_class=HTMLResponse)
-def login_submit(request: Request, phone: str = Form(""), code: str = Form(""), next: str = Form("/profile")):
+def login_submit(request: Request, phone: str = Form(""), code: str = Form(""), next: str = Form("/profile"),
+                 accept: str = Form("")):
     nxt = _safe(next)
     try:
         if not code:
             body = auth.StartIn(phone=phone)
             auth.start(body, request)
             return render(request, "login.html", step="code", phone=body.phone, error="", next=nxt,
+                          terms=_needs_terms(body.phone),
                           dev_code=settings.dev_sms_code if settings.environment == "development" else "")
-        result = auth.verify(auth.VerifyIn(phone=phone, code=code))
+        result = auth.verify(auth.VerifyIn(phone=phone, code=code, accept_terms=accept == "on"), request)
     except ValidationError:
         return render(request, "login.html", step="phone", phone=phone, next=nxt,
                       error="Введите номер в формате +7 7XX XXX XX XX")
     except HTTPException as exc:
         return render(request, "login.html", step="code", phone=phone, next=nxt, error=exc.detail,
-                      dev_code=settings.dev_sms_code)
-    resp = RedirectResponse(nxt, status_code=303)
+                      terms=_needs_terms(phone), dev_code=settings.dev_sms_code)
+    resp = RedirectResponse("/profile?restored=1" if result.restored else nxt, status_code=303)
     resp.set_cookie(COOKIE, result.token, httponly=True, samesite="lax", max_age=60 * 60 * 24 * 30,
                     secure=settings.environment != "development")
     return resp
@@ -427,26 +441,196 @@ def profile_export(request: Request):
     user = user_of(request)
     if not user:
         return RedirectResponse("/login?next=/profile", status_code=303)
-    from ..core import privacy
+    body = privacy.export_zip(user.id)
+    repo.audit(user.id, "account.export", "account", user.id)
+    if user.email_verified:
+        try:
+            channels.email.send(user.email, f"Выгрузка данных {settings.app_name}",
+                                "Вы скачали архив со своими данными. Если это были не вы, завершите чужие сеансы "
+                                "в разделе «Безопасность».")
+        except Exception:  # noqa: BLE001 - the download itself must not fail
+            log.warning("export notice failed for %s", user.id)
+    return Response(body, media_type="application/zip",
+                    headers={"Content-Disposition": 'attachment; filename="sauda-my-data.zip"'})
 
-    return JSONResponse(privacy.export(user.id),
-                        headers={"Content-Disposition": 'attachment; filename="sauda-my-data.json"'})
 
-
-@router.post("/profile/delete")
-def profile_delete(request: Request, confirm: str = Form("")):
+@router.post("/profile/deactivate")
+def profile_deactivate(request: Request):
+    """Hide my listings and pause my searches until I sign in again (ТЗ 16)."""
     user = user_of(request)
     if not user:
         return RedirectResponse("/login?next=/profile", status_code=303)
-    if confirm.strip().upper() not in ("УДАЛИТЬ", "ЖОЮ"):
-        return RedirectResponse("/profile?erase=confirm#privacy", status_code=303)
-    from ..core import privacy
+    privacy.deactivate(user.id)
+    repo.audit(user.id, "account.deactivate", "account", user.id)
+    resp = RedirectResponse("/?paused=1", status_code=303)
+    resp.delete_cookie(COOKIE)
+    return resp
 
-    privacy.erase(user.id)
-    repo.audit(user.id, "account.erase", "account", user.id)
+
+@router.post("/profile/delete")
+def profile_delete(request: Request, confirm: str = Form(""), code: str = Form("")):
+    """Deletion needs the confirm word and a fresh SMS code (extra identity check), then waits 30 days."""
+    user = user_of(request)
+    if not user:
+        return RedirectResponse("/login?next=/profile", status_code=303)
+    if not code:
+        if confirm.strip().upper() not in ("УДАЛИТЬ", "ЖОЮ"):
+            return RedirectResponse("/profile?erase=confirm#privacy", status_code=303)
+        try:
+            auth.start(auth.StartIn(phone=user.phone), request)
+        except HTTPException as exc:
+            return RedirectResponse(f"/profile?erase=confirm&err={quote(str(exc.detail))}#privacy", status_code=303)
+        return RedirectResponse("/profile?erase=code#privacy", status_code=303)
+    if not repo.check_sms_code(user.phone, code.strip()):
+        return RedirectResponse(f"/profile?erase=code&err={quote('Неверный или просроченный код')}#privacy",
+                                status_code=303)
+    privacy.deactivate(user.id, erase_later=True)
+    repo.audit(user.id, "account.erase_scheduled", "account", user.id)
     resp = RedirectResponse("/?bye=1", status_code=303)
     resp.delete_cookie(COOKIE)
     return resp
+
+
+# ---------- help, legal documents, consents (ТЗ 13 ADM-003, 16) ----------
+
+FAQ = [
+    ("Объявления", [
+        ("Как подать объявление?", ("Нажмите «Подать объявление», выберите тип, категорию и заполните поля. Перед публикацией "
+                                   "можно посмотреть, как объявление увидят покупатели.")),
+        ("Сколько объявлений можно опубликовать?", ("До пяти публикаций за сутки. Черновики в лимит не входят: сохраните "
+                                                   "объявление как черновик и опубликуйте позже.")),
+        ("Почему объявление на проверке?", ("Новые объявления и существенные изменения проверяются автоматически. Если "
+                                           "результат неоднозначен, объявление смотрит модератор. Решение придёт в уведомлении.")),
+        ("Как работает резерв?", ("Резерв действует 72 часа, его можно один раз продлить ещё на 72 часа. Потом объявление "
+                                 "снова становится активным.")),
+    ]),
+    ("Умный поиск и оплата", [
+        ("Что умеет умный поиск?", ("Опишите, что ищете, своими словами на русском или казахском. Бот найдёт подходящие "
+                                   "объявления и будет присылать новые совпадения, пока задание активно.")),
+        ("Сколько стоит доступ?", "Доступ к умному поиску, «Покупке» и «Обмену» оплачивается за период. Автопродления нет."),
+        ("Можно ли платно поднять объявление?", ("Нет. Платного продвижения на Sauda нет: выдача зависит только от "
+                                                "соответствия запросу и свежести.")),
+    ]),
+    ("Безопасность", [
+        ("Продавец просит предоплату. Что делать?", ("Не переводите деньги заранее и не переходите по ссылкам на оплату. "
+                                                    "Sauda не принимает деньги за товары. Пожаловаться можно на странице объявления.")),
+        ("Как увидеть, где выполнен вход?", ("Откройте профиль, раздел «Безопасность»: там список устройств, и любой сеанс "
+                                            "можно завершить.")),
+        ("Как сменить номер или email?", ("В разделе «Безопасность». Номер меняется только с подтверждённым email: код "
+                                         "придёт в письме и в SMS на новый номер.")),
+    ]),
+    ("Аккаунт и данные", [
+        ("Как скачать свои данные?", "Профиль, раздел «Мои данные», кнопка «Скачать мои данные». Придёт архив ZIP."),
+        ("Как удалить аккаунт?", ("Профиль, раздел «Мои данные». Удаление выполняется через 30 дней; если за это время "
+                                 "войти, оно отменится.")),
+        ("Как временно скрыть объявления?", ("Приостановите аккаунт в разделе «Мои данные»: объявления скроются, поиски "
+                                            "остановятся. Чтобы вернуться, просто войдите снова.")),
+    ]),
+]
+
+
+@router.get("/help", response_class=HTMLResponse)
+def help_page(request: Request):
+    return render(request, "help.html", faq=FAQ, legal_docs=legal.DOCS)
+
+
+@router.get("/legal/{doc}", response_class=HTMLResponse)
+def legal_page(request: Request, doc: str):
+    if doc not in legal.DOCS:
+        raise HTTPException(404)
+    title, version = legal.DOCS[doc]
+    return render(request, f"legal/{doc}.html", doc=doc, doc_title=title, doc_version=version, legal_docs=legal.DOCS)
+
+
+@router.post("/consent")
+def consent_accept(request: Request, next: str = Form("/profile")):
+    user = _need_user(request, "/profile")
+    if isinstance(user, RedirectResponse):
+        return user
+    legal.accept(user.id, legal.missing(user.id))
+    return RedirectResponse(_safe(next), status_code=303)
+
+
+# ---------- security: devices, email and phone (AUTH-003/004/005) ----------
+
+def _security(request: Request, user: Account, **extra):
+    dev = settings.dev_sms_code if settings.environment == "development" else ""
+    return render(request, "security.html", user=user, dev_code=dev,
+                  sessions=repo.sessions_of(user.id, request.cookies.get(COOKIE, "")),
+                  ok=request.query_params.get("ok", ""), err=request.query_params.get("err", ""), **extra)
+
+
+@router.get("/security", response_class=HTMLResponse)
+def security_page(request: Request):
+    user = _need_user(request, "/security")
+    if isinstance(user, RedirectResponse):
+        return user
+    email_new = repo.pending_target(f"email-new:{user.id}")
+    phone_new = repo.pending_target(f"phone-sms:{user.id}")
+    return _security(request, user, email_step="code" if email_new else "", email_new=email_new or "",
+                     old_code_needed=bool(user.email_verified and repo.pending_target(f"email-old:{user.id}")),
+                     phone_step="code" if phone_new else "", phone_new=phone_new or "")
+
+
+def _back(anchor: str, ok: str = "", err: str = "") -> RedirectResponse:
+    q = f"?ok={quote(ok)}" if ok else (f"?err={quote(err)}" if err else "")
+    return RedirectResponse(f"/security{q}#{anchor}", status_code=303)
+
+
+@router.post("/security/sessions/{session_id}/end")
+def security_end_one(request: Request, session_id: str):
+    user = _need_user(request, "/security")
+    if isinstance(user, RedirectResponse):
+        return user
+    repo.end_sessions(user.id, session_id=session_id)
+    repo.audit(user.id, "session.end", "account", user.id)
+    return _back("devices", ok="Сеанс завершён")
+
+
+@router.post("/security/sessions/end-others")
+def security_end_others(request: Request):
+    user = _need_user(request, "/security")
+    if isinstance(user, RedirectResponse):
+        return user
+    n = repo.end_sessions(user.id, keep_token=request.cookies.get(COOKIE, ""))
+    repo.audit(user.id, "session.end_others", "account", user.id, {"count": n})
+    return _back("devices", ok="Другие сеансы завершены")
+
+
+@router.post("/security/email")
+def security_email(request: Request, step: str = Form(""), email: str = Form(""), code_new: str = Form(""),
+                   code_old: str = Form("")):
+    user = _need_user(request, "/security")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        if step == "confirm":
+            acct.email_confirm(acct.EmailConfirm(code_new=code_new, code_old=code_old), user)
+            return _back("email", ok="Email подтверждён")
+        acct.email_start(acct.EmailStart(email=email), request, user)
+    except ValidationError:
+        return _back("email", err="Проверьте email")
+    except HTTPException as exc:
+        return _back("email", err=exc.detail)
+    return _back("email")
+
+
+@router.post("/security/phone")
+def security_phone(request: Request, step: str = Form(""), phone: str = Form(""), email_code: str = Form(""),
+                   sms_code: str = Form("")):
+    user = _need_user(request, "/security")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        if step == "confirm":
+            acct.phone_confirm(acct.PhoneConfirm(email_code=email_code, sms_code=sms_code), user)
+            return _back("phone", ok="Номер изменён")
+        acct.phone_start(acct.PhoneStart(phone=phone), request, user)
+    except ValidationError:
+        return _back("phone", err="Введите номер в формате +7 7XX XXX XX XX")
+    except HTTPException as exc:
+        return _back("phone", err=exc.detail)
+    return _back("phone")
 
 
 @router.post("/logout")
@@ -653,13 +837,18 @@ def chat_poll(request: Request, conversation_id: int, after: int = 0):
 
 
 @router.post("/chats/{conversation_id}")
-def chat_send(request: Request, conversation_id: int, text: str = Form(""), action: str = Form("send")):
+def chat_send(request: Request, conversation_id: int, text: str = Form(""), action: str = Form("send"),
+              hours: int = Form(-1)):
     user = _need_user(request, f"/chats/{conversation_id}")
     if isinstance(user, RedirectResponse):
         return user
     try:
         if action in ("block", "unblock"):
             ch.block(conversation_id, user, action == "block")
+        elif action in ("close", "reopen"):
+            ch.close(conversation_id, user, action == "close")
+        elif action == "mute":
+            ch.mute(conversation_id, user, hours)
         else:
             ch.send(conversation_id, user, text[: ch.MAX_LEN])
     except HTTPException as exc:
@@ -669,6 +858,21 @@ def chat_send(request: Request, conversation_id: int, text: str = Form(""), acti
     if request.headers.get("x-requested-with") == "fetch":
         return JSONResponse({"ok": True})
     return RedirectResponse(f"/chats/{conversation_id}#end", status_code=303)
+
+
+@router.post("/chats/{conversation_id}/messages/{message_id}")
+def chat_message_change(request: Request, conversation_id: int, message_id: int, text: str = Form(""),
+                        action: str = Form("edit")):
+    user = _need_user(request, f"/chats/{conversation_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        ch.edit(conversation_id, message_id, user, None if action == "delete" else text)
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise
+        return RedirectResponse(f"/chats/{conversation_id}?err={quote(str(exc.detail))}", status_code=303)
+    return RedirectResponse(f"/chats/{conversation_id}#m{message_id}", status_code=303)
 
 
 # ---------- notifications ----------

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon with context %}
+{% block title %}{{ _("Безопасность") }} · {{ app_name }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="wrap wrap--narrow security">
+  <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/profile">{{ _("Профиль") }}</a><span>/</span><span>{{ _("Безопасность") }}</span></nav>
+  <h1>{{ _("Безопасность") }}</h1>
+  {% if ok %}<p class="notice notice--ok">{{ ok|t }}</p>{% endif %}
+  {% if err %}<p class="notice notice--err">{{ err|t }}</p>{% endif %}
+
+  <section class="sec-card" id="devices">
+    <h2>{{ icon("shield") }} {{ _("Устройства и сеансы") }}</h2>
+    <p class="muted">{{ _("Сеанс, которым не пользовались 90 дней, завершается сам. О входе с нового устройства приходит письмо на подтверждённый email.") }}</p>
+    <ul class="sessions">
+      {% for s in sessions %}
+      <li>
+        <div><b>{{ s.device|t }}</b>{% if s.current %} <em class="tag">{{ _("это устройство") }}</em>{% endif %}
+          <small>{{ _("Вход") }} {{ s.created_at|local("%d.%m.%Y") }} · {{ _("активность") }} {{ s.last_seen|local }}</small></div>
+        {% if not s.current %}<form method="post" action="/security/sessions/{{ s.id }}/end"><button class="btn btn--soft btn--sm">{{ _("Завершить") }}</button></form>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if sessions|length > 1 %}<form method="post" action="/security/sessions/end-others"><button class="btn btn--ghost-dark">{{ _("Завершить все другие сеансы") }}</button></form>{% endif %}
+  </section>
+
+  <section class="sec-card" id="email">
+    <h2>{{ icon("mail") }} {{ _("Email") }}</h2>
+    <p>{% if user.email %}<b>{{ user.email }}</b> · {% if user.email_verified %}<span class="ok">{{ _("подтверждён") }}</span>{% else %}<span class="warn">{{ _("не подтверждён") }}</span>{% endif %}{% else %}{{ _("Email не указан.") }}{% endif %}</p>
+    {% if email_step == "code" %}
+    <form method="post" action="/security/email" class="form">
+      <input type="hidden" name="step" value="confirm">
+      <p class="muted">{{ _("Код отправлен на") }} {{ email_new }}.{% if old_code_needed %} {{ _("Второй код отправлен на текущий адрес.") }}{% endif %}</p>
+      <label class="field"><span>{{ _("Код с нового адреса") }}</span><input name="code_new" inputmode="numeric" autocomplete="one-time-code" required maxlength="6"></label>
+      {% if old_code_needed %}<label class="field"><span>{{ _("Код с текущего адреса") }}</span><input name="code_old" inputmode="numeric" required maxlength="6"></label>{% endif %}
+      <button class="btn btn--primary">{{ _("Подтвердить") }}</button>
+    </form>
+    {% else %}
+    <form method="post" action="/security/email" class="form form--inline">
+      <input type="hidden" name="step" value="start">
+      <label class="field"><span>{{ _("Новый адрес") if user.email_verified else _("Адрес для подтверждения") }}</span><input type="email" name="email" value="{{ '' if user.email_verified else user.email }}" maxlength="120" required placeholder="name@example.com"></label>
+      <button class="btn btn--primary">{{ _("Получить код") }}</button>
+    </form>
+    {% endif %}
+  </section>
+
+  <section class="sec-card" id="phone">
+    <h2>{{ icon("phone") }} {{ _("Номер телефона") }}</h2>
+    <p><b>{{ user.phone }}</b> · {{ _("по нему вы входите в аккаунт") }}</p>
+    {% if not user.email_verified %}
+    <p class="muted">{{ _("Чтобы сменить номер, сначала подтвердите email: смена подтверждается письмом и SMS на новый номер.") }}</p>
+    {% elif phone_step == "code" %}
+    <form method="post" action="/security/phone" class="form">
+      <input type="hidden" name="step" value="confirm">
+      <p class="muted">{{ _("Код отправлен в письме на") }} {{ user.email }} {{ _("и по SMS на") }} {{ phone_new }}.</p>
+      <label class="field"><span>{{ _("Код из письма") }}</span><input name="email_code" inputmode="numeric" required maxlength="6"></label>
+      <label class="field"><span>{{ _("Код из SMS") }}</span><input name="sms_code" inputmode="numeric" autocomplete="one-time-code" required maxlength="6"></label>
+      <button class="btn btn--primary">{{ _("Сменить номер") }}</button>
+    </form>
+    {% else %}
+    <form method="post" action="/security/phone" class="form form--inline">
+      <input type="hidden" name="step" value="start">
+      <label class="field"><span>{{ _("Новый номер") }}</span><input type="tel" name="phone" required placeholder="+7 7XX XXX XX XX"></label>
+      <button class="btn btn--primary">{{ _("Получить коды") }}</button>
+    </form>
+    {% endif %}
+  </section>
+  {% if dev_code %}<p class="muted">{{ _("Режим разработки: код") }} {{ dev_code }}</p>{% endif %}
+</div>
+{% endblock %}

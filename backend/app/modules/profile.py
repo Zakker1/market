@@ -1,11 +1,12 @@
 """User & Profile module."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
-from ..core import privacy, repo
+from ..core import legal, privacy, repo
 from ..core.models import Account, Listing, SellerType
+from . import auth
 from .auth import current_account
 
 router = APIRouter(prefix="/profile", tags=["profile"])
@@ -40,11 +41,42 @@ def export_me(account: Account = Depends(current_account)):
     return privacy.export(account.id)
 
 
-@router.delete("/me", status_code=204)
-def erase_me(account: Account = Depends(current_account)):
-    """Delete my account: personal data is removed, listings are archived, all sessions end."""
-    privacy.erase(account.id)
-    repo.audit(account.id, "account.erase", "account", account.id)
+@router.post("/me/delete-code")
+def erase_code(request: Request, account: Account = Depends(current_account)):
+    """Step 1 of deletion: an SMS code to the account's phone (the extra identity check of ТЗ 16)."""
+    return auth.start(auth.StartIn(phone=account.phone), request)
+
+
+@router.delete("/me", status_code=202)
+def erase_me(code: str = Query(..., description="code from POST /profile/me/delete-code"),
+             account: Account = Depends(current_account)):
+    """Step 2: schedule deletion in 30 days. Listings hide and all sessions end now; signing in before the
+    date cancels it. After 30 days personal data is removed and listings are archived."""
+    if not repo.check_sms_code(account.phone, code.strip()):
+        raise HTTPException(400, "Неверный или просроченный код")
+    privacy.deactivate(account.id, erase_later=True)
+    repo.audit(account.id, "account.erase_scheduled", "account", account.id)
+    return {"delete_after": repo.account_by_id(account.id).delete_after}
+
+
+@router.post("/me/deactivate", status_code=204)
+def deactivate_me(account: Account = Depends(current_account)):
+    """Hide my listings and pause my searches; signing in again turns the account back on."""
+    privacy.deactivate(account.id)
+    repo.audit(account.id, "account.deactivate", "account", account.id)
+
+
+@router.get("/me/consents")
+def my_consents(account: Account = Depends(current_account)):
+    """History of accepted documents and what still needs accepting."""
+    return {"history": legal.history(account.id), "missing": legal.missing(account.id),
+            "documents": {k: {"title": t, "version": v} for k, (t, v) in legal.DOCS.items()}}
+
+
+@router.post("/me/consents")
+def accept_consents(account: Account = Depends(current_account)):
+    legal.accept(account.id, legal.missing(account.id))
+    return {"missing": []}
 
 
 @router.get("/me/listings", response_model=list[Listing])

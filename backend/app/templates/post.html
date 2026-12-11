@@ -11,6 +11,7 @@
   </div>
 
   {% for e in errors %}<div class="alert">{{ e }}</div>{% endfor %}
+  <p class="draftnote" data-draftnote hidden>{{ icon("check") }} {{ _("Восстановили то, что вы не дописали в прошлый раз.") }} <button type="button" class="linkbtn" data-draft-clear>{{ _("Начать заново") }}</button></p>
 
   <form method="post" class="panel form" enctype="multipart/form-data" data-postform>
     <fieldset class="field">
@@ -77,7 +78,29 @@
       <div class="upload__previews" data-previews></div>
     </label>
 
-    <button class="btn btn--accent btn--lg btn--block" type="submit">{{ _("Опубликовать") }}</button>
+    <p class="muted small">{{ _("За сутки можно опубликовать до") }} {{ daily_publications }} {{ _("объявлений. Черновики в лимит не входят.") }}</p>
+    <div class="postactions">
+      <button class="btn btn--soft btn--lg" type="button" data-preview>{{ icon("eye") }} {{ _("Предпросмотр") }}</button>
+      <button class="btn btn--soft btn--lg" type="submit" name="draft" value="1">{{ _("Сохранить черновик") }}</button>
+      <button class="btn btn--accent btn--lg" type="submit">{{ _("Опубликовать") }}</button>
+    </div>
   </form>
+  <dialog class="picker preview" data-preview-dlg aria-labelledby="preview-title">
+    <div class="picker__head"><div><h2 id="preview-title">{{ _("Так увидят покупатели") }}</h2><p>{{ _("Проверьте объявление перед публикацией.") }}</p></div>
+      <button class="iconbtn" type="button" data-preview-close aria-label="{{ _("Закрыть") }}">{{ icon("x") }}</button></div>
+    <article class="pv" data-pv>
+      <div class="pv__img" data-pv-img></div>
+      <div class="pv__body">
+        <p class="pv__price" data-pv-price></p><h3 data-pv-title></h3>
+        <p class="pv__meta" data-pv-meta></p>
+        <div class="picker__specs" data-pv-specs></div>
+        <p class="pv__desc" data-pv-desc></p>
+      </div>
+    </article>
+    <div class="postactions">
+      <button class="btn btn--soft" type="button" data-preview-close>{{ _("Исправить") }}</button>
+      <button class="btn btn--accent" type="button" data-preview-publish>{{ _("Опубликовать") }}</button>
+    </div>
+  </dialog>
 </div>
 {% endblock %}

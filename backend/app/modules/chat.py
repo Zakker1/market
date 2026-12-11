@@ -6,6 +6,7 @@ Messages that ask for prepayment or payment outside the platform get a warning f
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -66,6 +67,9 @@ def send(conversation_id: int, account: Account, text: str) -> ChatMessage:
     body = text.strip()
     if not body:
         raise HTTPException(422, "Пустое сообщение")
+    if conv.closed:
+        raise HTTPException(403, "Чат закрыт" + (". Откройте его, чтобы написать." if conv.closed_by_me else
+                                                 " собеседником."))
     if conv.blocked_by_me:
         raise HTTPException(403, "Вы заблокировали собеседника. Разблокируйте, чтобы написать.")
     if conv.blocked_me or repo.is_blocked_between(account.id, conv.other_id):
@@ -75,8 +79,45 @@ def send(conversation_id: int, account: Account, text: str) -> ChatMessage:
         raise HTTPException(403, "Аккаунт собеседника заблокирован")
     message_limiter.hit(account.id)
     msg = repo.add_message(conv.id, account.id, body[:MAX_LEN])
-    notify.chat_message(conv.other_id, conv.id, account.name, msg.body, conv.listing_title)
+    if not repo.is_muted(conv.id, conv.other_id):  # CHAT-002: the reader muted this dialog
+        notify.chat_message(conv.other_id, conv.id, account.name, msg.body, conv.listing_title)
     return msg
+
+
+def edit(conversation_id: int, message_id: int, account: Account, text: str | None) -> ChatMessage:
+    """Change (text) or delete (None) my message; allowed for 15 minutes after sending."""
+    dialog(conversation_id, account)
+    if text is not None:
+        text = text.strip()[:MAX_LEN]
+        if not text:
+            raise HTTPException(422, "Пустое сообщение")
+    msg = repo.change_message(conversation_id, message_id, account.id, text)
+    if msg is None:
+        raise HTTPException(409, "Изменить или удалить сообщение можно только своё и в течение 15 минут")
+    return msg
+
+
+MUTE_HOURS = {1, 8, 24}
+
+
+def mute(conversation_id: int, account: Account, hours: int) -> Conversation:
+    """hours: 1, 8 or 24; 0 mutes for good; -1 turns notifications back on."""
+    dialog(conversation_id, account)
+    if hours not in MUTE_HOURS | {0, -1}:
+        raise HTTPException(422, "Можно отключить на 1, 8 или 24 часа либо бессрочно")
+    until = None if hours == -1 else (datetime(9999, 1, 1, tzinfo=UTC) if hours == 0
+                                       else datetime.now(UTC) + timedelta(hours=hours))
+    repo.set_conversation_state(conversation_id, account.id, muted_until=until)
+    return repo.conversation_for(conversation_id, account.id)
+
+
+def close(conversation_id: int, account: Account, on: bool) -> Conversation:
+    """CHAT-003: either side closes the dialog; history stays with both, only the closer can reopen it."""
+    conv = dialog(conversation_id, account)
+    if not on and conv.closed and not conv.closed_by_me:
+        raise HTTPException(403, "Чат закрыл собеседник")
+    repo.set_conversation_state(conversation_id, account.id, closed=on)
+    return repo.conversation_for(conversation_id, account.id)
 
 
 def has_dialog(listing_id: str, account_id: str) -> bool:
@@ -137,3 +178,36 @@ def block_other(conversation_id: int, account: Account = Depends(current_account
 @router.post("/{conversation_id}/unblock", response_model=Conversation)
 def unblock_other(conversation_id: int, account: Account = Depends(current_account)):
     return block(conversation_id, account, False)
+
+
+class EditIn(BaseModel):
+    text: str = Field(min_length=1, max_length=MAX_LEN)
+
+
+class MuteIn(BaseModel):
+    hours: int = Field(description="1, 8 or 24; 0 = for good; -1 = turn notifications back on")
+
+
+@router.patch("/{conversation_id}/messages/{message_id}", response_model=ChatMessage)
+def edit_message(conversation_id: int, message_id: int, body: EditIn, account: Account = Depends(current_account)):
+    return edit(conversation_id, message_id, account, body.text)
+
+
+@router.delete("/{conversation_id}/messages/{message_id}", response_model=ChatMessage)
+def delete_message(conversation_id: int, message_id: int, account: Account = Depends(current_account)):
+    return edit(conversation_id, message_id, account, None)
+
+
+@router.post("/{conversation_id}/mute", response_model=Conversation)
+def mute_chat(conversation_id: int, body: MuteIn, account: Account = Depends(current_account)):
+    return mute(conversation_id, account, body.hours)
+
+
+@router.post("/{conversation_id}/close", response_model=Conversation)
+def close_chat(conversation_id: int, account: Account = Depends(current_account)):
+    return close(conversation_id, account, True)
+
+
+@router.post("/{conversation_id}/reopen", response_model=Conversation)
+def reopen_chat(conversation_id: int, account: Account = Depends(current_account)):
+    return close(conversation_id, account, False)

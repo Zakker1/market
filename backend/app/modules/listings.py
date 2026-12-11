@@ -14,7 +14,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 
-from ..core import media, repo
+from ..core import legal, media, repo
 from ..core.config import settings
 from ..core.models import (
     Account,
@@ -62,6 +62,7 @@ class ListingIn(BaseModel):
     city: str
     exchange_for: str | None = Field(default=None, max_length=200)
     attributes: Attrs = Field(default_factory=dict, max_length=16)
+    draft: bool = False  # ADV-002: save without publishing; it is published later from "My listings"
 
 
 class ListingEdit(BaseModel):
@@ -132,16 +133,33 @@ def create_listing(data: ListingIn, seller_name: str, owner_id: str | None = Non
         from .payments import require_access  # payments does not import listings
 
         require_access(account, "«Покупке» и «Обмену»")
+    if not data.draft and owner_id:
+        check_publication_limit(owner_id)
+        if legal.needs_reconsent(owner_id):
+            raise HTTPException(409, "Обновились правила площадки. Примите новую редакцию, чтобы публиковать объявления.")
     now = datetime.now(UTC)
     listing = Listing(
         id=repo.new_listing_id(), seller_name=seller_name or "Пользователь", owner_id=owner_id,
         created_at=now,
         price_history=[PricePoint(price=data.price, changed_at=now)],
         hue=sum(map(ord, data.title)) % 360,
-        expires_at=now + REQUEST_TIME if data.direction != Direction.sale else None,
-        **data.model_dump(),
+        expires_at=now + REQUEST_TIME if data.direction != Direction.sale and not data.draft else None,
+        status=S.draft if data.draft else S.active,
+        **data.model_dump(exclude={"draft"}),
     )
-    return moderation.moderate_new(repo.add_listing(listing, actor_id=owner_id))
+    saved = repo.add_listing(listing, actor_id=owner_id)
+    if data.draft:
+        return saved
+    repo.listing_event(saved.id, owner_id, "published")
+    return moderation.moderate_new(saved)
+
+
+def check_publication_limit(owner_id: str) -> None:
+    """ADV-001: at most `daily_publications` publications in 24 hours (new listings and published drafts)."""
+    since = datetime.now(UTC) - timedelta(days=1)
+    if repo.publications_since(owner_id, since) >= settings.daily_publications:
+        raise HTTPException(429, f"Можно опубликовать не больше {settings.daily_publications} объявлений за сутки. "
+                                 "Сохраните объявление как черновик и опубликуйте его завтра.")
 
 
 # ---------- lifecycle (shared by the API and the web pages) ----------
@@ -164,6 +182,9 @@ def change_status(listing: Listing, status: ListingStatus, actor_id: str) -> Lis
         changes["archived_at"] = now
     elif current == S.archived:
         changes["archived_at"] = None
+    if status == S.active and current == S.draft and listing.owner_id == actor_id:
+        check_publication_limit(actor_id)
+        repo.listing_event(listing.id, actor_id, "published")
     if status == S.active and current in (S.draft, S.archived) and listing.direction != Direction.sale:
         changes["expires_at"] = now + REQUEST_TIME  # a published or restored request gets a fresh 72 hours
     updated = repo.update_listing(listing.id, actor_id, "status", changes, {"from": current.value, "to": status.value})

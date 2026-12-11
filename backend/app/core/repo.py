@@ -20,6 +20,7 @@ from .db import (
     AccountRow,
     AuditRow,
     CategoryRow,
+    ConfirmCodeRow,
     ConversationRow,
     FavoriteRow,
     ListingEventRow,
@@ -192,7 +193,7 @@ def find_listings(*, direction=None, categories_in: set[str] | None = None, city
                   price_max=None, condition=None, words: list[str] | None = None,
                   statuses=(ListingStatus.active, ListingStatus.reserved)) -> list[Listing]:
     expire_due()
-    blocked = select(AccountRow.id).where(AccountRow.blocked.is_(True))
+    blocked = select(AccountRow.id).where(or_(AccountRow.blocked.is_(True), AccountRow.deactivated.is_(True)))
     q = select(ListingRow).where(ListingRow.status.in_([s.value for s in statuses]),
                                  or_(ListingRow.owner_id.is_(None), ListingRow.owner_id.not_in(blocked)))
     if direction:
@@ -336,7 +337,9 @@ def listings_of(owner_id: str) -> list[Listing]:
 def _account(r: AccountRow) -> Account:
     return Account(id=r.id, phone=r.phone, name=r.name, city=r.city, seller_type=r.seller_type, role=r.role,
                    blocked=r.blocked, blocked_reason=r.blocked_reason, email=r.email or "",
-                   hide_since=bool(r.hide_since), hide_sales=bool(r.hide_sales), created_at=r.created_at)
+                   hide_since=bool(r.hide_since), hide_sales=bool(r.hide_sales),
+                   email_verified=bool(r.email_verified and r.email), deactivated=bool(r.deactivated),
+                   delete_after=r.delete_after, created_at=r.created_at)
 
 
 def get_or_create_account(phone: str) -> Account:
@@ -358,22 +361,103 @@ def update_account(account_id: str, **fields) -> Account:
         return _account(r)
 
 
-def create_session(account_id: str) -> str:
+SESSION_IDLE = timedelta(days=90)  # AUTH-005: a session unused this long ends by itself
+SEEN_STEP = timedelta(hours=1)  # last_seen is written at most hourly, not on every request
+
+
+def create_session(account_id: str, device: str = "") -> str:
+    """New session. Returns the token; the caller learns from `is_new_device` whether to warn by email."""
     token = secrets.token_urlsafe(32)
     with SessionLocal.begin() as s:
-        s.add(SessionRow(token_hash=_hash(token), account_id=account_id))
+        s.add(SessionRow(token_hash=_hash(token), account_id=account_id, device=device[:120], last_seen=utcnow()))
     return token
+
+
+def is_new_device(account_id: str, device: str) -> bool:
+    """True if no other live session of the account comes from this kind of device."""
+    with SessionLocal() as s:
+        same = s.scalar(select(func.count()).select_from(SessionRow).where(
+            SessionRow.account_id == account_id, SessionRow.device == device[:120]))
+        return (same or 0) <= 1
 
 
 def account_for_token(token: str) -> Account | None:
     if not token:
         return None
-    with SessionLocal() as s:
+    with SessionLocal.begin() as s:
         sess = s.get(SessionRow, _hash(token))
         if not sess:
             return None
+        now = utcnow()
+        if sess.last_seen and now - sess.last_seen > SESSION_IDLE:
+            s.delete(sess)
+            return None
+        if not sess.last_seen or now - sess.last_seen > SEEN_STEP:
+            sess.last_seen = now
         r = s.get(AccountRow, sess.account_id)
         return _account(r) if r and not r.blocked else None  # a blocked account is signed out everywhere
+
+
+def sessions_of(account_id: str, current_token: str = "") -> list[dict]:
+    """The account's devices, newest activity first. `id` is a short public handle, not the token."""
+    cur = _hash(current_token) if current_token else ""
+    with SessionLocal() as s:
+        rows = s.scalars(select(SessionRow).where(SessionRow.account_id == account_id)
+                         .order_by(SessionRow.last_seen.desc())).all()
+        return [{"id": r.token_hash[:16], "device": r.device or "Неизвестное устройство", "created_at": r.created_at,
+                 "last_seen": r.last_seen, "current": r.token_hash == cur} for r in rows]
+
+
+def end_sessions(account_id: str, session_id: str | None = None, keep_token: str = "") -> int:
+    """End one session by its public id, or all except the current one. Returns how many ended."""
+    keep = _hash(keep_token) if keep_token else ""
+    with SessionLocal.begin() as s:
+        rows = s.scalars(select(SessionRow).where(SessionRow.account_id == account_id)).all()
+        gone = [r for r in rows if (r.token_hash[:16] == session_id if session_id else r.token_hash != keep)]
+        for r in gone:
+            s.delete(r)
+        return len(gone)
+
+
+def put_confirm_code(key: str, target: str, code: str) -> None:
+    with SessionLocal.begin() as s:
+        s.merge(ConfirmCodeRow(key=key, target=target, code_hash=_hash(code), attempts=0,
+                               expires_at=utcnow() + SMS_CODE_TTL))
+
+
+def pending_target(key: str) -> str | None:
+    with SessionLocal() as s:
+        r = s.get(ConfirmCodeRow, key)
+        return r.target if r and r.expires_at >= utcnow() and r.attempts < SMS_MAX_ATTEMPTS else None
+
+
+def check_confirm_code(key: str, code: str, consume: bool = True) -> str | None:
+    """The target the code was sent to, if the code is right and fresh; wrong tries are limited."""
+    with SessionLocal.begin() as s:
+        r = s.get(ConfirmCodeRow, key)
+        if r is None or r.expires_at < utcnow() or r.attempts >= SMS_MAX_ATTEMPTS:
+            return None
+        if secrets.compare_digest(r.code_hash, _hash(code.strip())):
+            target = r.target
+            if consume:
+                s.delete(r)
+            return target
+        r.attempts += 1
+        return None
+
+
+def drop_confirm_code(key: str) -> None:
+    with SessionLocal.begin() as s:
+        r = s.get(ConfirmCodeRow, key)
+        if r:
+            s.delete(r)
+
+
+def email_taken(email: str, except_id: str) -> bool:
+    with SessionLocal() as s:
+        return s.scalar(select(func.count()).select_from(AccountRow).where(
+            func.lower(AccountRow.email) == email.lower(), AccountRow.email_verified.is_(True),
+            AccountRow.id != except_id)) > 0
 
 
 def delete_session(token: str) -> None:
@@ -526,6 +610,19 @@ def audit(actor_id: str | None, action: str, target_type: str, target_id: str, d
                        data=data or {}))
 
 
+def publications_since(owner_id: str, since) -> int:
+    """How many times the owner published a listing (new or from a draft) since the given time (ADV-001)."""
+    with SessionLocal() as s:
+        return s.scalar(select(func.count()).select_from(ListingEventRow).where(
+            ListingEventRow.actor_id == owner_id, ListingEventRow.kind == "published",
+            ListingEventRow.at >= since)) or 0
+
+
+def listing_event(listing_id: str, actor_id: str | None, kind: str, data: dict | None = None) -> None:
+    with SessionLocal.begin() as s:
+        s.add(ListingEventRow(listing_id=listing_id, actor_id=actor_id, kind=kind, data=data or {}))
+
+
 def audit_entries(*, action: str | None = None, target_id: str | None = None, limit: int = 200) -> list[AuditEntry]:
     q = select(AuditRow).order_by(AuditRow.id.desc()).limit(limit)
     if action:
@@ -584,7 +681,9 @@ def _conversation(s, r: ConversationRow, me: str) -> Conversation:
         last_message_at=r.last_message_at, last_message=last.body[:120] if last else "", unread=unread or 0,
         listing_title=listing.title if listing else "Объявление удалено",
         listing_price=listing.price if listing else None,
-        listing_status=listing.status if listing else "", blocked_by_me=by_me, blocked_me=me_blocked)
+        listing_status=listing.status if listing else "", blocked_by_me=by_me, blocked_me=me_blocked,
+        muted_until=r.owner_muted_until if me == r.owner_id else r.peer_muted_until,
+        closed=bool(r.closed_by), closed_by_me=r.closed_by == me)
 
 
 def open_conversation(listing_id: str, owner_id: str, peer_id: str) -> Conversation:
@@ -626,9 +725,52 @@ def unread_total(me: str) -> int:
             MessageRow.sender_id != me, MessageRow.read_at.is_(None))) or 0
 
 
+EDIT_WINDOW = timedelta(minutes=15)  # CHAT-002
+
+
 def _message(r: MessageRow, me: str) -> ChatMessage:
-    return ChatMessage(id=r.id, conversation_id=r.conversation_id, sender_id=r.sender_id, body=r.body,
-                       created_at=r.created_at, read_at=r.read_at, mine=r.sender_id == me)
+    mine = r.sender_id == me
+    return ChatMessage(id=r.id, conversation_id=r.conversation_id, sender_id=r.sender_id,
+                       body="" if r.deleted else r.body, created_at=r.created_at,
+                       read_at=None,  # CHAT-002: read status is not shown to anyone
+                       mine=mine, edited=bool(r.edited_at), deleted=bool(r.deleted),
+                       editable=mine and not r.deleted and utcnow() - r.created_at <= EDIT_WINDOW)
+
+
+def change_message(conversation_id: int, message_id: int, me: str, body: str | None) -> ChatMessage | None:
+    """Edit (body) or delete (body None) my own message within 15 minutes. None if it is not allowed."""
+    with SessionLocal.begin() as s:
+        r = s.get(MessageRow, message_id)
+        if r is None or r.conversation_id != conversation_id or r.sender_id != me or r.deleted \
+                or utcnow() - r.created_at > EDIT_WINDOW:
+            return None
+        if body is None:
+            r.deleted = True
+        else:
+            r.body, r.edited_at = body, utcnow()
+        s.flush()
+        return _message(r, me)
+
+
+def set_conversation_state(conversation_id: int, me: str, *, muted_until=..., closed: bool | None = None) -> None:
+    with SessionLocal.begin() as s:
+        r = s.get(ConversationRow, conversation_id)
+        if muted_until is not ...:
+            if me == r.owner_id:
+                r.owner_muted_until = muted_until
+            else:
+                r.peer_muted_until = muted_until
+        if closed is True and not r.closed_by:
+            r.closed_by = me
+        elif closed is False and r.closed_by == me:  # only the side that closed it can open it again
+            r.closed_by = None
+
+
+def is_muted(conversation_id: int, account_id: str) -> bool:
+    with SessionLocal() as s:
+        r = s.get(ConversationRow, conversation_id)
+        until = (r.owner_muted_until if account_id == r.owner_id else r.peer_muted_until) if r else None
+        return bool(until and until > utcnow())
 
 
 def add_message(conversation_id: int, sender_id: str, body: str) -> ChatMessage:

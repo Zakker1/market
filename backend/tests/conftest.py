@@ -16,6 +16,7 @@ os.environ["SAUDA_MEDIA_BACKEND"] = "local"
 os.environ["SAUDA_MEDIA_DIR"] = str(_db.parent / "media")
 os.environ["SAUDA_NOTIFY_ASYNC"] = "false"
 os.environ["SAUDA_TASKS_INTERVAL_SEC"] = "0"
+os.environ["SAUDA_DAILY_PUBLICATIONS"] = "1000"  # the suite posts many listings per user; the limit has its own test
 if os.environ.get("SAUDA_TEST_OPENSEARCH_URL"):  # run the suite with the OpenSearch backend (separate index)
     os.environ["SAUDA_SEARCH_BACKEND"] = "opensearch"
     os.environ["SAUDA_OPENSEARCH_URL"] = os.environ["SAUDA_TEST_OPENSEARCH_URL"]

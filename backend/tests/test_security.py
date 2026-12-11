@@ -136,8 +136,31 @@ def test_export_and_erase_my_account():
     assert created.status_code == 201, created.text
     data = client.get("/api/v1/profile/me/export", headers=auth).json()
     assert data["account"]["phone"] == phone and "Велосипед горный" in {x["title"] for x in data["listings"]}
-    assert client.delete("/api/v1/profile/me", headers=auth).status_code == 204
+    assert client.delete("/api/v1/profile/me", headers=auth, params={"code": "0000"}).status_code == 400
+    assert client.post("/api/v1/profile/me/delete-code", headers=auth).status_code == 200
+    r = client.delete("/api/v1/profile/me", headers=auth, params={"code": "1234"})
+    assert r.status_code == 202 and r.json()["delete_after"]
     assert client.get("/api/v1/profile/me", headers=auth).status_code == 401  # all sessions ended
-    listing = repo.listing_by_id(created.json()["id"])
+    lid = created.json()["id"]
+    assert lid not in {x["id"] for x in client.get("/api/v1/search").json()}  # hidden while waiting
+
+    # signing in within 30 days cancels the deletion
+    client.post("/api/v1/auth/start", json={"phone": phone})
+    again = client.post("/api/v1/auth/verify", json={"phone": phone, "code": "1234"})
+    assert again.json()["restored"] is True and not again.json()["account"]["delete_after"]
+    assert lid in {x["id"] for x in client.get("/api/v1/search").json()}
+
+    # after 30 days the account is erased by the background loop
+    auth = {"Authorization": f"Bearer {again.json()['token']}"}
+    client.post("/api/v1/profile/me/delete-code", headers=auth)
+    client.delete("/api/v1/profile/me", headers=auth, params={"code": "1234"})
+    acc = repo.account_by_phone(phone)
+    from app.core import privacy
+    from app.core.db import AccountRow, SessionLocal, utcnow
+
+    with SessionLocal.begin() as s:
+        s.get(AccountRow, acc.id).delete_after = utcnow()
+    assert privacy.erase_due() == 1
+    listing = repo.listing_by_id(lid)
     assert listing.status.value == "archived" and listing.seller_name == "Удалённый пользователь"
     assert repo.account_by_phone(phone) is None  # the phone is free for a new sign-up

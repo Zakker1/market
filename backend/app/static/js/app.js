@@ -30,6 +30,25 @@
     addEventListener("scroll", onScroll, { passive: true });
   }
 
+  /* Help: filter questions as you type */
+  const helpForm = $("[data-help-search]");
+  if (helpForm) {
+    helpForm.addEventListener("submit", (e) => e.preventDefault());
+    $("input", helpForm).addEventListener("input", (e) => {
+      const words = e.target.value.toLowerCase().split(/\s+/).filter(Boolean);
+      let any = false;
+      $$("[data-help-sec]").forEach((sec) => {
+        let shown = 0;
+        $$("[data-help-q]", sec).forEach((q) => {
+          const ok = words.every((w) => q.textContent.toLowerCase().includes(w));
+          q.hidden = !ok; q.open = ok && words.length > 0; shown += ok;
+        });
+        sec.hidden = !shown; any ||= shown > 0;
+      });
+      $("[data-help-none]").hidden = any;
+    });
+  }
+
   /* Forms that apply on change (the region switch in the catalog) */
   $$("form[data-autosubmit]").forEach((f) => f.addEventListener("change", () => f.requestSubmit ? f.requestSubmit() : f.submit()));
 
@@ -330,12 +349,71 @@
       $("[data-price-label]", pf).textContent = dir === "buy" ? "Бюджет до, ₸" : dir === "exchange" ? "Доплата, ₸" : "Цена, ₸";
     };
     pf.addEventListener("change", sync);
+
+    /* Autosave (ADV-002): unfinished text stays in this browser until it is sent; "Сохранить черновик"
+       stores it on the server, so it is available on every device */
+    const DKEY = "sauda:postdraft", note = $("[data-draftnote]");
+    const fields = () => $$("input, select, textarea", pf).filter((f) => f.name && f.type !== "file" && f.type !== "hidden");
+    const snapshot = () => {
+      const out = {};
+      fields().forEach((f) => { if (f.type === "radio") { if (f.checked) out[f.name] = f.value; } else if (f.value) out[f.name] = f.value; });
+      return out;
+    };
+    const title = $('[name="title"]', pf), restored = {};
+    if (title && !title.value) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(DKEY) || "null");
+        if (saved && Object.keys(saved).length) {
+          fields().filter((f) => !f.name.startsWith("attr.")).forEach((f) => {
+            if (!(f.name in saved)) return;
+            if (f.type === "radio") f.checked = f.value === saved[f.name]; else f.value = saved[f.name];
+          });
+          Object.entries(saved).forEach(([k, v]) => { if (k.startsWith("attr.")) restored[k.slice(5)] = v; });
+          if (note) note.hidden = false;
+        }
+      } catch { /* a broken entry is ignored */ }
+    }
+    let timer = 0;
+    const save = () => { clearTimeout(timer); timer = setTimeout(() => { try { localStorage.setItem(DKEY, JSON.stringify(snapshot())); } catch { /* storage full or off */ } }, 400); };
+    pf.addEventListener("input", save);
+    pf.addEventListener("change", save);
+    pf.addEventListener("submit", () => { clearTimeout(timer); localStorage.removeItem(DKEY); });
+    $("[data-draft-clear]")?.addEventListener("click", () => { localStorage.removeItem(DKEY); location.reload(); });
+
+    /* Preview (ADV-001): the listing as buyers will see it, built from the form without sending it */
+    const dlg = $("[data-preview-dlg]");
+    const fmt = (v) => (v ? Number(v).toLocaleString("ru-RU").replace(/,/g, " ") + " ₸" : "Бесплатно");
+    $("[data-preview]", pf)?.addEventListener("click", () => {
+      if (!dlg || !pf.reportValidity()) return;
+      const val = (n) => ($(`[name="${n}"]`, pf)?.value || "").trim();
+      const dir = $('input[name="direction"]:checked', pf)?.value;
+      $("[data-pv-title]", dlg).textContent = val("title");
+      $("[data-pv-price]", dlg).textContent = (dir === "buy" ? "до " : "") + fmt(val("price"));
+      const catSel = $("[data-category]", pf);
+      $("[data-pv-meta]", dlg).textContent = [val("city"), catSel?.selectedOptions[0]?.textContent.trim()].filter(Boolean).join(" · ");
+      const specs = $("[data-pv-specs]", dlg);
+      specs.replaceChildren();
+      const chips = [$('[name="condition"]:checked', pf)?.nextElementSibling?.textContent || ""];
+      $$('[name^="attr."]', pf).forEach((f) => { if (f.value) chips.push(f.tagName === "SELECT" ? f.selectedOptions[0].textContent : f.value); });
+      chips.filter(Boolean).forEach((c) => specs.append(Object.assign(document.createElement("i"), { textContent: c })));
+      $("[data-pv-desc]", dlg).textContent = val("description");
+      const img = $("[data-pv-img]", dlg);
+      img.replaceChildren();
+      const file = $('input[type="file"]', pf)?.files?.[0];
+      if (file) img.append(Object.assign(document.createElement("img"), { src: URL.createObjectURL(file), alt: "" }));
+      else img.textContent = "Без фото";
+      dlg.showModal();
+    });
+    dlg?.addEventListener("click", (e) => {
+      if (e.target === dlg || e.target.closest("[data-preview-close]")) dlg.close();
+      if (e.target.closest("[data-preview-publish]")) { dlg.close(); pf.requestSubmit(); }
+    });
     sync();
 
     /* Characteristics of the chosen category: a select where the values are fixed, a text field otherwise */
     const cat = $("[data-category]", pf), box = $("[data-attrs]", pf), grid = $("[data-attrs-grid]", pf);
     const map = JSON.parse($("#attr-map")?.textContent || "{}");
-    const kept = JSON.parse($("#attr-values")?.textContent || "{}");
+    const kept = Object.assign(JSON.parse($("#attr-values")?.textContent || "{}"), restored);
     const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
     const build = () => {
       $$("input, select", grid).forEach((f) => { if (f.value) kept[f.name.slice(5)] = f.value; });

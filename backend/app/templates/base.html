@@ -16,7 +16,7 @@
   <link rel="preload" href="/static/fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/unbounded-cyrillic-800-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/fonts/fonts.css?v=1">
-  <link rel="stylesheet" href="/static/css/app.css?v=15">
+  <link rel="stylesheet" href="/static/css/app.css?v=21">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,16 +38,16 @@
       {{ icon("search") }}
       <input name="q" placeholder="{{ _("Поиск объявлений") }}" aria-label="{{ _("Поиск по объявлениям") }}" value="{{ filters.q if filters else '' }}">
     </form>
-    <nav class="top__nav" aria-label="{{ _("Основное меню") }}">
-      <a href="/catalog" class="{% if request.url.path == '/catalog' %}is-on{% endif %}">{{ icon("grid") }} {{ _("Каталог") }}</a>
-      <a href="/bot" class="{% if request.url.path == '/bot' %}is-on{% endif %}">{{ icon("magic") }} {{ _("Умный поиск") }}</a>
+    <nav class="top__nav{% if user %} top__nav--full{% endif %}" aria-label="{{ _("Основное меню") }}">
+      <a href="/catalog" title="{{ _("Каталог") }}" class="{% if request.url.path == '/catalog' %}is-on{% endif %}">{{ icon("grid") }} <span class="lbl">{{ _("Каталог") }}</span></a>
+      <a href="/bot" title="{{ _("Умный поиск") }}" class="{% if request.url.path == '/bot' %}is-on{% endif %}">{{ icon("magic") }} <span class="lbl">{{ _("Умный поиск") }}</span></a>
       {% if user %}
         {% if can(user, Perm.moderate) %}<a href="/moderation" class="{% if request.url.path == '/moderation' %}is-on{% endif %}">{{ _("Модерация") }}</a>{% endif %}
         {% if can(user, Perm.users_view) or can(user, Perm.audit_view) or can(user, Perm.categories_manage) %}<a href="/admin" class="{% if request.url.path == '/admin' %}is-on{% endif %}">{{ _("Админка") }}</a>{% endif %}
         <a href="/notifications" class="top__bell{% if request.url.path == '/notifications' %} is-on{% endif %}" aria-label="{{ _("Уведомления") }}{% if bell %}: {{ bell }} {{ _("новых") }}{% endif %}">{{ icon("bell") }}{% if bell %}<b class="count">{{ bell }}</b>{% endif %}</a>
         <a href="/favorites" class="{% if request.url.path == '/favorites' %}is-on{% endif %}" aria-label="{{ _("Избранное") }}">{{ icon("heart") }}</a>
-        <a href="/chats" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }} {{ _("Сообщения") }}{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</a>
-        <a href="/profile" class="top__user">{{ icon("user") }} {{ user.name or _("Профиль") }}</a>
+        <a href="/chats" title="{{ _("Сообщения") }}" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }} <span class="lbl">{{ _("Сообщения") }}</span>{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</a>
+        <a href="/profile" class="top__user" title="{{ user.name or _("Профиль") }}">{{ icon("user") }} <span class="lbl">{{ user.name or _("Профиль") }}</span></a>
       {% else %}
         <a href="/login">{{ _("Войти") }}</a>
       {% endif %}
@@ -57,6 +57,17 @@
 </header>
 
 <main id="main" tabindex="-1">
+{% if consent_docs and not request.url.path.startswith("/legal") %}
+<form class="consentbar" method="post" action="/consent" data-consent>
+  <input type="hidden" name="next" value="{{ request.url.path }}">
+  <p>{{ _("Пожалуйста, примите") }} {% for d in consent_docs %}<a href="/legal/{{ d }}">{{ legal_docs[d][0]|t|lower }}</a>{{ ", " if not loop.last }}{% endfor %}. {{ _("Без этого нельзя публиковать объявления.") }}</p>
+  <button class="btn btn--accent btn--sm">{{ _("Принимаю") }}</button>
+</form>
+{% endif %}
+{% set qp = request.query_params %}
+{% if qp.get("bye") or qp.get("paused") or qp.get("restored") %}
+<div class="notice" role="status">{% if qp.get("bye") %}{{ _("Удаление аккаунта запланировано через 30 дней. Если передумаете, просто войдите снова.") }}{% elif qp.get("paused") %}{{ _("Аккаунт приостановлен: объявления скрыты, поиски остановлены. Чтобы вернуться, войдите снова.") }}{% else %}{{ _("С возвращением! Аккаунт снова активен, объявления опять видны покупателям.") }}{% endif %}</div>
+{% endif %}
 {% block content %}{% endblock %}
 </main>
 
@@ -68,7 +79,8 @@
     </div>
     <div class="foot__cols">
       <div><h2 class="foot__h">{{ _("Разделы") }}</h2><a href="/catalog?direction=sale">{{ _("Продажа") }}</a><a href="/catalog?direction=buy">{{ _("Покупка") }}</a><a href="/catalog?direction=exchange">{{ _("Обмен") }}</a></div>
-      <div><h2 class="foot__h">{{ _("Сервис") }}</h2><a href="/bot">{{ _("Умный поиск") }}</a><a href="/post">{{ _("Подать объявление") }}</a><a href="/feedback">{{ _("Обратная связь") }}</a></div>
+      <div><h2 class="foot__h">{{ _("Сервис") }}</h2><a href="/bot">{{ _("Умный поиск") }}</a><a href="/post">{{ _("Подать объявление") }}</a><a href="/feedback">{{ _("Обратная связь") }}</a><a href="/help">{{ _("Справка") }}</a></div>
+      <div><h2 class="foot__h">{{ _("Документы") }}</h2>{% for key, (title, version) in legal_docs.items() %}<a href="/legal/{{ key }}">{{ title|t }}</a>{% endfor %}</div>
       <div><h2 class="foot__h">{{ _("Языки") }}</h2>{% for code, label in langs.items() %}<a href="/lang/{{ code }}?next={{ (request.url.path ~ ('?' ~ request.url.query if request.url.query else ''))|urlencode }}"{% if code == lang %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
     </div>
   </div>
@@ -88,6 +100,6 @@
 </nav>
 
 <button class="totop" type="button" data-totop aria-label="{{ _("Наверх") }}" hidden>{{ icon("arrow") }}</button>
-<script src="/static/js/app.js?v=7" defer></script>
+<script src="/static/js/app.js?v=9" defer></script>
 </body>
 </html>

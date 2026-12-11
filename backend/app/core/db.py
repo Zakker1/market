@@ -16,6 +16,7 @@ from sqlalchemy import (
     UniqueConstraint,
     create_engine,
     false,
+    func,
     text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
@@ -69,6 +70,11 @@ class AccountRow(Base):
     access_until: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)  # paid access end
     hide_since: Mapped[bool] = mapped_column(default=False, server_default=false())  # privacy (PROF-001)
     hide_sales: Mapped[bool] = mapped_column(default=False, server_default=false())
+    email_verified: Mapped[bool] = mapped_column(default=False, server_default=false())  # AUTH-004
+    # ТЗ 16: a deactivated account hides its listings and pauses its searches until the owner signs in again;
+    # deletion is scheduled 30 days ahead and can be cancelled by signing in before then
+    deactivated: Mapped[bool] = mapped_column(default=False, server_default=false())
+    delete_after: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
 
@@ -78,6 +84,28 @@ class SessionRow(Base):
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+    device: Mapped[str] = mapped_column(String(120), default="", server_default="")  # AUTH-005: "Chrome, Windows"
+    last_seen: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow, server_default=func.now())
+
+
+class ConsentRow(Base):
+    """Which version of a legal document a person accepted and when (ТЗ 16: history of consents)."""
+    __tablename__ = "consents"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    doc: Mapped[str] = mapped_column(String(20))
+    version: Mapped[str] = mapped_column(String(20))
+    at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+
+
+class ConfirmCodeRow(Base):
+    """One-time codes for changing the phone or email (AUTH-003/004). Key: purpose and account."""
+    __tablename__ = "confirm_codes"
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    target: Mapped[str] = mapped_column(String(120))  # the new phone or address the code was sent to
+    code_hash: Mapped[str] = mapped_column(String(64))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    expires_at: Mapped[datetime] = mapped_column(UtcDateTime())
 
 
 class SmsCodeRow(Base):
@@ -213,6 +241,10 @@ class ConversationRow(Base):
     peer_id: Mapped[str] = mapped_column(String(36), index=True)   # who started the dialog
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
     last_message_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True, index=True)
+    # CHAT-002/003: each side may mute notifications until a time (year 9999 = for good); either side may close it
+    owner_muted_until: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    peer_muted_until: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    closed_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
 
 class MessageRow(Base):
@@ -223,6 +255,8 @@ class MessageRow(Base):
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
     read_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    edited_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)  # CHAT-002, within 15 minutes
+    deleted: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class UserBlockRow(Base):

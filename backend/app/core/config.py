@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     media_dir: str = "./media"
     max_photo_mb: int = 10
     max_photos: int = 10
+    daily_publications: int = 5  # ADV-001: publications per account in 24 hours (preliminary, ТЗ section 18)
     s3_endpoint: str = ""
     s3_region: str = "us-east-1"
     s3_bucket: str = "sauda-media"

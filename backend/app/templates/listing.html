@@ -25,6 +25,9 @@
   {% if listing.status.value in ("sold", "archived") and not is_owner %}
   <div class="toast toast--muted reveal">{{ _("Объявление") }} {{ _("продано") if listing.status.value == "sold" else _("в архиве") }} {{ _("и больше не доступно для покупки.") }}</div>
   {% endif %}
+  {% if request.query_params.get("draft") %}
+  <div class="toast reveal">{{ icon("check") }} {{ _("Черновик сохранён. Его видите только вы; опубликовать можно ниже или в профиле, во вкладке «Черновик».") }}</div>
+  {% endif %}
   {% if request.query_params.get("new") %}
   <div class="toast reveal">{{ icon("check") }} {{ _("Объявление опубликовано. После модерации оно появится в поиске бота.") }}
     {% if request.query_params.get("skipped") %}{{ _("Часть фото не подошла по формату или размеру.") }}{% endif %}</div>
@@ -208,7 +211,7 @@
         <h2>{{ _("История цены") }}</h2>
         <ol class="history">
           {% for p in listing.price_history|reverse %}
-          <li><span>{{ p.changed_at.strftime("%d.%m.%Y") }}</span><b>{{ p.price|money }}</b>{% if loop.first and listing.price_history|length > 1 %}<em>{{ _("текущая") }}</em>{% endif %}</li>
+          <li><span>{{ p.changed_at|local("%d.%m.%Y") }}</span><b>{{ p.price|money }}</b>{% if loop.first and listing.price_history|length > 1 %}<em>{{ _("текущая") }}</em>{% endif %}</li>
           {% endfor %}
         </ol>
       </section>

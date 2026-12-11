@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon with context %}
+{% block title %}{{ _("Справка") }} · {{ app_name }}{% endblock %}
+{% block description %}{{ _("Ответы на частые вопросы о Sauda: подача объявлений, умный поиск, оплата, безопасность сделок.") }}{% endblock %}
+{% block content %}
+<div class="wrap wrap--narrow help">
+  <h1>{{ _("Справка") }}</h1>
+  <p class="muted">{{ _("Ответы на частые вопросы. Не нашли ответ — напишите нам.") }}</p>
+  <form class="help__search" role="search" data-help-search><label class="picker__search">{{ icon("search") }}<input type="search" placeholder="{{ _("Поиск по справке") }}" aria-label="{{ _("Поиск по справке") }}"></label></form>
+  {% for section, items in faq %}
+  <section class="help__sec" data-help-sec>
+    <h2>{{ section|t }}</h2>
+    {% for q, a in items %}
+    <details class="help__q" data-help-q><summary>{{ q|t }}</summary><p>{{ a|t }}</p></details>
+    {% endfor %}
+  </section>
+  {% endfor %}
+  <p class="help__none muted" data-help-none hidden>{{ _("Ничего не нашлось. Спросите нас напрямую.") }}</p>
+  <div class="help__contact">
+    <div><h2>{{ _("Нужна помощь?") }}</h2><p>{{ _("Опишите вопрос, и поддержка ответит в уведомлениях и на email.") }}</p></div>
+    <a class="btn btn--accent" href="/feedback">{{ icon("chat") }} {{ _("Написать в поддержку") }}</a>
+  </div>
+  <nav class="legal__nav" aria-label="{{ _("Документы") }}">{% for key, (title, version) in legal_docs.items() %}<a href="/legal/{{ key }}" class="chip">{{ title|t }}</a>{% endfor %}</nav>
+</div>
+{% endblock %}

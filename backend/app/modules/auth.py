@@ -5,18 +5,20 @@ Otherwise a random code goes out through the SMS provider (core/channels.py).
 """
 from __future__ import annotations
 
+import logging
 import re
 import secrets
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, field_validator
 
-from ..core import channels, repo
+from ..core import channels, legal, privacy, repo
 from ..core.config import settings
 from ..core.models import Account
 from ..core.ratelimit import client_ip, sms_limiter
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+log = logging.getLogger("sauda.auth")
 
 PHONE_RE = re.compile(r"^\+7\d{10}$")
 
@@ -42,11 +44,13 @@ class StartIn(BaseModel):
 
 class VerifyIn(StartIn):
     code: str
+    accept_terms: bool = False  # the person accepted the current terms, privacy policy and rules (ТЗ 16)
 
 
 class TokenOut(BaseModel):
     token: str
     account: Account
+    restored: bool = False  # this sign-in cancelled a deactivation or a scheduled deletion
 
 
 @router.post("/start")
@@ -67,14 +71,48 @@ def start(body: StartIn, request: Request):
     return {"sent": True, "phone": body.phone}
 
 
+def device_name(user_agent: str) -> str:
+    """A readable device label from the User-Agent, e.g. "Chrome, Windows" or "Sauda, Android"."""
+    ua = user_agent or ""
+    browser = next((name for key, name in (("Sauda", "Приложение Sauda"), ("Dart", "Приложение Sauda"),
+                                           ("Edg/", "Edge"), ("OPR/", "Opera"), ("YaBrowser", "Яндекс Браузер"),
+                                           ("Firefox/", "Firefox"), ("Chrome/", "Chrome"), ("Safari/", "Safari"))
+                    if key in ua), "Браузер")
+    system = next((name for key, name in (("Android", "Android"), ("iPhone", "iPhone"), ("iPad", "iPad"),
+                                          ("Windows", "Windows"), ("Mac OS", "macOS"), ("Linux", "Linux")) if key in ua),
+                  "")
+    return f"{browser}, {system}" if system else browser
+
+
+def open_session(account: Account, user_agent: str) -> str:
+    """Session for a confirmed sign-in; a letter goes to a confirmed email when the device is new (AUTH-005)."""
+    device = device_name(user_agent)
+    token = repo.create_session(account.id, device)
+    if account.email_verified and repo.is_new_device(account.id, device):
+        try:
+            channels.email.send(account.email, f"Вход в {settings.app_name} с нового устройства",
+                                f"В ваш аккаунт вошли: {device}. Если это были не вы, завершите сеанс в разделе "
+                                "«Безопасность» профиля и смените номер.")
+        except Exception:  # noqa: BLE001 - the letter is a courtesy; sign-in must not fail because mail is down
+            log.warning("new-device email failed for %s", account.id)
+    return token
+
+
 @router.post("/verify", response_model=TokenOut)
-def verify(body: VerifyIn):
+def verify(body: VerifyIn, request: Request):
     if not repo.check_sms_code(body.phone, body.code.strip()):
         raise HTTPException(400, "Неверный или просроченный код")
     account = repo.get_or_create_account(body.phone)
     if account.blocked:
         raise HTTPException(403, "Аккаунт заблокирован. Обратитесь в поддержку.")
-    return TokenOut(token=repo.create_session(account.id), account=account)
+    if body.accept_terms:
+        legal.accept(account.id, legal.missing(account.id))
+    restored = privacy.reactivate(account.id)  # signing in cancels deactivation and a scheduled deletion
+    if restored:
+        account = repo.account_by_id(account.id)
+        repo.audit(account.id, "account.reactivate", "account", account.id)
+    return TokenOut(token=open_session(account, request.headers.get("user-agent", "")), account=account,
+                    restored=restored)
 
 
 def current_account(authorization: str = Header(default="")) -> Account:
