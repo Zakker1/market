@@ -955,3 +955,27 @@ def test_nlp_quality_on_labeled_set():
     for group in ("ru", "kk", "mixed"):
         for field, accuracy in result[group].items():
             assert accuracy >= 0.9, (group, field, accuracy)
+
+
+def test_compare_up_to_five_without_guessing():
+    seller = login_as("+77010000095")
+    from app.core.db import ListingRow, SessionLocal
+
+    a = _post(seller, title="Сравнение A", price=100000)
+    b = _post(seller, title="Сравнение B", price=90000)
+    with SessionLocal.begin() as s:  # characteristics come from the category form, set directly here
+        s.get(ListingRow, a["id"]).attributes = {"Память": "128 ГБ"}
+        s.get(ListingRow, b["id"]).attributes = {"Цвет": "синий"}
+    r = client.get(f"{API}/compare", params={"ids": f"{a['id']},{b['id']},{a['id']}"})
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert len(data["columns"]) == 2
+    assert [c["cheapest"] for c in data["columns"]] == [False, True]
+    rows = {row["label"]: row for row in data["rows"]}
+    assert rows["Память"]["values"] == ["128 ГБ", "не указано"]  # unknown stays unknown
+    assert rows["Город"]["differs"] is False
+    assert client.get(f"{API}/compare", params={"ids": a["id"]}).status_code == 422
+    six = ",".join(_post(seller)["id"] for _ in range(6))
+    assert len(client.get(f"{API}/compare", params={"ids": six}).json()["columns"]) == 5
+    page = client.get("/compare", params={"ids": f"{a['id']},{b['id']}"}).text
+    assert "самая низкая цена" in page and "не указано" in page

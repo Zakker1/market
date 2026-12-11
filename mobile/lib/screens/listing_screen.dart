@@ -4,6 +4,7 @@ import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'chat_screen.dart';
+import 'compare_screen.dart';
 import 'favorites_screen.dart';
 import 'seller_screen.dart';
 
@@ -134,6 +135,7 @@ class ListingScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: Row(children: [
             FavoriteButtons(listing: x),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: CompareButton(listing: x)),
             const SizedBox(width: 12),
             Expanded(
               child: FilledButton.icon(

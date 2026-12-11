@@ -20,6 +20,7 @@ from ..core.rbac import ROLE_NAMES, Perm, can
 from ..modules import admin as adm
 from ..modules import auth, bot
 from ..modules import chat as ch
+from ..modules import compare as cmp
 from ..modules import favorites as fav_mod
 from ..modules import listings as lst
 from ..modules import moderation as mod
@@ -812,3 +813,12 @@ def hide_listing(request: Request, listing_id: str, back: str = Form("/tasks"), 
         return user
     tk.set_hidden(user, listing_id, hidden == "1")
     return RedirectResponse(_safe(back), status_code=303)
+
+
+@router.get("/compare", response_class=HTMLResponse)
+def compare_page(request: Request, ids: str = ""):
+    try:
+        data = cmp.compare(ids.split(","), user_of(request))
+    except HTTPException as exc:
+        return render(request, "compare.html", data=None, error=exc.detail)
+    return render(request, "compare.html", data=data, error="")

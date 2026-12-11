@@ -19,6 +19,7 @@ from .modules import (
     bot,
     catalog,
     chat,
+    compare,
     favorites,
     listings,
     moderation,
@@ -53,7 +54,7 @@ if settings.environment == "development":
                        allow_methods=["*"], allow_headers=["*"])
 
 for module in (auth, profile, catalog, listings, search, bot, moderation, admin, chat, notifications, favorites, payments,
-               reputation, tasks):
+               reputation, tasks, compare):
     app.include_router(module.router, prefix=settings.api_prefix)
 
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")

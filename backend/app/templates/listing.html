@@ -104,6 +104,7 @@
             <button class="btn btn--soft btn--block{% if listing.id in fav_ids %} is-on{% endif %}" type="button" data-fav="{{ listing.id }}" aria-pressed="{{ 'true' if listing.id in fav_ids else 'false' }}">{{ icon("heart") }} <span>{{ "В избранном" if listing.id in fav_ids else "В избранное" }}</span></button>
             <button class="btn btn--soft btn--block{% if watching %} is-on{% endif %}" type="button" data-watch="{{ listing.id }}" aria-pressed="{{ 'true' if watching else 'false' }}">{{ icon("bell") }} <span>{{ "Слежу за ценой" if watching else "Следить за ценой" }}</span></button>
           </div>
+          <button class="btn btn--soft btn--block" type="button" data-compare="{{ listing.id }}" aria-pressed="false">{{ icon("check") }} <span>Сравнить</span></button>
           {% if user and can(user, Perm.listings_manage) and listing.status.value != "archived" %}
           <details class="report">
             <summary>Снять объявление (сотрудник)</summary>

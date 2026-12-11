@@ -481,6 +481,9 @@ class Api {
 
   Future<void> hideFromSearches(String listingId) async => _send('PUT', '/tasks/hidden/$listingId');
 
+  Future<Map<String, dynamic>> compare(List<String> ids) async =>
+      Map<String, dynamic>.from(await _send('GET', '/compare?ids=${Uri.encodeQueryComponent(ids.join(','))}'));
+
   Future<List<Listing>> myListings() async =>
       [for (final j in await _send('GET', '/profile/me/listings') as List) Listing.fromJson(j)];
 

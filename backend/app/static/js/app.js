@@ -158,9 +158,49 @@
   document.addEventListener("click", (e) => {
     const fav = e.target.closest("[data-fav], [data-watch]");
     if (fav) { e.preventDefault(); toggleFav(fav); }
+    const cmpBtn = e.target.closest("[data-compare]");
+    if (cmpBtn) { e.preventDefault(); toggleCompare(cmpBtn.dataset.compare); }
+    if (e.target.closest("[data-compare-clear]")) { saveCompare([]); location.href = "/"; }
     const soon = e.target.closest("[data-soon]");
     if (soon) { e.preventDefault(); toast("Эта функция появится на следующем этапе"); }
   });
+
+  /* Comparison: up to five listings kept in this browser */
+  const CMP_KEY = "sauda:compare";
+  function loadCompare() {
+    try { return JSON.parse(localStorage.getItem(CMP_KEY)) || []; } catch { return []; }
+  }
+  function saveCompare(ids) {
+    localStorage.setItem(CMP_KEY, JSON.stringify(ids));
+    renderCompare();
+  }
+  function toggleCompare(id) {
+    let ids = loadCompare();
+    if (ids.includes(id)) ids = ids.filter((x) => x !== id);
+    else if (ids.length >= 5) { toast("Сравнить можно до пяти объявлений"); return; }
+    else ids.push(id);
+    saveCompare(ids);
+  }
+  function renderCompare() {
+    const ids = loadCompare();
+    $$("[data-compare]").forEach((b) => {
+      const on = ids.includes(b.dataset.compare);
+      b.classList.toggle("is-on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      const label = b.querySelector("span");
+      if (label) label.textContent = on ? "В сравнении" : "Сравнить";
+    });
+    let bar = $(".cmpbar");
+    if (ids.length < 1 || location.pathname === "/compare") { if (bar) bar.remove(); return; }
+    if (!bar) {
+      bar = document.createElement("a");
+      bar.className = "cmpbar";
+      document.body.append(bar);
+    }
+    bar.href = "/compare?ids=" + encodeURIComponent(ids.join(","));
+    bar.textContent = ids.length < 2 ? "В сравнении 1, добавьте ещё" : `Сравнить (${ids.length})`;
+  }
+  renderCompare();
 
   /* Catalog filters drawer on phones */
   const drawer = $("[data-drawer]");

@@ -571,6 +571,15 @@ a.panel.seller:hover { box-shadow: var(--shadow-lg); }
 .task__bar details[open] { flex-basis: 100%; }
 .tres { display: flex; align-items: center; gap: 12px; }
 .tres .mitem { flex: 1; min-width: 0; }
+.cmp { overflow-x: auto; margin: 12px 0 32px; background: var(--card, #fff); border-radius: var(--radius); box-shadow: var(--shadow); }
+.cmp__row { display: grid; grid-template-columns: 160px repeat(var(--n), minmax(170px, 1fr)); gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); align-items: start; min-width: calc(160px + var(--n) * 182px); }
+.cmp__row--head { border-top: 0; }
+.cmp__row--diff { background: rgba(56, 132, 255, .05); }
+.cmp__label { color: var(--muted); font-size: 13px; }
+.cmp__item { display: grid; gap: 6px; color: inherit; text-decoration: none; }
+.cmp__item .thumb { aspect-ratio: 4/3; border-radius: var(--radius-sm); }
+.cmpbar { position: fixed; right: 18px; bottom: 86px; z-index: 40; padding: 12px 18px; border-radius: 99px; background: var(--ink, #10223a); color: #fff; font-weight: 700; text-decoration: none; box-shadow: var(--shadow-lg); }
+@media (min-width: 900px) { .cmpbar { bottom: 24px; } }
 .access { display: grid; gap: 16px; padding-bottom: 32px; }
 .access__status h2 { display: flex; gap: 8px; align-items: center; }
 .access__plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
