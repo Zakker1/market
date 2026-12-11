@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/card.html" import icon with context %}
-{% block title %}Вход · {{ app_name }}{% endblock %}
+{% block title %}{{ _("Вход") }} · {{ app_name }}{% endblock %}
 {% block body_class %}page-auth{% endblock %}
 {% block content %}
 <section class="auth">
@@ -9,23 +9,23 @@
     <svg class="auth__logo" aria-hidden="true"><use href="#i-logo"/></svg>
     <input type="hidden" name="next" value="{{ next }}">
     {% if step == "phone" %}
-      <h1>Вход и регистрация</h1>
-      <p class="muted">Отправим код в SMS. Пароль не нужен.</p>
-      <label class="field"><span>Номер телефона</span>
+      <h1>{{ _("Вход и регистрация") }}</h1>
+      <p class="muted">{{ _("Отправим код в SMS. Пароль не нужен.") }}</p>
+      <label class="field"><span>{{ _("Номер телефона") }}</span>
         <input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __" value="{{ phone }}" required data-phone>
       </label>
     {% else %}
-      <h1>Введите код</h1>
-      <p class="muted">Код отправлен на {{ phone }}. <a href="/login?next={{ next|urlencode }}">Изменить номер</a></p>
+      <h1>{{ _("Введите код") }}</h1>
+      <p class="muted">{{ _("Код отправлен на") }} {{ phone }}. <a href="/login?next={{ next|urlencode }}">{{ _("Изменить номер") }}</a></p>
       <input type="hidden" name="phone" value="{{ phone }}">
-      <label class="field"><span>Код из SMS</span>
+      <label class="field"><span>{{ _("Код из SMS") }}</span>
         <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="otp" required autofocus>
       </label>
-      {% if dev_code %}<p class="hint">{{ icon("spark") }} Режим разработки: SMS не отправляется, код {{ dev_code }}</p>{% endif %}
+      {% if dev_code %}<p class="hint">{{ icon("spark") }} {{ _("Режим разработки: SMS не отправляется, код") }} {{ dev_code }}</p>{% endif %}
     {% endif %}
     {% if error %}<div class="alert">{{ error }}</div>{% endif %}
-    <button class="btn btn--accent btn--lg btn--block" type="submit">{{ "Получить код" if step == "phone" else "Войти" }}</button>
-    <p class="fine">Продолжая, вы принимаете условия использования и политику конфиденциальности.</p>
+    <button class="btn btn--accent btn--lg btn--block" type="submit">{{ _("Получить код") if step == "phone" else _("Войти") }}</button>
+    <p class="fine">{{ _("Продолжая, вы принимаете условия использования и политику конфиденциальности.") }}</p>
   </form>
 </section>
 {% endblock %}

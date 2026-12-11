@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Страница не найдена · {{ app_name }}{% endblock %}
+{% block title %}{{ _("Страница не найдена") }} · {{ app_name }}{% endblock %}
 {% block content %}
 <div class="wrap wrap--narrow">
   <div class="empty empty--page">
     <span class="nf">404</span>
-    <h1>Такой страницы нет</h1>
-    <p>Возможно, объявление снято с публикации. Зато бот умеет искать похожие.</p>
-    <a class="btn btn--primary" href="/catalog">В каталог</a>
+    <h1>{{ _("Такой страницы нет") }}</h1>
+    <p>{{ _("Возможно, объявление снято с публикации. Зато бот умеет искать похожие.") }}</p>
+    <a class="btn btn--primary" href="/catalog">{{ _("В каталог") }}</a>
   </div>
 </div>
 {% endblock %}

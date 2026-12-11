@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 {% from "partials/card.html" import icon, thumb with context %}
-{% block title %}Сравнение · {{ app_name }}{% endblock %}
+{% block title %}{{ _("Сравнение") }} · {{ app_name }}{% endblock %}
 {% block content %}
 <div class="wrap">
-  <div class="section__head"><h1>Сравнение</h1>{% if data %}<button class="btn btn--soft btn--sm" type="button" data-compare-clear>Очистить</button>{% endif %}</div>
+  <div class="section__head"><h1>{{ _("Сравнение") }}</h1>{% if data %}<button class="btn btn--soft btn--sm" type="button" data-compare-clear>{{ _("Очистить") }}</button>{% endif %}</div>
   {% if not data %}
-  <div class="empty"><span class="empty__ic">{{ icon("search") }}</span><h2>{{ error }}</h2><p>Нажмите «Сравнить» на странице объявления. Можно выбрать до пяти.</p></div>
+  <div class="empty"><span class="empty__ic">{{ icon("search") }}</span><h2>{{ error }}</h2><p>{{ _("Нажмите «Сравнить» на странице объявления. Можно выбрать до пяти.") }}</p></div>
   {% else %}
-  <p class="muted small">Показано только то, что указали продавцы. Система не выбирает лучший вариант за вас.</p>
+  <p class="muted small">{{ _("Показано только то, что указали продавцы. Система не выбирает лучший вариант за вас.") }}</p>
   <div class="cmp" style="--n:{{ data.columns|length }}">
     <div class="cmp__row cmp__row--head"><span></span>
       {% for c in data.columns %}
       <a class="cmp__item" href="/listing/{{ c.listing.id }}">{{ thumb(c.listing) }}<b>{{ c.listing.title }}</b>
-        {% if c.cheapest %}<span class="pill">самая низкая цена</span>{% endif %}</a>
+        {% if c.cheapest %}<span class="pill">{{ _("самая низкая цена") }}</span>{% endif %}</a>
       {% endfor %}
     </div>
     {% for r in data.rows %}

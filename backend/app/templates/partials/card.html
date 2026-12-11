@@ -19,18 +19,18 @@
   {{ thumb(item) }}
   <span class="badge badge--{{ item.direction.value }}">{{ directions[item.direction][0] }}</span>
   {% if item.status.value != "active" %}<span class="card__status status--{{ item.status.value }}">{{ status_names[item.status.value] }}</span>{% endif %}
-  <button class="card__fav{% if fav_ids and item.id in fav_ids %} is-on{% endif %}" type="button" aria-label="В избранное" aria-pressed="{{ 'true' if fav_ids and item.id in fav_ids else 'false' }}" data-fav="{{ item.id }}">{{ icon("heart") }}</button>
+  <button class="card__fav{% if fav_ids and item.id in fav_ids %} is-on{% endif %}" type="button" aria-label="{{ _("В избранное") }}" aria-pressed="{{ 'true' if fav_ids and item.id in fav_ids else 'false' }}" data-fav="{{ item.id }}">{{ icon("heart") }}</button>
   <div class="card__body">
     <div class="card__price">
-      {% if item.direction.value == "exchange" %}Обмен{% elif item.direction.value == "buy" %}до {{ item.price|money }}{% else %}{{ item.price|money }}{% endif %}
-      {% if item.price_history|length > 1 and item.price_history[-1].price < item.price_history[0].price %}<span class="drop">↓ цена снижена</span>{% endif %}
+      {% if item.direction.value == "exchange" %}{{ _("Обмен") }}{% elif item.direction.value == "buy" %}{{ _("до") }} {{ item.price|money }}{% else %}{{ item.price|money }}{% endif %}
+      {% if item.price_history|length > 1 and item.price_history[-1].price < item.price_history[0].price %}<span class="drop">{{ _("↓ цена снижена") }}</span>{% endif %}
     </div>
     <div class="card__title">{{ item.title }}</div>
     <div class="card__meta">
       <span>{{ icon("pin") }}{{ item.city }}</span>
       <span>{{ item.created_at|ago }}</span>
     </div>
-    {% if item.quantity > 1 %}<div class="card__qty">{{ item.quantity }} шт.</div>{% endif %}
+    {% if item.quantity > 1 %}<div class="card__qty">{{ item.quantity }} {{ _("шт.") }}</div>{% endif %}
   </div>
 </a>
 {%- endmacro %}

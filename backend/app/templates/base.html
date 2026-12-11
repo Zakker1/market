@@ -1,10 +1,10 @@
 {% from "partials/card.html" import icon with context %}<!DOCTYPE html>
-<html lang="ru">
+<html lang="{{ lang }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b1530">
-  <title>{% block title %}{{ app_name }}: покупка, продажа и обмен в Казахстане{% endblock %}</title>
+  <title>{% block title %}{{ app_name }}{{ _(": покупка, продажа и обмен в Казахстане") }}{% endblock %}</title>
   <meta name="description" content="Маркетплейс объявлений с умным поиском: продавайте, покупайте и меняйте товары по всему Казахстану.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,7 +14,7 @@
 </head>
 <body class="{% block body_class %}{% endblock %}">
 {% include "partials/icons.html" %}
-<a class="skip" href="#main">К содержимому</a>
+<a class="skip" href="#main">{{ _("К содержимому") }}</a>
 
 <header class="top" data-top>
   <div class="wrap top__in">
@@ -24,22 +24,22 @@
     </a>
     <form class="top__search" action="/catalog" role="search">
       {{ icon("search") }}
-      <input name="q" placeholder="Что ищете? Например, iPhone 15" aria-label="Поиск по объявлениям" value="{{ filters.q if filters else '' }}">
+      <input name="q" placeholder="{{ _("Что ищете? Например, iPhone 15") }}" aria-label="{{ _("Поиск по объявлениям") }}" value="{{ filters.q if filters else '' }}">
     </form>
-    <nav class="top__nav" aria-label="Основное меню">
-      <a href="/catalog" class="{% if request.url.path == '/catalog' %}is-on{% endif %}">Каталог</a>
-      <a href="/bot" class="{% if request.url.path == '/bot' %}is-on{% endif %}">{{ icon("bot") }} Умный поиск</a>
+    <nav class="top__nav" aria-label="{{ _("Основное меню") }}">
+      <a href="/catalog" class="{% if request.url.path == '/catalog' %}is-on{% endif %}">{{ _("Каталог") }}</a>
+      <a href="/bot" class="{% if request.url.path == '/bot' %}is-on{% endif %}">{{ icon("bot") }} {{ _("Умный поиск") }}</a>
       {% if user %}
-        {% if can(user, Perm.moderate) %}<a href="/moderation" class="{% if request.url.path == '/moderation' %}is-on{% endif %}">Модерация</a>{% endif %}
-        {% if can(user, Perm.users_view) or can(user, Perm.audit_view) or can(user, Perm.categories_manage) %}<a href="/admin" class="{% if request.url.path == '/admin' %}is-on{% endif %}">Админка</a>{% endif %}
-        <a href="/notifications" class="top__bell{% if request.url.path == '/notifications' %} is-on{% endif %}" aria-label="Уведомления{% if bell %}: {{ bell }} новых{% endif %}">{{ icon("bell") }}{% if bell %}<b class="count">{{ bell }}</b>{% endif %}</a>
-        <a href="/favorites" class="{% if request.url.path == '/favorites' %}is-on{% endif %}" aria-label="Избранное">{{ icon("heart") }}</a>
-        <a href="/chats" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }} Сообщения{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</a>
-        <a href="/profile" class="top__user">{{ icon("user") }} {{ user.name or "Профиль" }}</a>
+        {% if can(user, Perm.moderate) %}<a href="/moderation" class="{% if request.url.path == '/moderation' %}is-on{% endif %}">{{ _("Модерация") }}</a>{% endif %}
+        {% if can(user, Perm.users_view) or can(user, Perm.audit_view) or can(user, Perm.categories_manage) %}<a href="/admin" class="{% if request.url.path == '/admin' %}is-on{% endif %}">{{ _("Админка") }}</a>{% endif %}
+        <a href="/notifications" class="top__bell{% if request.url.path == '/notifications' %} is-on{% endif %}" aria-label="{{ _("Уведомления") }}{% if bell %}: {{ bell }} {{ _("новых") }}{% endif %}">{{ icon("bell") }}{% if bell %}<b class="count">{{ bell }}</b>{% endif %}</a>
+        <a href="/favorites" class="{% if request.url.path == '/favorites' %}is-on{% endif %}" aria-label="{{ _("Избранное") }}">{{ icon("heart") }}</a>
+        <a href="/chats" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }} {{ _("Сообщения") }}{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</a>
+        <a href="/profile" class="top__user">{{ icon("user") }} {{ user.name or _("Профиль") }}</a>
       {% else %}
-        <a href="/login">Войти</a>
+        <a href="/login">{{ _("Войти") }}</a>
       {% endif %}
-      <a class="btn btn--accent" href="/post">{{ icon("plus") }} Подать объявление</a>
+      <a class="btn btn--accent" href="/post">{{ icon("plus") }} {{ _("Подать объявление") }}</a>
     </nav>
   </div>
 </header>
@@ -52,27 +52,27 @@
   <div class="wrap foot__in">
     <div>
       <a class="logo logo--light" href="/"><svg class="logo__mark" aria-hidden="true"><use href="#i-logo"/></svg><span>{{ app_name }}</span></a>
-      <p class="foot__tag">Покупайте, продавайте и меняйтесь по всему Казахстану. Выдачу нельзя купить: только релевантность и честные параметры.</p>
+      <p class="foot__tag">{{ _("Покупайте, продавайте и меняйтесь по всему Казахстану. Выдачу нельзя купить: только релевантность и честные параметры.") }}</p>
     </div>
     <div class="foot__cols">
-      <div><h4>Разделы</h4><a href="/catalog?direction=sale">Продажа</a><a href="/catalog?direction=buy">Покупка</a><a href="/catalog?direction=exchange">Обмен</a></div>
-      <div><h4>Сервис</h4><a href="/bot">Умный поиск</a><a href="/post">Подать объявление</a><a href="/docs">API</a></div>
-      <div><h4>Языки</h4><span>Русский</span><span>Қазақ тілі (скоро)</span></div>
+      <div><h4>{{ _("Разделы") }}</h4><a href="/catalog?direction=sale">{{ _("Продажа") }}</a><a href="/catalog?direction=buy">{{ _("Покупка") }}</a><a href="/catalog?direction=exchange">{{ _("Обмен") }}</a></div>
+      <div><h4>{{ _("Сервис") }}</h4><a href="/bot">{{ _("Умный поиск") }}</a><a href="/post">{{ _("Подать объявление") }}</a><a href="/docs">API</a></div>
+      <div><h4>{{ _("Языки") }}</h4>{% for code, label in langs.items() %}<a href="/lang/{{ code }}?next={{ (request.url.path ~ ('?' ~ request.url.query if request.url.query else ''))|urlencode }}"{% if code == lang %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
     </div>
   </div>
-  <div class="wrap foot__bottom">© 2026 {{ app_name }}. Рабочее название, демо-данные.</div>
+  <div class="wrap foot__bottom">© 2026 {{ app_name }}{{ _(". Рабочее название, демо-данные.") }}</div>
 </footer>
 
-<nav class="tabbar" aria-label="Мобильное меню">
-  <a href="/" class="{% if request.url.path == '/' %}is-on{% endif %}">{{ icon("home") }}<span>Главная</span></a>
-  <a href="/catalog" class="{% if request.url.path == '/catalog' %}is-on{% endif %}">{{ icon("grid") }}<span>Каталог</span></a>
-  <a href="/post" class="tabbar__add" aria-label="Подать объявление">{{ icon("plus") }}</a>
+<nav class="tabbar" aria-label="{{ _("Мобильное меню") }}">
+  <a href="/" class="{% if request.url.path == '/' %}is-on{% endif %}">{{ icon("home") }}<span>{{ _("Главная") }}</span></a>
+  <a href="/catalog" class="{% if request.url.path == '/catalog' %}is-on{% endif %}">{{ icon("grid") }}<span>{{ _("Каталог") }}</span></a>
+  <a href="/post" class="tabbar__add" aria-label="{{ _("Подать объявление") }}">{{ icon("plus") }}</a>
   {% if user %}
-  <a href="/chats" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }}<span>Чаты{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</span></a>
+  <a href="/chats" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }}<span>{{ _("Чаты") }}{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</span></a>
   {% else %}
-  <a href="/bot" class="{% if request.url.path == '/bot' %}is-on{% endif %}">{{ icon("bot") }}<span>Бот</span></a>
+  <a href="/bot" class="{% if request.url.path == '/bot' %}is-on{% endif %}">{{ icon("bot") }}<span>{{ _("Бот") }}</span></a>
   {% endif %}
-  <a href="{{ '/profile' if user else '/login' }}" class="{% if request.url.path in ['/profile','/login','/notifications'] %}is-on{% endif %}">{{ icon("user") }}<span>Профиль{% if bell %} <b class="count">{{ bell }}</b>{% endif %}</span></a>
+  <a href="{{ '/profile' if user else '/login' }}" class="{% if request.url.path in ['/profile','/login','/notifications'] %}is-on{% endif %}">{{ icon("user") }}<span>{{ _("Профиль") }}{% if bell %} <b class="count">{{ bell }}</b>{% endif %}</span></a>
 </nav>
 
 <script src="/static/js/app.js?v=1" defer></script>

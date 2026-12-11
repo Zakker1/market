@@ -1,16 +1,16 @@
 {% extends "base.html" %}
 {% from "partials/card.html" import icon, thumb with context %}
-{% block title %}Умный поиск · {{ app_name }}{% endblock %}
+{% block title %}{{ _("Умный поиск") }} · {{ app_name }}{% endblock %}
 {% block body_class %}page-bot{% endblock %}
 {% block content %}
 <section class="bothero">
   <div class="hero__bg" aria-hidden="true"><span class="blob blob--1"></span><span class="blob blob--2"></span><span class="hero__grid"></span></div>
   <div class="wrap wrap--narrow bothero__in">
-    <span class="pill pill--glass rise" style="--d:0">{{ icon("bot") }} Умный поиск</span>
-    <h1 class="rise" style="--d:1">Опишите, что нужно, а бот найдёт</h1>
+    <span class="pill pill--glass rise" style="--d:0">{{ icon("bot") }} {{ _("Умный поиск") }}</span>
+    <h1 class="rise" style="--d:1">{{ _("Опишите, что нужно, а бот найдёт") }}</h1>
     <form class="botform rise" style="--d:2" action="/bot">
-      <textarea name="q" rows="2" placeholder="Например: куплю 15 ноутбуков ThinkPad до 2,7 млн в Алматы" aria-label="Запрос" required>{{ q }}</textarea>
-      <button class="btn btn--accent btn--lg" type="submit">{{ icon("spark") }} Найти</button>
+      <textarea name="q" rows="2" placeholder="{{ _("Например: куплю 15 ноутбуков ThinkPad до 2,7 млн в Алматы") }}" aria-label="{{ _("Запрос") }}" required>{{ q }}</textarea>
+      <button class="btn btn--accent btn--lg" type="submit">{{ icon("spark") }} {{ _("Найти") }}</button>
     </form>
     <div class="examples rise" style="--d:3">
       {% for e in examples %}<a href="/bot?q={{ e|urlencode }}">{{ e }}</a>{% endfor %}
@@ -21,53 +21,53 @@
 {% if params %}
 <div class="wrap wrap--narrow botres">
   <section class="panel reveal">
-    <h2>Бот понял так</h2>
-    <p class="muted">Проверьте параметры и поправьте, если бот ошибся. Задание будет искать новые объявления и пришлёт уведомление.</p>
-    {% if params.model %}<p class="small">Модель: <b>{{ params.model }}</b> · язык запроса: {{ {"ru": "русский", "kk": "казахский", "mixed": "смешанный"}[params.language] }}</p>{% endif %}
-    {% if params.unclear %}<p class="small muted">Бот не понял: {{ params.unclear|map("replace", "category", "категорию")|map("replace", "budget", "бюджет")|join(", ") }}. Укажите вручную, если нужно.</p>{% endif %}
+    <h2>{{ _("Бот понял так") }}</h2>
+    <p class="muted">{{ _("Проверьте параметры и поправьте, если бот ошибся. Задание будет искать новые объявления и пришлёт уведомление.") }}</p>
+    {% if params.model %}<p class="small">{{ _("Модель:") }} <b>{{ params.model }}</b> {{ _("· язык запроса:") }} {{ {"ru": _("русский"), "kk": _("казахский"), "mixed": _("смешанный")}[params.language] }}</p>{% endif %}
+    {% if params.unclear %}<p class="small muted">{{ _("Бот не понял:") }} {{ params.unclear|map("replace", "category", _("категорию"))|map("replace", "budget", _("бюджет"))|join(", ") }}{{ _(". Укажите вручную, если нужно.") }}</p>{% endif %}
     <form method="post" action="/tasks">
       <input type="hidden" name="q" value="{{ q }}">
       {% set P = params %}<div class="params params--edit">
-        <label><small>Категория</small><select name="category"><option value="">не определена</option>{% for c in categories %}<option value="{{ c.slug }}" {% if P.category == c.slug %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
-        <label><small>Количество</small><input name="quantity" inputmode="numeric" value="{{ P.quantity }}"></label>
-        <label><small>Бюджет, ₸</small><input name="budget" inputmode="numeric" value="{{ P.budget_max|int if P.budget_max else '' }}" placeholder="не указан"></label>
-        <label><small>Город</small><select name="city"><option value="">весь Казахстан</option>{% for c in cities %}<option {% if P.city == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
-        <label class="params__wide"><small>Ключевые слова</small><input name="keywords" value="{{ P.keywords|join(' ') }}"></label>
+        <label><small>{{ _("Категория") }}</small><select name="category"><option value="">{{ _("не определена") }}</option>{% for c in categories %}<option value="{{ c.slug }}" {% if P.category == c.slug %}selected{% endif %}>{{ c.name|t }}</option>{% endfor %}</select></label>
+        <label><small>{{ _("Количество") }}</small><input name="quantity" inputmode="numeric" value="{{ P.quantity }}"></label>
+        <label><small>{{ _("Бюджет, ₸") }}</small><input name="budget" inputmode="numeric" value="{{ P.budget_max|int if P.budget_max else '' }}" placeholder="{{ _("не указан") }}"></label>
+        <label><small>{{ _("Город") }}</small><select name="city"><option value="">{{ _("весь Казахстан") }}</option>{% for c in cities %}<option {% if P.city == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+        <label class="params__wide"><small>{{ _("Ключевые слова") }}</small><input name="keywords" value="{{ P.keywords|join(' ') }}"></label>
       </div>
-      <button class="btn btn--soft">{{ icon("bell") }} Следить и уведомлять о новых</button>
+      <button class="btn btn--soft">{{ icon("bell") }} {{ _("Следить и уведомлять о новых") }}</button>
     </form>
   </section>
 
   {% if locked %}
   <section class="panel paywall reveal">
     <span class="empty__ic">{{ icon("spark") }}</span>
-    <h2>Подбор совпадений доступен с платным доступом</h2>
-    <p class="muted">Бот уже понял запрос. Откройте доступ к умному поиску, «Покупке» и «Обмену»: {% for p in plans %}{{ p.price }} ₸ — {{ p.name|lower }}{% if not loop.last %}, {% endif %}{% endfor %}. Без автопродления.</p>
-    <a class="btn btn--accent btn--lg" href="{{ '/access' if user else '/login?next=/access' }}">Открыть доступ</a>
+    <h2>{{ _("Подбор совпадений доступен с платным доступом") }}</h2>
+    <p class="muted">{{ _("Бот уже понял запрос. Откройте доступ к умному поиску, «Покупке» и «Обмену»:") }} {% for p in plans %}{{ p.price }} ₸ — {{ p.name|lower }}{% if not loop.last %}, {% endif %}{% endfor %}{{ _(". Без автопродления.") }}</p>
+    <a class="btn btn--accent btn--lg" href="{{ '/access' if user else '/login?next=/access' }}">{{ _("Открыть доступ") }}</a>
   </section>
   {% else %}
-  <h2 class="botres__h reveal">Совпадения: {{ matches|length }}</h2>
+  <h2 class="botres__h reveal">{{ _("Совпадения:") }} {{ matches|length }}</h2>
   {% if not matches %}
-  <div class="empty reveal"><span class="empty__ic">{{ icon("search") }}</span><h2>Пока ничего</h2><p>Включите слежение: бот пришлёт уведомление, когда появится подходящее объявление.</p></div>
+  <div class="empty reveal"><span class="empty__ic">{{ icon("search") }}</span><h2>{{ _("Пока ничего") }}</h2><p>{{ _("Включите слежение: бот пришлёт уведомление, когда появится подходящее объявление.") }}</p></div>
   {% endif %}
   <div class="matches">
     {% for m in matches %}
     <article class="match match--{{ m.type.value }} reveal" style="--i:{{ loop.index0 }}">
       <header class="match__head">
         <span class="match__type">{{ match_labels[m.type] }}</span>
-        <span class="match__conf" title="Уверенность бота"><i style="--w:{{ (m.confidence * 100)|int }}%"></i>{{ (m.confidence * 100)|int }}%</span>
+        <span class="match__conf" title="{{ _("Уверенность бота") }}"><i style="--w:{{ (m.confidence * 100)|int }}%"></i>{{ (m.confidence * 100)|int }}%</span>
       </header>
       <p class="match__reason">{{ m.reason }}</p>
       <div class="match__items">
         {% for x in m.listings %}
         <a href="/listing/{{ x.id }}" class="mitem">
           {{ thumb(x) }}
-          <div><b>{{ x.title }}</b><span>{{ x.city }} · {{ x.quantity }} шт. · {{ x.price|money }}{% if x.quantity > 1 %} за шт.{% endif %}</span></div>
+          <div><b>{{ x.title }}</b><span>{{ x.city }} · {{ x.quantity }} {{ _("шт. ·") }} {{ x.price|money }}{% if x.quantity > 1 %} {{ _("за шт.") }}{% endif %}</span></div>
         </a>
         {% endfor %}
       </div>
       <footer class="match__foot">
-        <span>{{ m.total_quantity }} шт.</span><b>Итого {{ m.total_price|money }}</b>
+        <span>{{ m.total_quantity }} {{ _("шт.") }}</span><b>{{ _("Итого") }} {{ m.total_price|money }}</b>
       </footer>
     </article>
     {% endfor %}

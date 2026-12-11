@@ -1016,3 +1016,29 @@ def test_opensearch_index_follows_listings():
     assert [i["id"] for i in client.get(f"{API}/search", params={"q": "самовар", "sort": "relevant"}).json()] == [x["id"]]
     _status(seller, x["id"], "sold")
     assert client.get(f"{API}/search", params={"q": "самовар"}).json() == []  # status comes from the database
+
+
+def test_kazakh_interface_and_switch():
+    r = client.get("/lang/kk", params={"next": "/catalog"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/catalog"
+    client.cookies.set("lang", "kk")
+    try:
+        page = client.get("/").text
+        assert '<html lang="kk">' in page and "Ақылды іздеу" in page and "Хабарландыру беру" in page
+        assert "Смартфондар" in page  # category names come from data and are translated too
+        assert "Кіру және тіркелу" in client.get("/login").text
+    finally:
+        client.cookies.clear()
+    assert '<html lang="ru">' in client.get("/").text
+    assert '<html lang="kk">' in client.get("/", headers={"Accept-Language": "kk-KZ,ru;q=0.8"}).text
+    assert client.get("/lang/xx", params={"next": "//evil.example"}, follow_redirects=False).headers["location"] == "/profile"
+
+
+def test_every_template_string_has_kazakh():
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location("i18n_check", Path(__file__).parents[1] / "scripts" / "i18n_check.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.missing() == []

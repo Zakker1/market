@@ -13,7 +13,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile  # request.form() returns the Starlette class
 
-from ..core import notify, repo
+from ..core import i18n, notify, repo
 from ..core.config import settings
 from ..core.models import Account, Condition, Direction, ListingStatus, MatchType
 from ..core.rbac import ROLE_NAMES, Perm, can
@@ -80,6 +80,9 @@ EVENT_NAMES = {
     "expired": "Срок запроса истёк", "photo_added": "Добавлено фото", "photo_removed": "Удалено фото",
 }
 
+templates.env.add_extension("jinja2.ext.i18n")
+templates.env.install_gettext_callables(i18n.gettext, i18n.ngettext, newstyle=True)
+templates.env.filters["t"] = i18n.gettext  # for labels that come from data: categories, statuses
 templates.env.filters["money"] = money
 templates.env.filters["local"] = local_time
 templates.env.filters["ago"] = ago
@@ -104,12 +107,15 @@ def user_of(request: Request) -> Account | None:
 
 
 def render(request: Request, name: str, **ctx) -> HTMLResponse:
+    lang = i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language"))
+    i18n.set_lang(lang)
     cats = repo.categories()
     user = user_of(request)
     common = {"user": user, "categories": cats, "unread": repo.unread_total(user.id) if user else 0,
               "bell": notify.unread_count(user.id) if user else 0,
               "fav_ids": repo.favorite_ids(user.id) if user else set(),
-              "top_categories": [c for c in cats if c.slug not in ("electronics", "other")]}
+              "top_categories": [c for c in cats if c.slug not in ("electronics", "other")],
+              "lang": lang, "langs": i18n.LANGS}
     return templates.TemplateResponse(request, name, {**common, **ctx})
 
 
@@ -350,6 +356,14 @@ def login_submit(request: Request, phone: str = Form(""), code: str = Form(""), 
     resp = RedirectResponse(nxt, status_code=303)
     resp.set_cookie(COOKIE, result.token, httponly=True, samesite="lax", max_age=60 * 60 * 24 * 30)
     return resp
+
+
+@router.get("/lang/{code}")
+def switch_lang(request: Request, code: str, next: str = "/"):
+    response = RedirectResponse(_safe(next) if next != "/" else "/", status_code=303)
+    if code in i18n.LANGS:
+        response.set_cookie(i18n.COOKIE, code, max_age=365 * 24 * 3600, samesite="lax", httponly=True)
+    return response
 
 
 @router.post("/logout")
