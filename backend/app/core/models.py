@@ -123,6 +123,9 @@ class SearchTaskParams(BaseModel):
     budget_max: Decimal | None = None
     city: str | None = None
     condition: Condition | None = None
+    model: str | None = None
+    language: str = "ru"  # ru | kk | mixed, as the parser saw it
+    unclear: list[str] = Field(default_factory=list)  # fields the person should check or fill in
 
 
 class Match(BaseModel):

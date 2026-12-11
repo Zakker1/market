@@ -3,83 +3,29 @@
 Turns a free-text request into search parameters, shows them for confirmation
 and classifies matches as full, partial, aggregate or undetermined.
 
-This is a rule-based placeholder for the NLP contour: it understands simple
-Russian and Kazakh phrasing so the flow can be demonstrated. The real parser
-(model, confidence thresholds, test set) is a separate phase (E).
+Parsing is rule-based (core/nlp.py) and measured on a labeled set of Russian, Kazakh and mixed requests:
+scripts/nlp_eval.py prints per-field accuracy.
 """
 from __future__ import annotations
 
-import re
 from decimal import Decimal
 
 from fastapi import APIRouter, Header
 from pydantic import BaseModel
 
-from ..core import repo
-from ..core.models import Direction, Listing, ListingStatus, Match, MatchType, SearchTaskParams
+from ..core import nlp, repo
+from ..core.models import Condition, Direction, Listing, ListingStatus, Match, MatchType, SearchTaskParams
 
 router = APIRouter(prefix="/bot", tags=["bot"])
 
-CATEGORY_WORDS = {
-    "phones": ["iphone", "айфон", "смартфон", "телефон", "galaxy", "samsung", "xiaomi"],
-    "laptops": ["ноутбук", "ноутбуков", "ноутбука", "macbook", "макбук", "thinkpad", "lenovo", "ноутбук"],
-    "tv": ["телевизор", "теледидар", "oled", "tv"],
-    "gaming": ["ps5", "playstation", "приставк", "xbox", "nintendo", "switch"],
-    "audio": ["наушник", "airpods", "колонк", "құлаққап"],
-    "appliances": ["стиральн", "холодильник", "пылесос"],
-    "furniture": ["диван", "шкаф", "стол", "кресло", "жиһаз"],
-    "kids": ["коляск", "детск"],
-    "autoparts": ["шин", "диск", "запчаст"],
-}
-
-STOP_WORDS = {
-    "куплю", "ищу", "нужен", "нужна", "нужно", "нужны", "до", "за", "в", "во", "на", "и", "или", "с",
-    "для", "от", "штук", "шт", "тенге", "тг", "₸", "млн", "тыс", "сатып", "аламын", "керек", "іздеймін",
-    "дейін", "бюджет", "можно", "хорошем", "состоянии", "городе", "по", "казахстану", "всему",
-}
-
-
-def _number(raw: str) -> Decimal:
-    return Decimal(raw.replace(" ", "").replace(" ", "").replace(",", "."))
-
-
 def parse_request(text: str) -> SearchTaskParams:
-    low = text.lower()
-    params = SearchTaskParams(text=text)
-
-    for slug, words in CATEGORY_WORDS.items():
-        if any(w in low for w in words):
-            params.category = slug
-            break
-
-    m = re.search(r"(\d+)\s*(?:шт|штук|ноутбук|телефон|смартфон|дана|единиц)", low)
-    if m:
-        params.quantity = max(1, int(m.group(1)))
-
-    m = re.search(r"(?:до|бюджет|за|дейін)\s*([\d\s .,]+)\s*(млн|тыс)?", low)
-    if not m:
-        m = re.search(r"([\d\s .,]+)\s*(млн|тыс)?\s*(?:₸|тг|тенге|теңге)?\s*дейін", low)
-    if m and m.group(1).strip(" .,"):
-        value = _number(m.group(1).strip(" .,"))
-        mult = {"млн": 1_000_000, "тыс": 1_000}.get(m.group(2) or "", 1)
-        params.budget_max = value * mult
-
-    for city in repo.CITIES:
-        if city.lower()[:5] in low:
-            params.city = city
-            break
-
-    if "нов" in low or "жаңа" in low:
-        from ..core.models import Condition
-        params.condition = Condition.new
-
-    tokens = re.findall(r"[a-zа-яёәғқңөұүһі0-9]+", low)
-    params.keywords = [
-        t for t in tokens
-        if t not in STOP_WORDS and not t.isdigit() and len(t) > 2
-        and not any(t.startswith(c.lower()[:5]) for c in repo.CITIES)
-    ][:6]
-    return params
+    """Free text to parameters for the person to confirm; the rules live in core/nlp.py."""
+    p = nlp.parse(text)
+    keywords = p.keywords
+    return SearchTaskParams(text=text, category=p.category, keywords=keywords, quantity=p.quantity,
+                            budget_max=p.budget_max, city=p.city,
+                            condition=Condition(p.condition) if p.condition else None, model=p.model,
+                            language=p.language, unclear=p.unclear)
 
 
 def _score(listing: Listing, keywords: list[str]) -> float:

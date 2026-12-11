@@ -21,10 +21,10 @@ os.environ["SAUDA_DATABASE_URL"] = f"sqlite:///{(_tmp / 'export.db').as_posix()}
 os.environ["SAUDA_MEDIA_DIR"] = str(_tmp / "media")
 os.environ["SAUDA_MEDIA_BACKEND"] = "local"
 
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
-from app.core import repo  # noqa: E402
-from app.main import app  # noqa: E402
+from app.core import repo
+from app.main import app
 
 
 def target(url: str) -> str:

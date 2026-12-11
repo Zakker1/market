@@ -941,3 +941,17 @@ def test_web_task_from_bot_page():
         assert "Ищу iPhone 15" in client.get("/tasks").text
     finally:
         client.cookies.clear()
+
+
+def test_nlp_quality_on_labeled_set():
+    """Per-field accuracy on tests/data/nlp_cases.jsonl must not drop below the agreed floor."""
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location("nlp_eval", Path(__file__).parents[1] / "scripts" / "nlp_eval.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    result = mod.evaluate()
+    for group in ("ru", "kk", "mixed"):
+        for field, accuracy in result[group].items():
+            assert accuracy >= 0.9, (group, field, accuracy)
