@@ -229,14 +229,22 @@
     <button class="iconbtn" type="button" data-picker-close aria-label="{{ _("Закрыть") }}">{{ icon("x") }}</button>
   </div>
   <div class="picker__current">{{ thumb(listing) }}<div><b>{{ listing.title }}</b><span>{{ listing.price|money }}</span></div><em>{{ _("выбрано") }}</em></div>
-  <label class="picker__search">{{ icon("search") }}<input type="search" data-picker-q placeholder="{{ _("Найти среди похожих") }}" aria-label="{{ _("Найти среди похожих") }}"></label>
+  <div class="picker__tools">
+    <label class="picker__search">{{ icon("search") }}<input type="search" data-picker-q placeholder="{{ _("Найти среди похожих") }}" aria-label="{{ _("Найти среди похожих") }}"></label>
+    <label class="picker__region">{{ icon("pin") }}<select data-picker-city aria-label="{{ _("Регион") }}">
+      <option value="">{{ _("Весь Казахстан") }}</option>
+      {% for c in cities if cmp_candidates|selectattr("city", "equalto", c)|list %}<option>{{ c }}</option>{% endfor %}
+    </select></label>
+  </div>
   <ul class="picker__list" data-picker-list>
     {% for x in cmp_candidates %}
-    <li><button type="button" data-cmp-with="{{ x.id }}" data-text="{{ (x.title ~ ' ' ~ x.city ~ ' ' ~ x.attributes.values()|join(' '))|lower }}">
-      {{ thumb(x) }}<span class="picker__txt"><b>{{ x.title }}</b><small>{{ x.city }}{% if x.category != listing.category %} · {{ (categories|selectattr("slug", "equalto", x.category)|first).name|t }}{% endif %}</small></span>
+    <li data-city="{{ x.city }}"><button type="button" data-cmp-with="{{ x.id }}" data-text="{{ (x.title ~ ' ' ~ x.city ~ ' ' ~ x.attributes.values()|join(' '))|lower }}">
+      {{ thumb(x) }}<span class="picker__txt"><b>{{ x.title }}</b><small>{{ icon("pin") }}{{ x.city }}{% if x.category != listing.category %} · {{ (categories|selectattr("slug", "equalto", x.category)|first).name|t }}{% endif %}</small>
+        <span class="picker__specs"><i>{{ _("Новое") if x.condition.value == "new" else _("Б/у") }}</i>{% for k, v in x.attributes.items() %}{% if v and loop.index <= 5 %}<i title="{{ k|t }}">{{ v|t }}</i>{% endif %}{% endfor %}</span></span>
       <span class="picker__price">{{ x.price|money }}</span></button></li>
     {% endfor %}
   </ul>
+  <p class="picker__empty" data-picker-none hidden>{{ _("Ничего не нашлось. Попробуйте другой регион или запрос.") }}</p>
   <p class="picker__empty" data-picker-empty {% if cmp_candidates %}hidden{% endif %}>{{ _("Похожих объявлений пока нет. Товар добавлен в сравнение, второй можно выбрать позже.") }}</p>
   <button class="btn btn--ghost-dark btn--block" type="button" data-picker-close>{{ _("Выбрать позже") }}</button>
 </dialog>

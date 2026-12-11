@@ -219,7 +219,7 @@ def _compare_candidates(listing) -> list:
     section = path[0].slug if path else listing.category
     pool = [x for x in search_listings(category=section) if x.id != listing.id]
     pool.sort(key=lambda x: x.category != listing.category)  # stable: newest first inside each group
-    return pool[:40]
+    return pool[:60]
 
 
 @router.post("/listing/{listing_id}/report")

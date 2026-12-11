@@ -956,12 +956,44 @@ main { animation: page-in .3s ease-out; outline: none; }
 .picker__price { font-weight: 800; font-size: 14px; white-space: nowrap; }
 .picker__empty { color: var(--muted); font-size: 14px; margin: 0; }
 @media (min-width: 900px) {
-  .picker { inset: 0 0 0 auto; width: 440px; height: 100vh; max-height: none; border-radius: 28px 0 0 28px; padding: 24px;
+  .picker { inset: 0 0 0 auto; width: min(640px, 92vw); height: 100vh; max-height: none; border-radius: 28px 0 0 28px; padding: 24px;
     box-shadow: -20px 0 60px rgba(11, 21, 48, .3); }
   .picker[open] { animation: sheet-left .32s cubic-bezier(.2, .7, .2, 1); }
 }
 @media (prefers-reduced-motion: reduce) { .picker[open], .picker::backdrop { animation: none; } }
 .picker > * { flex: none; }
+.picker { max-height: 94vh; }
+.picker__tools { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.picker__region { display: flex; align-items: center; gap: 6px; padding: 0 6px 0 12px; height: 46px; border-radius: 14px;
+  background: #fff; box-shadow: inset 0 0 0 1px var(--line); color: var(--sky); }
+.picker__region select { border: 0; background: transparent; font: inherit; font-weight: 700; font-size: 14px; color: var(--ink);
+  max-width: 150px; padding: 0 4px; outline: none; cursor: pointer; }
+.picker__region:focus-within { box-shadow: inset 0 0 0 2px var(--sky-2); }
+.picker__list button { grid-template-columns: 72px 1fr auto; padding: 10px 14px 10px 10px; align-items: start; }
+.picker__list .thumb { width: 72px; height: 72px; }
+.picker__txt small { display: flex; align-items: center; gap: 3px; }
+.picker__txt small .ic { width: 13px; height: 13px; color: var(--sky); }
+.picker__txt b { font-size: 15px; }
+.picker__specs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.picker__specs i { font-style: normal; font-size: 12px; font-weight: 600; line-height: 1; padding: 5px 8px; border-radius: 8px;
+  background: #eef3fa; color: #34405a; }
+.picker__specs i:first-child { background: #e3f8fc; color: #00728c; }
+.picker__price { font-size: 15px; padding-top: 2px; }
+@media (max-width: 480px) {
+  .picker__tools { grid-template-columns: 1fr; }
+  .picker__region select { max-width: none; flex: 1; }
+  .picker__list button { grid-template-columns: 60px 1fr; }
+  .picker__list .thumb { width: 60px; height: 60px; }
+  .picker__price { grid-column: 2; padding: 0; }
+}
+
+/* region switch under the page title, on every catalog page */
+.region { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 14px; padding: 4px 6px 4px 12px; border-radius: 999px;
+  background: #fff; box-shadow: inset 0 0 0 1px var(--line); color: var(--sky); }
+.region label { font-weight: 600; font-size: 14px; color: var(--muted); }
+.region select { border: 0; background: transparent; font: inherit; font-weight: 700; font-size: 15px; color: var(--ink);
+  padding: 6px 4px; outline: none; cursor: pointer; }
+.region:focus-within { box-shadow: inset 0 0 0 2px var(--sky-2); }
 .picker > .picker__list { flex: 1 1 auto; min-height: 0; }
 
 /* comparison: pictures stay compact; on phones the label goes above and the items stand side by side */

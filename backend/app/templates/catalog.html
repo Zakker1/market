@@ -7,6 +7,16 @@
   <div class="wrap">
     <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/">{{ _("Главная") }}</a><span>/</span>{% if path %}<a href="/catalog">{{ _("Каталог") }}</a>{% for c in path %}<span>/</span>{% if loop.last %}<span>{{ c.name|t }}</span>{% else %}<a href="/catalog?category={{ c.slug }}">{{ c.name|t }}</a>{% endif %}{% endfor %}{% else %}<span>{{ _("Каталог") }}</span>{% endif %}</nav>
     <h1>{{ current_category.name|t if current_category else (_("Результаты: «") ~ filters.q ~ "»" if filters.q else _("Все объявления")) }}</h1>
+    <form class="region" action="/catalog" data-autosubmit>
+      {{ icon("pin") }}<label for="region">{{ _("Регион") }}</label>
+      <select id="region" name="city">
+        <option value="">{{ _("Весь Казахстан") }}</option>
+        {% for c in cities %}<option {% if filters.city == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+      {% for k in ("q", "category", "direction", "price_min", "price_max", "condition", "sort") %}{% if filters.get(k) %}<input type="hidden" name="{{ k }}" value="{{ filters[k] }}">{% endif %}{% endfor %}
+      {% for name, v in chosen.items() %}<input type="hidden" name="attr" value="{{ name }}:{{ v }}">{% endfor %}
+      <noscript><button class="btn btn--soft">{{ _("Показать") }}</button></noscript>
+    </form>
     <div class="dirtabs">
       {% set base = "&q=" ~ filters.q ~ "&category=" ~ filters.category ~ "&city=" ~ filters.city %}
       <a href="/catalog?direction={{ base }}" class="{% if not filters.direction %}is-on{% endif %}">{{ _("Все") }}</a>

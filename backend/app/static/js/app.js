@@ -14,6 +14,9 @@
     addEventListener("scroll", onScroll, { passive: true });
   }
 
+  /* Forms that apply on change (the region switch in the catalog) */
+  $$("form[data-autosubmit]").forEach((f) => f.addEventListener("change", () => f.requestSubmit ? f.requestSubmit() : f.submit()));
+
   /* Logo: a full turn on click, then go home (on the home page it only spins) */
   const logo = $("[data-logo]");
   if (logo) {
@@ -263,12 +266,23 @@
   }
   const pickerEl = $("[data-picker]");
   if (pickerEl) {
-    const q = $("[data-picker-q]", pickerEl);
+    const q = $("[data-picker-q]", pickerEl), city = $("[data-picker-city]", pickerEl);
+    const none = $("[data-picker-none]", pickerEl);
     const items = $$("[data-cmp-with]", pickerEl);
-    q?.addEventListener("input", () => {
-      const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
-      items.forEach((b) => { b.parentElement.hidden = !words.every((w) => b.dataset.text.includes(w)); });
-    });
+    const filterPicker = () => {
+      const words = (q?.value || "").toLowerCase().split(/\s+/).filter(Boolean);
+      const region = city?.value || "";
+      let shown = 0;
+      items.forEach((b) => {
+        const li = b.parentElement;
+        const ok = (!region || li.dataset.city === region) && words.every((w) => b.dataset.text.includes(w));
+        li.hidden = !ok;
+        shown += ok;
+      });
+      if (none) none.hidden = shown > 0 || !items.length;
+    };
+    q?.addEventListener("input", filterPicker);
+    city?.addEventListener("change", filterPicker);
     pickerEl.addEventListener("click", (e) => { if (e.target === pickerEl) pickerEl.close(); }); // backdrop
   }
 
