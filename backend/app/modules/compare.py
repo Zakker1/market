@@ -79,8 +79,19 @@ def compare(ids: list[str], account: Account | None) -> Comparison:
         ("Уровень продавца", [c.seller_level or UNKNOWN for c in columns]),
         ("Рейтинг продавца", [f"★ {c.seller_rating}" if c.seller_rating else "мало оценок" for c in columns]),
     ]
-    keys = list(dict.fromkeys(k for x in listings for k in x.attributes))
+    from .listings import category_attributes
+
+    keys: list[str] = []
+    for x in listings:  # every characteristic of the categories involved, then any extra the sellers filled in
+        keys += [k for k in category_attributes(x.category)[0] if k not in keys]
+    keys += [k for x in listings for k in x.attributes if k not in keys]
     base += [(k, [x.attributes.get(k) or UNKNOWN for x in listings]) for k in keys]
+    if any(x.exchange_for for x in listings):
+        base.append(("Обмен на", [x.exchange_for or UNKNOWN for x in listings]))
+    base += [
+        ("Опубликовано", [x.created_at.strftime("%d.%m.%Y") for x in listings]),
+        ("Описание", [x.description or UNKNOWN for x in listings]),
+    ]
     rows = [Row(label=label, values=values, differs=len(set(values)) > 1) for label, values in base]
     return Comparison(columns=columns, rows=rows)
 

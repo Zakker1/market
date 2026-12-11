@@ -210,7 +210,16 @@ def listing_page(request: Request, listing_id: str):
                   category=repo.category_by_slug(listing.category), watching=watching,
                   fav_count=repo.favorites_count(listing.id) if is_owner else 0,
                   stats=rep.stats(listing.id) if is_owner else None, seller=seller, deal_id=deal_id,
-                  reviewed=reviewed, can_confirm=can_confirm)
+                  reviewed=reviewed, can_confirm=can_confirm, cmp_candidates=_compare_candidates(listing))
+
+
+def _compare_candidates(listing) -> list:
+    """What the compare picker offers: the same subcategory first, then the rest of its section."""
+    path = repo.category_path(listing.category)
+    section = path[0].slug if path else listing.category
+    pool = [x for x in search_listings(category=section) if x.id != listing.id]
+    pool.sort(key=lambda x: x.category != listing.category)  # stable: newest first inside each group
+    return pool[:40]
 
 
 @router.post("/listing/{listing_id}/report")

@@ -4,7 +4,7 @@
   {% for top, children in sections %}
     {% if children %}
     <optgroup label="{{ top.name|t }}">
-      {% if whole_sections %}<option value="{{ top.slug }}" {% if selected == top.slug %}selected{% endif %}>{{ top.name|t }} ({{ _("весь раздел") }})</option>{% endif %}
+      {% if whole_sections %}<option value="{{ top.slug }}" {% if selected == top.slug %}selected{% endif %}>{{ top.name|t }}</option>{% endif %}
       {% for c in children %}<option value="{{ c.slug }}" {% if selected == c.slug %}selected{% endif %}>{{ c.name|t }}</option>{% endfor %}
     </optgroup>
     {% else %}

@@ -112,7 +112,7 @@
             <button class="btn btn--soft btn--block{% if listing.id in fav_ids %} is-on{% endif %}" type="button" data-fav="{{ listing.id }}" aria-pressed="{{ 'true' if listing.id in fav_ids else 'false' }}">{{ icon("heart") }} <span>{{ _("В избранном") if listing.id in fav_ids else _("В избранное") }}</span></button>
             <button class="btn btn--soft btn--block{% if watching %} is-on{% endif %}" type="button" data-watch="{{ listing.id }}" aria-pressed="{{ 'true' if watching else 'false' }}">{{ icon("bell") }} <span>{{ _("Слежу за ценой") if watching else _("Следить за ценой") }}</span></button>
           </div>
-          <button class="btn btn--soft btn--block" type="button" data-compare="{{ listing.id }}" aria-pressed="false">{{ icon("check") }} <span>{{ _("Сравнить") }}</span></button>
+          <button class="btn btn--soft btn--block" type="button" data-compare="{{ listing.id }}" data-compare-pick aria-pressed="false" aria-haspopup="dialog">{{ icon("layers") }} <span>{{ _("Сравнить") }}</span></button>
           {% if user and can(user, Perm.listings_manage) and listing.status.value != "archived" %}
           <details class="report">
             <summary>{{ _("Снять объявление (сотрудник)") }}</summary>
@@ -223,4 +223,21 @@
   </section>
   {% endif %}
 </div>
+<dialog class="picker" data-picker aria-labelledby="picker-title">
+  <div class="picker__head">
+    <div><h2 id="picker-title">{{ _("С чем сравнить?") }}</h2><p>{{ _("Выберите второй товар, и оба откроются рядом.") }}</p></div>
+    <button class="iconbtn" type="button" data-picker-close aria-label="{{ _("Закрыть") }}">{{ icon("x") }}</button>
+  </div>
+  <div class="picker__current">{{ thumb(listing) }}<div><b>{{ listing.title }}</b><span>{{ listing.price|money }}</span></div><em>{{ _("выбрано") }}</em></div>
+  <label class="picker__search">{{ icon("search") }}<input type="search" data-picker-q placeholder="{{ _("Найти среди похожих") }}" aria-label="{{ _("Найти среди похожих") }}"></label>
+  <ul class="picker__list" data-picker-list>
+    {% for x in cmp_candidates %}
+    <li><button type="button" data-cmp-with="{{ x.id }}" data-text="{{ (x.title ~ ' ' ~ x.city ~ ' ' ~ x.attributes.values()|join(' '))|lower }}">
+      {{ thumb(x) }}<span class="picker__txt"><b>{{ x.title }}</b><small>{{ x.city }}{% if x.category != listing.category %} · {{ (categories|selectattr("slug", "equalto", x.category)|first).name|t }}{% endif %}</small></span>
+      <span class="picker__price">{{ x.price|money }}</span></button></li>
+    {% endfor %}
+  </ul>
+  <p class="picker__empty" data-picker-empty {% if cmp_candidates %}hidden{% endif %}>{{ _("Похожих объявлений пока нет. Товар добавлен в сравнение, второй можно выбрать позже.") }}</p>
+  <button class="btn btn--ghost-dark btn--block" type="button" data-picker-close>{{ _("Выбрать позже") }}</button>
+</dialog>
 {% endblock %}

@@ -14,6 +14,22 @@
     addEventListener("scroll", onScroll, { passive: true });
   }
 
+  /* Logo: a full turn on click, then go home (on the home page it only spins) */
+  const logo = $("[data-logo]");
+  if (logo) {
+    logo.addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      e.preventDefault();
+      logo.classList.remove("is-spinning");
+      void logo.offsetWidth; // restart the animation on repeated clicks
+      logo.classList.add("is-spinning");
+      if (location.pathname !== "/") setTimeout(() => { location.href = logo.href; }, 450);
+      else scrollTo({ top: 0, behavior: "smooth" });
+    });
+    logo.addEventListener("animationend", () => logo.classList.remove("is-spinning"));
+  }
+
   /* "Back to top" arrow: shows after a screen of scrolling, stands out at the very bottom of the page */
   const totop = $("[data-totop]");
   if (totop) {
@@ -180,7 +196,22 @@
     const fav = e.target.closest("[data-fav], [data-watch]");
     if (fav) { e.preventDefault(); toggleFav(fav); }
     const cmpBtn = e.target.closest("[data-compare]");
-    if (cmpBtn) { e.preventDefault(); toggleCompare(cmpBtn.dataset.compare); }
+    if (cmpBtn) {
+      e.preventDefault();
+      const picker = $("[data-picker]");
+      const adding = !loadCompare().includes(cmpBtn.dataset.compare);
+      toggleCompare(cmpBtn.dataset.compare);
+      if (adding && picker && cmpBtn.hasAttribute("data-compare-pick")) openPicker(picker);
+    }
+    const withBtn = e.target.closest("[data-cmp-with]");
+    if (withBtn) {
+      /* compare this listing with the picked one right away, two side by side */
+      const current = $("[data-compare-pick]")?.dataset.compare;
+      const ids = [current, withBtn.dataset.cmpWith];
+      localStorage.setItem(CMP_KEY, JSON.stringify(ids));
+      location.href = "/compare?ids=" + encodeURIComponent(ids.join(","));
+    }
+    if (e.target.closest("[data-picker-close]")) $("[data-picker]")?.close();
     if (e.target.closest("[data-compare-clear]")) { saveCompare([]); location.href = "/"; }
     const soon = e.target.closest("[data-soon]");
     if (soon) { e.preventDefault(); toast("Эта функция появится на следующем этапе"); }
@@ -222,6 +253,24 @@
     bar.textContent = ids.length < 2 ? "В сравнении 1, добавьте ещё" : `Сравнить (${ids.length})`;
   }
   renderCompare();
+
+  /* Compare picker: a side sheet on wide screens, a bottom sheet on phones */
+  function openPicker(picker) {
+    if (typeof picker.showModal !== "function") return;
+    picker.showModal();
+    const q = $("[data-picker-q]", picker);
+    if (q && matchMedia("(min-width: 900px)").matches) q.focus();
+  }
+  const pickerEl = $("[data-picker]");
+  if (pickerEl) {
+    const q = $("[data-picker-q]", pickerEl);
+    const items = $$("[data-cmp-with]", pickerEl);
+    q?.addEventListener("input", () => {
+      const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+      items.forEach((b) => { b.parentElement.hidden = !words.every((w) => b.dataset.text.includes(w)); });
+    });
+    pickerEl.addEventListener("click", (e) => { if (e.target === pickerEl) pickerEl.close(); }); // backdrop
+  }
 
   /* Catalog filters drawer on phones */
   const drawer = $("[data-drawer]");
