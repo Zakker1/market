@@ -20,6 +20,8 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
+        // Site host for App Links (https://<host>/listing/...). Pass -PsaudaHost=<domain> once the domain is chosen.
+        manifestPlaceholders["saudaHost"] = (project.findProperty("saudaHost") as String?) ?: "sauda.local"
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)

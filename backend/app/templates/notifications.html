@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "partials/card.html" import icon with context %}
 {% block title %}{{ _("Уведомления") }} · {{ app_name }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
 <div class="wrap notif">
   <div class="section__head reveal"><h1>{{ _("Уведомления") }}</h1></div>

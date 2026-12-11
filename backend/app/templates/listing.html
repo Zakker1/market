@@ -1,6 +1,14 @@
 {% extends "base.html" %}
 {% from "partials/card.html" import icon, thumb, listing_card with context %}
 {% block title %}{{ listing.title }} · {{ app_name }}{% endblock %}
+{% block description %}{{ listing.price|money }} · {{ listing.city }} · {{ listing.description[:150] }}{% endblock %}
+{% block og %}<meta property="og:type" content="product">
+  <meta property="og:title" content="{{ listing.title }}">
+  <meta property="og:description" content="{{ listing.price|money }} · {{ listing.city }}">
+  <meta property="og:url" content="{{ public_url }}/listing/{{ listing.id }}">
+  {% if listing.photos %}<meta property="og:image" content="{{ listing.photos[0].url if listing.photos[0].url.startswith('http') else public_url ~ listing.photos[0].url }}">{% endif %}
+  <script type="application/ld+json">{{ listing_jsonld(listing)|tojson }}</script>{% endblock %}
+{% block robots %}{% if listing.status.value not in ("active", "reserved") %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
 {% block content %}
 <div class="wrap">
   {% if request.query_params.get("err") %}

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'deep_link.dart';
 import 'i18n.dart';
 import 'screens/bot_screen.dart';
 import 'screens/catalog_screen.dart';
@@ -29,6 +30,7 @@ class SaudaApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         home: Shell(key: ValueKey(lang)),
+        onGenerateRoute: routeForLink,
       ),
     );
   }

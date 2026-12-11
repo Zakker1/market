@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "partials/card.html" import icon with context %}
 {% block title %}{{ _("Сообщения") }} · {{ app_name }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
 <div class="wrap chat{% if current %} chat--open{% endif %}">
   <aside class="panel chat__list" aria-label="{{ _("Диалоги") }}">

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "partials/card.html" import icon with context %}
 {% block title %}{{ _("Подать объявление") }} · {{ app_name }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
 <div class="wrap wrap--narrow">
   <div class="pagehead pagehead--plain">

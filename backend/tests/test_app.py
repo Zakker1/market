@@ -1042,3 +1042,27 @@ def test_every_template_string_has_kazakh():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     assert mod.missing() == []
+
+
+def test_seo_pages_and_app_links(monkeypatch):
+    import json as _json
+
+    from app.core.config import settings
+
+    robots = client.get("/robots.txt").text
+    assert "Disallow: /profile" in robots and "Sitemap:" in robots
+    sitemap = client.get("/sitemap.xml")
+    assert sitemap.headers["content-type"].startswith("application/xml") and "/listing/" in sitemap.text
+    seller = login_as("+77010000097")
+    x = _post(seller, title="SEO телефон")
+    page = client.get(f"/listing/{x['id']}").text
+    assert 'property="og:title" content="SEO телефон"' in page and 'rel="canonical"' in page
+    ld = page.split('<script type="application/ld+json">')[1].split("</script>")[0]
+    data = _json.loads(ld)
+    assert data["@type"] == "Product" and data["offers"]["priceCurrency"] == "KZT"
+    _status(seller, x["id"], "sold")
+    assert 'content="noindex"' in client.get(f"/listing/{x['id']}").text
+    assert client.get("/.well-known/assetlinks.json").status_code == 404
+    monkeypatch.setattr(settings, "android_sha256", "AA:BB")
+    links = client.get("/.well-known/assetlinks.json").json()
+    assert links[0]["target"]["sha256_cert_fingerprints"] == ["AA:BB"]

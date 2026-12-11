@@ -8,7 +8,7 @@ from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile  # request.form() returns the Starlette class
@@ -84,6 +84,27 @@ templates.env.add_extension("jinja2.ext.i18n")
 templates.env.install_gettext_callables(i18n.gettext, i18n.ngettext, newstyle=True)
 templates.env.filters["t"] = i18n.gettext  # for labels that come from data: categories, statuses
 templates.env.filters["money"] = money
+templates.env.globals["public_url"] = settings.public_url.rstrip("/")
+
+
+def listing_jsonld(x) -> dict:
+    """schema.org Product with an Offer, so search engines show price and availability."""
+    base = settings.public_url.rstrip("/")
+    data = {
+        "@context": "https://schema.org", "@type": "Product", "name": x.title, "description": x.description[:500],
+        "offers": {"@type": "Offer", "price": str(x.price), "priceCurrency": "KZT", "url": f"{base}/listing/{x.id}",
+                   "availability": "https://schema.org/InStock" if x.status.value == "active"
+                   else "https://schema.org/SoldOut" if x.status.value == "sold" else "https://schema.org/LimitedAvailability",
+                   "itemCondition": "https://schema.org/NewCondition" if x.condition.value == "new"
+                   else "https://schema.org/UsedCondition",
+                   "areaServed": x.city},
+    }
+    if x.photos:
+        data["image"] = [p.url if p.url.startswith("http") else base + p.url for p in x.photos[:5]]
+    return data
+
+
+templates.env.globals["listing_jsonld"] = listing_jsonld
 templates.env.filters["local"] = local_time
 templates.env.filters["ago"] = ago
 templates.env.globals.update(
@@ -836,3 +857,53 @@ def compare_page(request: Request, ids: str = ""):
     except HTTPException as exc:
         return render(request, "compare.html", data=None, error=exc.detail)
     return render(request, "compare.html", data=data, error="")
+
+
+# ---------- SEO and app links ----------
+
+PRIVATE_PATHS = ["/profile", "/chats", "/notifications", "/favorites", "/access", "/tasks", "/pay/", "/admin",
+                 "/moderation", "/login", "/post", "/compare", "/lang/", "/api/"]
+
+
+@router.get("/robots.txt", response_class=PlainTextResponse)
+def robots():
+    lines = ["User-agent: *", *[f"Disallow: {p}" for p in PRIVATE_PATHS],
+             f"Sitemap: {settings.public_url.rstrip('/')}/sitemap.xml"]
+    return "\n".join(lines) + "\n"
+
+
+@router.get("/sitemap.xml")
+def sitemap():
+    """Home, categories, category × city pages that have listings, and every active listing."""
+    from xml.sax.saxutils import escape
+
+    base = settings.public_url.rstrip("/")
+    items = search_listings(direction=None)
+    urls = [(f"{base}/", None), (f"{base}/catalog", None), (f"{base}/bot", None)]
+    pairs = sorted({(x.category, x.city) for x in items})
+    urls += [(f"{base}/catalog?category={c.slug}", None) for c in repo.categories()]
+    urls += [(f"{base}/catalog?category={cat}&city={quote(city)}", None) for cat, city in pairs]
+    urls += [(f"{base}/listing/{x.id}", x.created_at.date().isoformat()) for x in items if x.status.value == "active"]
+    body = "".join(f"<url><loc>{escape(u)}</loc>{f'<lastmod>{d}</lastmod>' if d else ''}</url>" for u, d in urls)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>'
+    return Response(xml, media_type="application/xml")
+
+
+@router.get("/.well-known/assetlinks.json")
+def assetlinks():
+    """Android App Links: lets the app open sauda links. Needs the release signing fingerprint in settings."""
+    prints = [p.strip() for p in settings.android_sha256.split(",") if p.strip()]
+    if not prints:
+        raise HTTPException(404)
+    return JSONResponse([{"relation": ["delegate_permission/common.handle_all_urls"],
+                          "target": {"namespace": "android_app", "package_name": settings.android_package,
+                                     "sha256_cert_fingerprints": prints}}])
+
+
+@router.get("/.well-known/apple-app-site-association")
+def apple_app_site_association():
+    if not settings.ios_app_id:
+        raise HTTPException(404)
+    return JSONResponse({"applinks": {"details": [{"appIDs": [settings.ios_app_id],
+                                                   "components": [{"/": "/listing/*"}, {"/": "/user/*"},
+                                                                  {"/": "/chats/*"}]}]}})

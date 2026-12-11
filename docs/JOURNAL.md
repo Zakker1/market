@@ -6,6 +6,21 @@
 
 ## 11.12.2026
 
+### SEO и deep links (Roadmap F)
+- `robots.txt` закрывает личные разделы, `sitemap.xml` содержит главную, категории, пары «категория × город»
+  с объявлениями и все активные объявления.
+- В `<head>`: описание, canonical, hreflang ru/kk, Open Graph. На странице объявления разметка schema.org
+  Product/Offer (цена в KZT, наличие, состояние, фото) и `noindex` для проданных и снятых. Личные страницы
+  (профиль, чаты, оплата, вход, подача) помечены `noindex`.
+- App Links: `/.well-known/assetlinks.json` (настройки `SAUDA_ANDROID_PACKAGE`, `SAUDA_ANDROID_SHA256`) и
+  `/.well-known/apple-app-site-association` (`SAUDA_IOS_APP_ID`); пока настройки пусты, адреса отвечают 404.
+- Приложение: `lib/deep_link.dart` открывает `/listing/{id}`, `/user/{id}`, `/chats`. В AndroidManifest
+  intent-filter с autoVerify, хост задаётся `-PsaudaHost=<домен>`; в iOS включён FlutterDeepLinkingEnabled.
+  Для iOS ещё нужна возможность Associated Domains в Xcode (`applinks:<домен>`), это делается при настройке
+  подписи.
+- Нужны от владельца: домен, SHA-256 отпечаток ключа подписи Android, Apple Team ID.
+
+
 ### Казахская локализация сайта и приложения (Roadmap F)
 - Сайт: расширение `jinja2.ext.i18n`, строки шаблонов размечены `{{ _("...") }}` (ключ: русский текст),
   переводы в `backend/app/i18n/kk.json` (около 400 строк). Язык выбирается cookie `lang` через `/lang/{code}`,

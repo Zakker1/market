@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "partials/card.html" import icon, thumb with context %}
 {% block title %}{{ _("Сравнение") }} · {{ app_name }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
 <div class="wrap">
   <div class="section__head"><h1>{{ _("Сравнение") }}</h1>{% if data %}<button class="btn btn--soft btn--sm" type="button" data-compare-clear>{{ _("Очистить") }}</button>{% endif %}</div>

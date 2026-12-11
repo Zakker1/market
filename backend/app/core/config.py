@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_from: str = "Sauda <no-reply@sauda.kz>"
+    android_package: str = "kz.sauda.sauda"  # deep links: /.well-known/assetlinks.json
+    android_sha256: str = ""  # signing certificate fingerprint(s), comma separated; empty = no file
+    ios_app_id: str = ""  # TEAMID.bundle.id for apple-app-site-association; empty = no file
     public_url: str = "http://127.0.0.1:8010"  # used in links inside email and push
 
     # Paid access to "Покупка", "Обмен" and the bot (concept 9). Off until prices are approved:
