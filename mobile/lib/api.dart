@@ -459,6 +459,9 @@ class Api {
   Future<Payment> testPaymentAnswer(String id, bool pay) async =>
       Payment.fromJson(await _send('POST', '/payments/$id/test-answer', body: {'answer': pay ? 'pay' : 'fail'}));
 
+  Future<void> sendFeedback(String kind, String text, String platform) async =>
+      _send('POST', '/feedback', body: {'kind': kind, 'text': text, 'platform': platform});
+
   Future<SellerProfile> seller(String id) async => SellerProfile.fromJson(await _send('GET', '/users/$id'));
 
   Future<void> confirmDeal(String listingId) async => _send('POST', '/listings/$listingId/deal');

@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Release builds need it too: the debug manifest adds it only for development. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="sauda"
+        android:label="Sauda"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Обратная связь") }} · {{ app_name }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="wrap wrap--narrow">
+  <h1>{{ _("Обратная связь") }}</h1>
+  {% if sent %}<p class="notice notice--ok">{{ _("Спасибо! Мы прочитаем каждое сообщение.") }}</p>{% endif %}
+  {% if err %}<p class="notice notice--err">{{ err }}</p>{% endif %}
+  <p>{{ _("Расскажите, что понравилось, что сломалось и чего не хватает.") }}</p>
+  <form method="post" action="/feedback" class="form">
+    <label class="field"><span>{{ _("Тема") }}</span>
+      <select name="kind">
+        <option value="idea">{{ _("Идея") }}</option>
+        <option value="bug">{{ _("Ошибка") }}</option>
+        <option value="complaint">{{ _("Жалоба") }}</option>
+        <option value="other" selected>{{ _("Другое") }}</option>
+      </select>
+    </label>
+    <label class="field"><span>{{ _("Сообщение") }}</span>
+      <textarea name="text" required minlength="3" maxlength="2000" rows="6"></textarea>
+    </label>
+    <input type="hidden" name="page" value="{{ page }}">
+    <button class="btn btn--primary" type="submit">{{ _("Отправить") }}</button>
+  </form>
+</div>
+{% endblock %}

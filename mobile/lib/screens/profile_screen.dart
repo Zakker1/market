@@ -110,6 +110,12 @@ class _ProfileViewState extends State<_ProfileView> {
         ),
         const SizedBox(height: 8),
         FilledButton.tonalIcon(
+          onPressed: () => showFeedbackDialog(context),
+          icon: const Icon(Icons.feedback_outlined),
+          label: Text(tr('Обратная связь')),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccessScreen())),
           icon: const Icon(Icons.workspace_premium_outlined),
           label: Text(tr('Доступ и платежи')),
@@ -147,5 +153,46 @@ class _ProfileViewState extends State<_ProfileView> {
         ),
       ]),
     );
+  }
+}
+
+
+/// Pilot feedback: idea, bug or complaint goes to the team (POST /feedback).
+Future<void> showFeedbackDialog(BuildContext context) async {
+  final text = TextEditingController();
+  var kind = 'idea';
+  final kinds = {'idea': tr('Идея'), 'bug': tr('Ошибка'), 'complaint': tr('Жалоба'), 'other': tr('Другое')};
+  final send = await showDialog<bool>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: Text(tr('Обратная связь')),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButton<String>(
+            value: kind,
+            isExpanded: true,
+            items: [for (final e in kinds.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+            onChanged: (v) => setState(() => kind = v ?? kind),
+          ),
+          TextField(controller: text, maxLines: 5, maxLength: 2000,
+              decoration: InputDecoration(hintText: tr('Сообщение'))),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Отмена'))),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Отправить'))),
+        ],
+      ),
+    ),
+  );
+  if (send != true || text.text.trim().length < 3 || !context.mounted) return;
+  final platform = Theme.of(context).platform == TargetPlatform.iOS ? 'ios'
+      : Theme.of(context).platform == TargetPlatform.android ? 'android' : 'web';
+  try {
+    await Api.instance.sendFeedback(kind, text.text.trim(), platform);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Спасибо! Мы прочитаем каждое сообщение.'))));
+    }
+  } catch (e) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
   }
 }

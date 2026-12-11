@@ -6,12 +6,12 @@ import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from .core import media, repo
+from .core import media, observability, repo
 from .core.config import settings
 from .modules import (
     admin,
@@ -21,6 +21,7 @@ from .modules import (
     chat,
     compare,
     favorites,
+    feedback,
     listings,
     moderation,
     notifications,
@@ -61,7 +62,8 @@ API_TAGS = [
     {"name": "payments", "description": "Тарифы, платежи с ключом идемпотентности, история, webhook провайдера с подписью."},
     {"name": "moderation", "description": "Жалобы, очередь модерации, решения, апелляции."},
     {"name": "admin", "description": "Пользователи, роли, категории, журнал действий. Только для сотрудников."},
-    {"name": "system", "description": "Служебные проверки."},
+    {"name": "feedback", "description": "Отзывы пилотных пользователей: идея, ошибка, жалоба. Чтение для сотрудников."},
+    {"name": "system", "description": "Служебные проверки: health (жив), health/ready (БД доступна)."},
 ]
 
 app = FastAPI(title=f"{settings.app_name} API", version="1.0.0", lifespan=lifespan, openapi_tags=API_TAGS,
@@ -74,7 +76,7 @@ if settings.environment == "development":
                        allow_methods=["*"], allow_headers=["*"])
 
 for module in (auth, profile, catalog, listings, search, bot, moderation, admin, chat, notifications, favorites, payments,
-               reputation, tasks, compare):
+               reputation, tasks, compare, feedback):
     app.include_router(module.router, prefix=settings.api_prefix)
 
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
@@ -97,6 +99,9 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' 
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'")
 
 
+app.middleware("http")(observability.middleware)
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
@@ -113,6 +118,32 @@ async def security_headers(request: Request, call_next):
 @app.get(f"{settings.api_prefix}/health", tags=["system"])
 def health():
     return {"status": "ok", "environment": settings.environment}
+
+
+@app.get(f"{settings.api_prefix}/health/ready", tags=["system"])
+def ready():
+    """Readiness for the balancer: the database answers. 503 takes the instance out of rotation."""
+    from sqlalchemy import text
+
+    from .core.db import engine
+
+    try:
+        with engine.connect() as c:
+            c.execute(text("SELECT 1"))
+    except Exception:  # noqa: BLE001 - any failure means not ready
+        return JSONResponse({"status": "db_unavailable"}, status_code=503)
+    return {"status": "ready"}
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics(authorization: str = Header(default="")):
+    """Prometheus metrics. Outside development a token is required (SAUDA_METRICS_TOKEN)."""
+    if settings.metrics_token:
+        if authorization != f"Bearer {settings.metrics_token}":
+            raise HTTPException(401)
+    elif settings.environment != "development":
+        raise HTTPException(404)
+    return PlainTextResponse(observability.render(), media_type="text/plain; version=0.0.4")
 
 
 @app.exception_handler(404)

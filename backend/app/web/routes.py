@@ -908,3 +908,27 @@ def apple_app_site_association():
     return JSONResponse({"applinks": {"details": [{"appIDs": [settings.ios_app_id],
                                                    "components": [{"/": "/listing/*"}, {"/": "/user/*"},
                                                                   {"/": "/chats/*"}]}]}})
+
+
+# ---------- pilot feedback ----------
+
+@router.get("/feedback", response_class=HTMLResponse)
+def feedback_page(request: Request, sent: int = 0, err: str = ""):
+    page = (request.headers.get("referer") or "")[:200]
+    return render(request, "feedback.html", sent=sent, err=err[:200], page=page)
+
+
+@router.post("/feedback")
+def feedback_submit(request: Request, kind: str = Form("other"), text: str = Form(""), page: str = Form("")):
+    from ..modules import feedback as fb
+
+    user = user_of(request)
+    client = user.id if user else (request.client.host if request.client else "anon")
+    try:
+        body = fb.FeedbackIn(kind=kind if kind in fb.KINDS else "other", text=text[:2000], page=page[:200])
+        fb.send(body, user.id if user else None, client[:40])
+    except HTTPException as exc:
+        return RedirectResponse(f"/feedback?err={quote(str(exc.detail))}", status_code=303)
+    except ValueError:
+        return RedirectResponse(f"/feedback?err={quote(i18n.gettext('Сообщение слишком короткое'))}", status_code=303)
+    return RedirectResponse("/feedback?sent=1", status_code=303)

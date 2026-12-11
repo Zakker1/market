@@ -336,6 +336,20 @@ class ListingViewRow(Base):
     viewer: Mapped[str] = mapped_column(String(16), primary_key=True)  # truncated salted hash
 
 
+class FeedbackRow(Base):
+    """A note from a pilot user: idea, bug, complaint (Roadmap G)."""
+
+    __tablename__ = "feedback"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow, index=True)
+    kind: Mapped[str] = mapped_column(String(12))
+    text: Mapped[str] = mapped_column(Text)
+    page: Mapped[str] = mapped_column(String(200), default="")
+    platform: Mapped[str] = mapped_column(String(10), default="web")
+    account_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    client: Mapped[str] = mapped_column(String(40), index=True)  # account id or IP, for the daily limit
+
+
 class SearchTaskRow(Base):
     """A saved bot request that keeps searching in the background (BOT-002, BOT-003)."""
 

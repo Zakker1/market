@@ -1079,3 +1079,21 @@ def test_openapi_contract_is_up_to_date():
     assert mod.TARGET.read_text(encoding="utf-8") == mod.contract(), "run scripts/export_openapi.py"
     r = client.get(f"{API}/search", params={"limit": 2, "offset": 0})
     assert len(r.json()) <= 2 and int(r.headers["x-total-count"]) >= len(r.json())
+
+
+def test_monitoring_and_feedback():
+    r = client.get(f"{API}/health/ready")
+    assert r.status_code == 200 and r.json()["status"] == "ready" and r.headers["x-request-id"]
+    assert client.get(f"{API}/health", headers={"X-Request-ID": "abc123"}).headers["x-request-id"] == "abc123"
+    text = client.get("/metrics").text
+    assert 'sauda_requests_total{method="GET",route="/api/v1/health/ready",status="200"}' in text
+    assert "sauda_request_seconds_bucket" in text
+    user = login_as("+77010000103")
+    assert client.post(f"{API}/feedback", json={"kind": "bug", "text": "Не грузится фото"}, headers=_auth(user)).status_code == 201
+    assert client.post(f"{API}/feedback", json={"kind": "bad", "text": "x"}).status_code == 422
+    assert client.get(f"{API}/feedback", headers=_auth(user)).status_code == 403
+    for _ in range(10):
+        client.post(f"{API}/feedback", json={"text": "ещё одно"}, headers=_auth(user))
+    assert client.post(f"{API}/feedback", json={"text": "лишнее"}, headers=_auth(user)).status_code == 429
+    r = client.post("/feedback", data={"kind": "idea", "text": "Добавьте тёмную тему"})
+    assert r.status_code == 200 and "Спасибо" in r.text

@@ -11,7 +11,7 @@ from pathlib import Path
 
 os.environ.setdefault("SAUDA_TASKS_INTERVAL_SEC", "0")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.main import app  # noqa: E402
+from app.main import app
 
 TARGET = Path(__file__).resolve().parents[2] / "docs" / "api" / "openapi.json"
 

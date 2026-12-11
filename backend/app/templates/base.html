@@ -63,7 +63,7 @@
     </div>
     <div class="foot__cols">
       <div><h4>{{ _("Разделы") }}</h4><a href="/catalog?direction=sale">{{ _("Продажа") }}</a><a href="/catalog?direction=buy">{{ _("Покупка") }}</a><a href="/catalog?direction=exchange">{{ _("Обмен") }}</a></div>
-      <div><h4>{{ _("Сервис") }}</h4><a href="/bot">{{ _("Умный поиск") }}</a><a href="/post">{{ _("Подать объявление") }}</a><a href="/docs">API</a></div>
+      <div><h4>{{ _("Сервис") }}</h4><a href="/bot">{{ _("Умный поиск") }}</a><a href="/post">{{ _("Подать объявление") }}</a><a href="/feedback">{{ _("Обратная связь") }}</a></div>
       <div><h4>{{ _("Языки") }}</h4>{% for code, label in langs.items() %}<a href="/lang/{{ code }}?next={{ (request.url.path ~ ('?' ~ request.url.query if request.url.query else ''))|urlencode }}"{% if code == lang %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
     </div>
   </div>
