@@ -157,16 +157,21 @@ p { margin: 0; }
 .hero__stars { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Live 3D background (hero3d.js): replaces blobs, grid and stars once WebGL has drawn the first frame. */
 .hero__gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.2s var(--ease); }
-.hero--3d .hero__gl { opacity: .6; }
+.hero--3d .hero__gl { opacity: .92; }
 @media (max-width: 819px) {
   /* phones: the stacked hero is taller than the screen; the scene fills the first screen only, quieter */
   .hero__gl { height: min(100%, 100svh); }
-  .hero--3d .hero__gl { opacity: .45; }
+  .hero--3d .hero__gl { opacity: .6; }
 }
 /* keeps text readable where the copy and the demo card sit over the scene */
 .hero--3d .hero__bg::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(70% 75% at 38% 50%, rgba(10, 16, 40, .7) 0, rgba(10, 16, 40, .35) 55%, transparent 80%); }
-.hero--3d .hero__bg { background: radial-gradient(60% 70% at 8% 20%, #1b2a66 0, transparent 70%), radial-gradient(55% 65% at 95% 85%, #33245f 0, transparent 70%); }
+  background: radial-gradient(52% 62% at 34% 52%, rgba(9, 14, 38, .62) 0, rgba(9, 14, 38, .25) 60%, transparent 85%),
+              linear-gradient(180deg, transparent 75%, rgba(11, 16, 42, .55) 100%); }
+.hero--3d .hero__bg { background:
+  radial-gradient(45% 60% at 4% 18%, rgba(70, 110, 230, .55) 0, transparent 70%),
+  radial-gradient(45% 60% at 97% 82%, rgba(130, 95, 235, .5) 0, transparent 70%),
+  radial-gradient(35% 40% at 70% 10%, rgba(255, 200, 61, .10) 0, transparent 70%),
+  linear-gradient(180deg, #0b1230 0%, #0e1438 60%, #120f33 100%); }
 .hero--3d .blob, .hero--3d .hero__grid, .hero--3d .hero__stars { display: none; }
 
 .hero__in { display: grid; gap: 48px; align-items: center; }

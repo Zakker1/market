@@ -55,10 +55,29 @@ function ornTex(){const c=document.createElement('canvas');c.width=1024;c.height
  const t=new T.CanvasTexture(c);t.wrapS=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t}
 const SCR=screenTex(),ORN=ornTex();
 
+/* rim lights from behind: pastel blue on the left, lavender on the right, so goods glow on the dark hero */
+for(const [x,c,i] of [[-9,0x8fb8ff,2.4],[9,0xb7a2ff,2.4]]){const l=new T.DirectionalLight(c,i);l.position.set(x,3,-6);S.add(l)}
+const fill=new T.PointLight(0xffe7b0,10,18,2);fill.position.set(0,-5,6);S.add(fill); // warm hint of the Sauda yellow
+
+/* dust: soft points drifting up along the side bands, seamless over the loop */
+function dotTex(){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const r=g.createRadialGradient(32,32,0,32,32,32);
+ r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.35,'rgba(255,255,255,.45)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new T.CanvasTexture(c)}
+const DUST=lite?60:140,dust=[];
+for(let i=0;i<DUST;i++){const side=i%2?1:-1;dust.push({nx:side*(.55+Math.random()*.45),ny:Math.random()*2-1,z:-1+Math.random()*4,k:1+Math.floor(Math.random()*2),p:Math.random()*TAU})}
+const dGeo=new T.BufferGeometry();dGeo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(DUST*3),3));
+const dCol=new Float32Array(DUST*3);dust.forEach((d,i)=>{const c=new T.Color(i%3?0xa9c6ff:0xc9b8ff);dCol.set([c.r,c.g,c.b],i*3)});
+dGeo.setAttribute('color',new T.Float32BufferAttribute(dCol,3));
+const dMat=new T.PointsMaterial({size:.17,map:dotTex(),vertexColors:true,transparent:true,opacity:.85,depthWrite:false,blending:T.AdditiveBlending,sizeAttenuation:true});
+const dPts=new T.Points(dGeo,dMat);S.add(dPts);
+function drift(t){const pos=dGeo.attributes.position,u=t/LOOP;
+ dust.forEach((d,i)=>{const [hw,hh]=halfAt(d.z);let nx=d.nx,ny=((d.ny+1+2*d.k*u)%2)-1;if(portrait){const q=nx;nx=ny;ny=q>0?.55+(q-.55)*.6:-.55+(q+.55)*.6}
+  pos.setXYZ(i,nx*hw+.15*Math.sin(TAU*u+d.p),ny*hh,d.z)});
+ pos.needsUpdate=true;dMat.opacity=.85}
+
 /* geometry helpers */
 function rr(w,h,r){const s=new T.Shape(),x=-w/2,y=-h/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s}
 function rbox(w,h,d,r){const b=Math.min(d*.45,r*.7,.07);const g=new T.ExtrudeGeometry(rr(w-2*b,h-2*b,Math.max(r-b,.004)),{depth:Math.max(d-2*b,.002),bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:5,curveSegments:12});g.center();return g}
-const mat=(c,o={})=>new T.MeshPhysicalMaterial(Object.assign({color:c,roughness:.38,metalness:0,clearcoat:.5,clearcoatRoughness:.25},o));
+const mat=(c,o={})=>new T.MeshPhysicalMaterial(Object.assign({color:c,roughness:.32,metalness:0,clearcoat:.7,clearcoatRoughness:.18,envMapIntensity:1.25,iridescence:.15},o));
 function M(g,m,p=[0,0,0],r=[0,0,0],sc){const x=new T.Mesh(g,m);x.position.set(...p);x.rotation.set(...r);if(sc)x.scale.set(...sc);x.castShadow=true;return x}
 function tube(a,b,r,m){const d=b.clone().sub(a);const x=new T.Mesh(new T.CylinderGeometry(r,r,d.length(),14),m);x.position.copy(a).add(b).multiplyScalar(.5);x.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());x.castShadow=true;return x}
 const C={white:'#f5f6fb',lav:'#bfaef7',lav2:'#d9cffc',blue:'#9cc1ff',blue2:'#c7dbff',silver:'#dfe3ec',dark:'#4a4f69',yellow:'#ffcf5a',mint:'#a9e6d6',wood:'#d8b38c'};
@@ -163,7 +182,7 @@ function ribbons(t){const ph=TAU*t/LOOP;
    const U=s*reps-t/LOOP;uv.setXY(i*2,U,1);uv.setXY(i*2+1,U,0)}
   pos.needsUpdate=true;uv.needsUpdate=true;r.mesh.geometry.computeVertexNormals();r.mesh.geometry.computeBoundingSphere()}}
 
-for(const r of RIB){r.mat.emissiveIntensity=.55;r.mat.opacity=.8}
+for(const r of RIB){r.mat.emissiveIntensity=.42;r.mat.opacity=.62}
 
 let px=0,py=0,tx=0,ty=0;
 if(!reduce)hero.addEventListener("pointermove",e=>{const b=hero.getBoundingClientRect();tx=(e.clientX-b.left)/b.width-.5;ty=(e.clientY-b.top)/b.height-.5});
@@ -172,7 +191,7 @@ function resize(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;R.se
 new ResizeObserver(()=>{resize();if(reduce)frame(5)}).observe(host);resize();
 function frame(t){const ph=TAU*t/LOOP;px+=(tx-px)*.04;py+=(ty-py)*.04;
  cam.position.set(.18*Math.sin(ph)+px*.6,.1*Math.sin(2*ph)-py*.4,14);cam.lookAt(0,0,0);
- SL.forEach(s=>place(s,t));ribbons(t);R.render(S,cam)}
+ SL.forEach(s=>place(s,t));ribbons(t);drift(t);R.render(S,cam)}
 
 frame(5);
 hero.classList.add("hero--3d");
