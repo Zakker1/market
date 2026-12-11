@@ -101,3 +101,10 @@ def test_webhook_rejects_bad_signature():
 def test_api_docs_not_exposed_in_production(monkeypatch):
     # The flag is read at startup; here we only check the default stays development-only.
     assert settings.environment == "development" or app.docs_url is None
+
+
+def test_no_third_party_origins_in_csp_or_pages():
+    csp = client.get("/").headers["content-security-policy"]
+    assert "https://" not in csp.replace("https://schema.org", "")
+    assert "fonts.googleapis.com" not in client.get("/").text
+    assert client.get("/static/fonts/fonts.css").status_code == 200

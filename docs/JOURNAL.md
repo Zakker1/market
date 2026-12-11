@@ -6,6 +6,15 @@
 
 ## 11.12.2026
 
+### Шрифты со своего сервера
+- Manrope (переменный) и Unbounded 500/700/800 из @fontsource (SIL OFL 1.1, лицензии рядом) в
+  `static/fonts`, наборы cyrillic, cyrillic-ext (казахские буквы), latin, latin-ext (знак тенге), 380 КБ
+  всего, браузер грузит только нужные по unicode-range. Предзагрузка двух основных файлов.
+- Google Fonts убран: CSP теперь без сторонних адресов (`style-src 'self' 'unsafe-inline'; font-src 'self'`),
+  посетители не передают IP в Google, шрифты работают офлайн из кэша service worker. Тест проверяет, что в
+  CSP и на странице нет чужих доменов.
+- Проверено в Chrome: шрифты загружены, `document.fonts.check` для ғқңөұүһі истинно.
+
 ### Сайт как приложение (PWA)
 - `/manifest.webmanifest` (на языке посетителя): имя, standalone, цвета бренда, иконки 192 и 512 и
   maskable, ярлыки «Умный поиск», «Подать объявление», «Каталог». Иконки в `static/icons` (из `icon.svg`).
