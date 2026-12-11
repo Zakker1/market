@@ -1066,3 +1066,16 @@ def test_seo_pages_and_app_links(monkeypatch):
     monkeypatch.setattr(settings, "android_sha256", "AA:BB")
     links = client.get("/.well-known/assetlinks.json").json()
     assert links[0]["target"]["sha256_cert_fingerprints"] == ["AA:BB"]
+
+
+def test_openapi_contract_is_up_to_date():
+    """docs/api/openapi.json is the contract for the app and other clients; regenerate with scripts/export_openapi.py."""
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location("export_openapi", Path(__file__).parents[1] / "scripts" / "export_openapi.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.TARGET.read_text(encoding="utf-8") == mod.contract(), "run scripts/export_openapi.py"
+    r = client.get(f"{API}/search", params={"limit": 2, "offset": 0})
+    assert len(r.json()) <= 2 and int(r.headers["x-total-count"]) >= len(r.json())

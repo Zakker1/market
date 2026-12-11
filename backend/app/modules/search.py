@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from ..core import repo, search_index
 from ..core.models import Condition, Direction, Listing
@@ -54,7 +54,14 @@ def api_search(
     price_max: Decimal | None = Query(None, ge=0),
     condition: Condition | None = None,
     sort: str = "new",
+    limit: int = Query(100, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    response: Response = None,
 ):
+    """The total count is in the `X-Total-Count` header; pages are `offset`/`limit`."""
     if sort not in SORTS:
         raise HTTPException(422, "Unknown sort")
-    return search_listings(q, direction, category, city, price_min, price_max, condition, sort)
+    items = search_listings(q, direction, category, city, price_min, price_max, condition, sort)
+    if response is not None:
+        response.headers["X-Total-Count"] = str(len(items))
+    return items[offset:offset + limit]

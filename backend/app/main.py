@@ -45,8 +45,28 @@ async def lifespan(_: FastAPI):
         runner.cancel()
 
 
-app = FastAPI(title=f"{settings.app_name} API", version="0.1.0", lifespan=lifespan,
-              description="Маркетплейс объявлений с интеллектуальным поиском (каркас).")
+API_TAGS = [
+    {"name": "auth", "description": "Вход по SMS-коду: start, verify, logout. Токен передаётся в `Authorization: Bearer`."},
+    {"name": "profile", "description": "Свой профиль, город, тип продавца, настройки приватности."},
+    {"name": "reputation", "description": "Публичный профиль продавца, уровень, подтверждённые сделки, отзывы, статистика."},
+    {"name": "catalog", "description": "Категории, их характеристики и справочники городов."},
+    {"name": "listings", "description": "Объявления: черновик, публикация, правка, копия, статусы, резерв, цена, фото, история."},
+    {"name": "search", "description": "Поиск по каталогу: текст, фильтры, сортировка, постраничная выдача."},
+    {"name": "compare", "description": "Сравнение до пяти объявлений без додумывания характеристик."},
+    {"name": "bot", "description": "Умный поиск: разбор запроса и совпадения (полное, частичное, совокупное, неопределённое)."},
+    {"name": "tasks", "description": "Поисковые задания: создание (20 в сутки), правка, пауза, результаты, скрытие объявлений."},
+    {"name": "favorites", "description": "Избранное и слежение за ценой."},
+    {"name": "chat", "description": "Диалоги по объявлениям, сообщения, блокировка собеседника."},
+    {"name": "notifications", "description": "Центр уведомлений, настройки каналов, устройства для push."},
+    {"name": "payments", "description": "Тарифы, платежи с ключом идемпотентности, история, webhook провайдера с подписью."},
+    {"name": "moderation", "description": "Жалобы, очередь модерации, решения, апелляции."},
+    {"name": "admin", "description": "Пользователи, роли, категории, журнал действий. Только для сотрудников."},
+    {"name": "system", "description": "Служебные проверки."},
+]
+
+app = FastAPI(title=f"{settings.app_name} API", version="1.0.0", lifespan=lifespan, openapi_tags=API_TAGS,
+              description="Внутренний API маркетплейса (версия в пути: /api/v1). Правила ошибок, пагинации и "
+                          "идемпотентности описаны в docs/api/README.md.")
 
 if settings.environment == "development":
     # The Flutter app in a browser (flutter run -d chrome) runs on a random localhost port.
