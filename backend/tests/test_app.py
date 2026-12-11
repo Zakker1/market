@@ -1185,3 +1185,10 @@ def test_post_form_sends_characteristics():
         assert "Toyota" in page and "Автомат" in page and "2019" in page
     finally:
         client.cookies.clear()
+
+
+def test_section_filter_offers_only_its_own_categories():
+    page = client.get("/catalog", params={"category": "laptops"}).text
+    assert page.count("<optgroup") == 1 and "Ноутбуки" in page and 'value="cars"' not in page
+    assert client.get("/catalog").text.count("<optgroup") >= 15
+    assert "data-totop" in page  # back-to-top arrow on every page

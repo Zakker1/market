@@ -26,7 +26,8 @@
       <label class="field"><span>{{ _("Категория") }}</span>
         <select name="category">
           <option value="">{{ _("Все категории") }}</option>
-          {{ category_options(sections, filters.category, True) }}
+          {# inside a section only its own subcategories are offered; "Все категории" leads back to the whole tree #}
+          {{ category_options(sections|selectattr("0.slug", "equalto", path[0].slug)|list if path else sections, filters.category, True) }}
         </select>
       </label>
       {% for name, values in attr_filters %}

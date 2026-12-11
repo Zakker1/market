@@ -14,6 +14,27 @@
     addEventListener("scroll", onScroll, { passive: true });
   }
 
+  /* "Back to top" arrow: shows after a screen of scrolling, stands out at the very bottom of the page */
+  const totop = $("[data-totop]");
+  if (totop) {
+    let ticking = false;
+    const update = () => {
+      ticking = false;
+      const y = scrollY, end = document.documentElement.scrollHeight - innerHeight - 4;
+      totop.hidden = false;
+      totop.classList.toggle("is-on", y > innerHeight * 0.8);
+      totop.classList.toggle("is-end", y >= end && y > 0);
+      totop.tabIndex = y > innerHeight * 0.8 ? 0 : -1;
+    };
+    addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+    update();
+    totop.addEventListener("click", () => {
+      const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
+      (document.getElementById("main") || document.body).focus({ preventScroll: true });
+    });
+  }
+
   /* Reveal on scroll */
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {

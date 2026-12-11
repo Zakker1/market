@@ -891,3 +891,30 @@ a.panel.seller:hover { box-shadow: var(--shadow-lg); }
 .btn--danger { background: #fdecec; color: #b42318; }
 .btn--danger:hover { background: #b42318; color: #fff; }
 
+/* ---------- smooth page: soft cross-fade between pages, gentle entrance, back-to-top ---------- */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: vt-out .18s ease both; }
+::view-transition-new(root) { animation: vt-in .28s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(6px); } }
+.top { view-transition-name: topbar; }
+.tabbar { view-transition-name: tabbar; }
+main { animation: page-in .3s ease-out; outline: none; }
+@keyframes page-in { from { opacity: 0; } } /* opacity only: a transform would trap the fixed filter drawer */
+
+.totop { position: fixed; right: 18px; bottom: calc(var(--tab-h) + 18px + env(safe-area-inset-bottom)); z-index: 40;
+  display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; cursor: pointer;
+  color: #fff; background: var(--ink); box-shadow: 0 10px 24px rgba(11, 21, 48, .28);
+  opacity: 0; transform: translateY(14px) scale(.9); pointer-events: none;
+  transition: opacity .25s, transform .25s cubic-bezier(.2, .7, .2, 1), background .2s, color .2s; }
+.totop svg { width: 22px; height: 22px; transform: rotate(-90deg); }
+.totop.is-on { opacity: 1; transform: none; pointer-events: auto; }
+.totop.is-end { background: var(--sun); color: var(--ink); transform: scale(1.08); }
+.totop:hover { background: var(--sky-2); color: var(--ink); }
+.totop:focus-visible { outline: 3px solid var(--sky-2); outline-offset: 3px; }
+@media (min-width: 900px) { .totop { right: 28px; bottom: 28px; width: 52px; height: 52px; } }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+  main { animation: none; }
+}
+
