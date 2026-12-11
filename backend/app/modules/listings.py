@@ -240,7 +240,11 @@ def change_price(listing_id: str, body: PriceIn, account: Account = Depends(curr
     listing = owned(listing_id, account)
     if listing.status == S.archived:
         raise HTTPException(409, "Архивное объявление сначала нужно восстановить")
-    return repo.set_price(listing_id, body.price, account.id)
+    updated = repo.set_price(listing_id, body.price, account.id)
+    from .favorites import on_price_change  # favorites imports this module
+
+    on_price_change(listing, updated)
+    return updated
 
 
 @router.patch("/{listing_id}/status", response_model=Listing)

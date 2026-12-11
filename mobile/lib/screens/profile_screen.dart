@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'login_screen.dart';
 import 'chat_screen.dart';
+import 'favorites_screen.dart';
 import 'notifications_screen.dart';
 import 'my_listings_screen.dart';
 
@@ -91,6 +92,12 @@ class _ProfileViewState extends State<_ProfileView> {
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatsScreen())),
           icon: const Icon(Icons.chat_bubble_outline),
           label: const Text('Сообщения'),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FavoritesScreen())),
+          icon: const Icon(Icons.favorite_border),
+          label: const Text('Избранное'),
         ),
         const SizedBox(height: 8),
         FilledButton.tonalIcon(

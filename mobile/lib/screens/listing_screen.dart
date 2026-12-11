@@ -4,13 +4,11 @@ import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'chat_screen.dart';
+import 'favorites_screen.dart';
 
 class ListingScreen extends StatelessWidget {
   const ListingScreen({super.key, required this.listing});
   final Listing listing;
-
-  void _soon(BuildContext context) => ScaffoldMessenger.of(context)
-      .showSnackBar(const SnackBar(content: Text('Эта функция появится на следующем этапе')));
 
   @override
   Widget build(BuildContext context) {
@@ -127,9 +125,7 @@ class ListingScreen extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: Row(children: [
-            IconButton.outlined(onPressed: () => _soon(context), icon: const Icon(Icons.favorite_border)),
-            const SizedBox(width: 8),
-            IconButton.outlined(onPressed: () => _soon(context), icon: const Icon(Icons.notifications_none)),
+            FavoriteButtons(listing: x),
             const SizedBox(width: 12),
             Expanded(
               child: FilledButton.icon(

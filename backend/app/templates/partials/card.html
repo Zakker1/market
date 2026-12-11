@@ -19,7 +19,7 @@
   {{ thumb(item) }}
   <span class="badge badge--{{ item.direction.value }}">{{ directions[item.direction][0] }}</span>
   {% if item.status.value != "active" %}<span class="card__status status--{{ item.status.value }}">{{ status_names[item.status.value] }}</span>{% endif %}
-  <button class="card__fav" type="button" aria-label="В избранное" data-fav>{{ icon("heart") }}</button>
+  <button class="card__fav{% if fav_ids and item.id in fav_ids %} is-on{% endif %}" type="button" aria-label="В избранное" aria-pressed="{{ 'true' if fav_ids and item.id in fav_ids else 'false' }}" data-fav="{{ item.id }}">{{ icon("heart") }}</button>
   <div class="card__body">
     <div class="card__price">
       {% if item.direction.value == "exchange" %}Обмен{% elif item.direction.value == "buy" %}до {{ item.price|money }}{% else %}{{ item.price|money }}{% endif %}

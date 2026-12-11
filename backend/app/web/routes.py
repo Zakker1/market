@@ -20,6 +20,7 @@ from ..core.rbac import ROLE_NAMES, Perm, can
 from ..modules import admin as adm
 from ..modules import auth, bot
 from ..modules import chat as ch
+from ..modules import favorites as fav_mod
 from ..modules import listings as lst
 from ..modules import moderation as mod
 from ..modules.listings import ListingIn, attach_photo, create_listing, read_limited
@@ -103,6 +104,7 @@ def render(request: Request, name: str, **ctx) -> HTMLResponse:
     user = user_of(request)
     common = {"user": user, "categories": cats, "unread": repo.unread_total(user.id) if user else 0,
               "bell": notify.unread_count(user.id) if user else 0,
+              "fav_ids": repo.favorite_ids(user.id) if user else set(),
               "top_categories": [c for c in cats if c.slug not in ("electronics", "other")]}
     return templates.TemplateResponse(request, name, {**common, **ctx})
 
@@ -152,10 +154,12 @@ def listing_page(request: Request, listing_id: str):
             "appeal_open": bool(repo.cases(listing_id=listing.id, kind="appeal", status="open")),
         }
     can_report = bool(user and not is_owner and listing.status.value in ("active", "reserved"))
+    watching = bool(user and repo.favorite_state(user.id, listing.id)[1])
     return render(request, "listing.html", listing=listing, similar=similar, is_owner=is_owner,
                   history=repo.events_of(listing.id)[-12:][::-1] if is_owner else [],
                   moderation=moderation_info, can_report=can_report, report_reasons=mod.REPORT_REASONS,
-                  category=repo.category_by_slug(listing.category))
+                  category=repo.category_by_slug(listing.category), watching=watching,
+                  fav_count=repo.favorites_count(listing.id) if is_owner else 0)
 
 
 @router.post("/listing/{listing_id}/report")
@@ -582,3 +586,53 @@ async def notifications_settings(request: Request):
         return RedirectResponse(f"/notifications?err={quote('Проверьте email')}#settings", status_code=303)
     notify.save_settings(user.id, prefs, email)
     return RedirectResponse("/notifications?done=1#settings", status_code=303)
+
+
+# ---------- favorites ----------
+# The hearts call these with fetch; without JavaScript the forms post and come back.
+
+@router.post("/favorites/{listing_id}")
+def favorite_toggle(request: Request, listing_id: str, what: str = Form("fav")):
+    user = user_of(request)
+    if not user:
+        return JSONResponse({"login": f"/login?next=/listing/{listing_id}"}, status_code=401)
+    fav, watch = repo.favorite_state(user.id, listing_id)
+    try:
+        if what == "watch":
+            fav_mod.save(listing_id, user, fav_mod.FavoriteIn(watch=not watch))
+            fav, watch = True, not watch
+        elif fav:
+            repo.remove_favorite(user.id, listing_id)
+            fav, watch = False, False
+        else:
+            fav_mod.save(listing_id, user, fav_mod.FavoriteIn())
+            fav = True
+    except HTTPException as exc:
+        return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
+    if request.headers.get("x-requested-with") == "fetch":
+        return JSONResponse({"fav": fav, "watch": watch})
+    return RedirectResponse(f"/listing/{listing_id}", status_code=303)
+
+
+@router.get("/favorites", response_class=HTMLResponse)
+def favorites_page(request: Request):
+    user = _need_user(request, "/favorites")
+    if isinstance(user, RedirectResponse):
+        return user
+    return render(request, "favorites.html", favorites=repo.favorites_of(user.id))
+
+
+@router.post("/listing/{listing_id}/price")
+def listing_price(request: Request, listing_id: str, price: str = Form("")):
+    user = _need_user(request, f"/listing/{listing_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    value = _dec(price)
+    if value is None or value < 0:
+        return RedirectResponse(f"/listing/{listing_id}?err={quote('Укажите цену')}", status_code=303)
+    try:
+        lst.change_price(listing_id, lst.PriceIn(price=value), user)
+    except (HTTPException, ValidationError) as exc:
+        detail = exc.detail if isinstance(exc, HTTPException) else "Проверьте цену"
+        return RedirectResponse(f"/listing/{listing_id}?err={quote(str(detail))}", status_code=303)
+    return RedirectResponse(f"/listing/{listing_id}?done=price", status_code=303)

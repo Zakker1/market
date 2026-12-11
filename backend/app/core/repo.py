@@ -20,6 +20,7 @@ from .db import (
     AuditRow,
     CategoryRow,
     ConversationRow,
+    FavoriteRow,
     ListingEventRow,
     ListingRow,
     MessageRow,
@@ -40,6 +41,7 @@ from .models import (
     ChatMessage,
     Conversation,
     Direction,
+    Favorite,
     Listing,
     ListingEvent,
     ListingStatus,
@@ -606,3 +608,64 @@ def set_user_block(blocker_id: str, blocked_id: str, on: bool) -> None:
         else:
             s.execute(delete(UserBlockRow).where(UserBlockRow.blocker_id == blocker_id,
                                                  UserBlockRow.blocked_id == blocked_id))
+
+
+# ---------- favorites and price watch ----------
+
+def set_favorite(account_id: str, listing_id: str, *, watch: bool | None = None,
+                 target_price: Decimal | None = None, clear_target: bool = False) -> Favorite:
+    with SessionLocal.begin() as s:
+        listing = s.get(ListingRow, listing_id)
+        row = s.get(FavoriteRow, (account_id, listing_id))
+        if row is None:
+            row = FavoriteRow(account_id=account_id, listing_id=listing_id, price_at_add=listing.price,
+                              watch=bool(watch))
+            s.add(row)
+        if watch is not None:
+            row.watch = watch
+        if target_price is not None or clear_target:
+            row.target_price = target_price
+        s.flush()
+        return Favorite(listing=_to_model(listing), created_at=row.created_at, price_at_add=row.price_at_add,
+                        watch=row.watch, target_price=row.target_price)
+
+
+def remove_favorite(account_id: str, listing_id: str) -> None:
+    with SessionLocal.begin() as s:
+        s.execute(delete(FavoriteRow).where(FavoriteRow.account_id == account_id,
+                                            FavoriteRow.listing_id == listing_id))
+
+
+def favorites_of(account_id: str) -> list[Favorite]:
+    expire_due()
+    with SessionLocal() as s:
+        rows = s.execute(select(FavoriteRow, ListingRow).join(ListingRow, ListingRow.id == FavoriteRow.listing_id)
+                         .where(FavoriteRow.account_id == account_id,
+                                ListingRow.status.not_in(["draft", "pending", "rejected"]))
+                         .order_by(FavoriteRow.created_at.desc())).all()
+        return [Favorite(listing=_to_model(lr), created_at=f.created_at, price_at_add=f.price_at_add, watch=f.watch,
+                         target_price=f.target_price) for f, lr in rows]
+
+
+def favorite_ids(account_id: str) -> set[str]:
+    with SessionLocal() as s:
+        return set(s.scalars(select(FavoriteRow.listing_id).where(FavoriteRow.account_id == account_id)))
+
+
+def favorite_state(account_id: str, listing_id: str) -> tuple[bool, bool]:
+    with SessionLocal() as s:
+        row = s.get(FavoriteRow, (account_id, listing_id))
+        return row is not None, bool(row and row.watch)
+
+
+def price_watchers(listing_id: str, new_price: Decimal) -> list[str]:
+    """People to tell about a lower price: watching, and the target (if any) is reached."""
+    with SessionLocal() as s:
+        rows = s.scalars(select(FavoriteRow).where(FavoriteRow.listing_id == listing_id, FavoriteRow.watch)).all()
+        return [r.account_id for r in rows if r.target_price is None or new_price <= r.target_price]
+
+
+def favorites_count(listing_id: str) -> int:
+    with SessionLocal() as s:
+        return s.scalar(select(func.count()).select_from(FavoriteRow)
+                        .where(FavoriteRow.listing_id == listing_id)) or 0

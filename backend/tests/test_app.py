@@ -680,3 +680,48 @@ def test_mobizon_request_shape(monkeypatch):
     assert seen["url"].endswith("/service/message/sendSmsMessage")
     assert seen["params"]["apiKey"] == "test-key" and seen["params"]["output"] == "json"
     assert seen["data"] == {"recipient": "77010000056", "text": "Код 1234"}
+
+
+# ---------- favorites and price watch ----------
+
+def test_favorites_and_price_drop_notification():
+    seller, fan, watcher = login_as("+77010000060"), login_as("+77010000061"), login_as("+77010000062")
+    listing = _post(seller, price=100000)
+    lid = listing["id"]
+    assert client.put(f"{API}/favorites/{lid}", json={}, headers=_auth(seller)).status_code == 409  # own
+    assert client.put(f"{API}/favorites/{lid}", json={}, headers=_auth(fan)).json()["watch"] is False
+    r = client.put(f"{API}/favorites/{lid}", json={"watch": True, "target_price": 85000}, headers=_auth(watcher))
+    assert r.json()["watch"] is True and float(r.json()["price_at_add"]) == 100000
+    assert lid in client.get(f"{API}/favorites/ids", headers=_auth(fan)).json()
+
+    client.patch(f"{API}/listings/{lid}/price", json={"price": 90000}, headers=_auth(seller))
+    price_titles = lambda t: [n for n in client.get(f"{API}/notifications", headers=_auth(t)).json()
+                              if n["kind"] == "price"]
+    assert price_titles(watcher) == []  # target 85 000 not reached yet
+    client.patch(f"{API}/listings/{lid}/price", json={"price": 80000}, headers=_auth(seller))
+    got = price_titles(watcher)
+    assert len(got) == 1 and "100 000" not in got[0]["body"] and "80 000" in got[0]["body"]
+    assert price_titles(fan) == []  # saved without watching
+
+    favs = client.get(f"{API}/favorites", headers=_auth(fan)).json()
+    assert favs[0]["listing"]["id"] == lid and float(favs[0]["listing"]["price"]) == 80000
+    client.delete(f"{API}/favorites/{lid}", headers=_auth(fan))
+    assert client.get(f"{API}/favorites", headers=_auth(fan)).json() == []
+
+
+def test_web_favorite_toggle_and_page():
+    seller = login_as("+77010000063")
+    listing = _post(seller)
+    r = client.post(f"/favorites/{listing['id']}", headers={"x-requested-with": "fetch"})
+    assert r.status_code == 401 and r.json()["login"].startswith("/login")
+    client.cookies.set("sauda_session", login_as("+77010000064"))
+    try:
+        r = client.post(f"/favorites/{listing['id']}", headers={"x-requested-with": "fetch"})
+        assert r.json() == {"fav": True, "watch": False}
+        r = client.post(f"/favorites/{listing['id']}", data={"what": "watch"}, headers={"x-requested-with": "fetch"})
+        assert r.json() == {"fav": True, "watch": True}
+        page = client.get("/favorites").text
+        assert listing["title"] in page and "Слежу за ценой" in page
+        assert f'data-fav="{listing["id"]}"' in client.get(f"/listing/{listing['id']}").text
+    finally:
+        client.cookies.clear()

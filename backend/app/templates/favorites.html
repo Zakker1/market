@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import listing_card, icon with context %}
+{% block title %}Избранное · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="section__head reveal"><h1>Избранное</h1><span class="muted">{{ favorites|length }}</span></div>
+  {% if favorites %}
+  <div class="grid">
+    {% for f in favorites %}
+    <div class="fav__item">
+      {{ listing_card(f.listing) }}
+      <div class="fav__meta">
+        {% if f.listing.price < f.price_at_add %}<span class="fav__drop">↓ на {{ (f.price_at_add - f.listing.price)|money }} с момента добавления</span>{% endif %}
+        <button class="btn btn--soft btn--sm{% if f.watch %} is-on{% endif %}" type="button" data-watch="{{ f.listing.id }}" aria-pressed="{{ 'true' if f.watch else 'false' }}">{{ icon("bell") }} <span>{{ "Слежу за ценой" if f.watch else "Следить за ценой" }}</span></button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="panel empty">{{ icon("heart") }}<p>Нажмите на сердечко в объявлении, и оно появится здесь. Включите «Следить за ценой», чтобы узнать о скидке.</p><a class="btn btn--primary" href="/catalog">В каталог</a></div>
+  {% endif %}
+</div>
+{% endblock %}

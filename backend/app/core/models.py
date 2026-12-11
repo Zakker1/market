@@ -196,3 +196,11 @@ class Notification(BaseModel):
     link: str = ""
     created_at: datetime
     read_at: datetime | None = None
+
+
+class Favorite(BaseModel):
+    listing: Listing
+    created_at: datetime
+    price_at_add: Decimal
+    watch: bool = False
+    target_price: Decimal | None = None

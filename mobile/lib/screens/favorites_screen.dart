@@ -1,0 +1,141 @@
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+/// Heart and price-watch buttons for a listing. Signed-out people are asked to sign in.
+class FavoriteButtons extends StatefulWidget {
+  const FavoriteButtons({super.key, required this.listing});
+  final Listing listing;
+
+  @override
+  State<FavoriteButtons> createState() => _FavoriteButtonsState();
+}
+
+class _FavoriteButtonsState extends State<FavoriteButtons> {
+  bool _fav = false, _watch = false, _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (Api.instance.account.value != null) {
+      Api.instance.favorites().then((items) {
+        final f = items.where((f) => f.listing.id == widget.listing.id).firstOrNull;
+        if (mounted && f != null) setState(() {
+          _fav = true;
+          _watch = f.watch;
+        });
+      }).catchError((_) {});
+    }
+  }
+
+  Future<void> _toggle({required bool watch}) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (Api.instance.account.value == null) {
+      messenger.showSnackBar(const SnackBar(content: Text('Войдите, чтобы сохранять объявления')));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final id = widget.listing.id;
+      if (watch) {
+        final f = await Api.instance.saveFavorite(id, watch: !_watch);
+        setState(() {
+          _fav = true;
+          _watch = f.watch;
+        });
+        messenger.showSnackBar(SnackBar(
+            content: Text(f.watch ? 'Сообщим, когда цена снизится' : 'Больше не следим за ценой')));
+      } else if (_fav) {
+        await Api.instance.removeFavorite(id);
+        setState(() {
+          _fav = false;
+          _watch = false;
+        });
+      } else {
+        await Api.instance.saveFavorite(id);
+        setState(() => _fav = true);
+      }
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      IconButton.outlined(
+        tooltip: _fav ? 'Убрать из избранного' : 'В избранное',
+        onPressed: _busy ? null : () => _toggle(watch: false),
+        icon: Icon(_fav ? Icons.favorite : Icons.favorite_border, color: _fav ? const Color(0xFFFF4D6D) : null),
+      ),
+      const SizedBox(width: 8),
+      IconButton.outlined(
+        tooltip: _watch ? 'Не следить за ценой' : 'Следить за ценой',
+        onPressed: _busy ? null : () => _toggle(watch: true),
+        icon: Icon(_watch ? Icons.notifications_active : Icons.notifications_none,
+            color: _watch ? AppColors.sun : null),
+      ),
+    ]);
+  }
+}
+
+class FavoritesScreen extends StatefulWidget {
+  const FavoritesScreen({super.key});
+
+  @override
+  State<FavoritesScreen> createState() => _FavoritesScreenState();
+}
+
+class _FavoritesScreenState extends State<FavoritesScreen> {
+  late Future<List<Favorite>> _future = Api.instance.favorites();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Избранное')),
+      body: FutureBuilder<List<Favorite>>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.hasError) return Center(child: Text('${snap.error}'));
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          final items = snap.data!;
+          if (items.isEmpty) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Text('Нажмите на сердечко в объявлении, и оно появится здесь', textAlign: TextAlign.center),
+              ),
+            );
+          }
+          return RefreshIndicator(
+            onRefresh: () async => setState(() => _future = Api.instance.favorites()),
+            child: ListView.separated(
+              padding: const EdgeInsets.all(12),
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, i) {
+                final f = items[i];
+                final x = f.listing;
+                final drop = f.priceAtAdd - x.price;
+                return Card(
+                  child: ListTile(
+                    leading: SizedBox(width: 56, height: 56, child: ListingThumb(listing: x)),
+                    title: Text(x.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(money(x.price) + (drop > 0 ? '  ↓ ${money(drop)}' : '') +
+                        (f.watch ? '\nСлежу за ценой' : '')),
+                    isThreeLine: f.watch,
+                    onTap: () => openListing(context, x),
+                  ),
+                );
+              },
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

@@ -250,3 +250,16 @@ class PushDeviceRow(Base):
     account_id: Mapped[str] = mapped_column(String(36), index=True)
     platform: Mapped[str] = mapped_column(String(16), default="android")
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+
+
+class FavoriteRow(Base):
+    """A listing saved by a person; `watch` turns on price-drop notifications (concept 6)."""
+
+    __tablename__ = "favorites"
+    account_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    listing_id: Mapped[str] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), primary_key=True,
+                                            index=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+    price_at_add: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    watch: Mapped[bool] = mapped_column(default=False, server_default=false())
+    target_price: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)

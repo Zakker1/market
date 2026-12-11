@@ -156,8 +156,8 @@
 
   /* Favourites (local only until the API exists) */
   document.addEventListener("click", (e) => {
-    const fav = e.target.closest("[data-fav]");
-    if (fav) { e.preventDefault(); fav.classList.toggle("is-on"); }
+    const fav = e.target.closest("[data-fav], [data-watch]");
+    if (fav) { e.preventDefault(); toggleFav(fav); }
     const soon = e.target.closest("[data-soon]");
     if (soon) { e.preventDefault(); toast("Эта функция появится на следующем этапе"); }
   });
@@ -282,6 +282,36 @@
         poll();
       });
     }
+  }
+
+  /* Favorites and price watch: saved on the server; signed-out people go to sign in */
+  async function toggleFav(btn) {
+    const watch = btn.hasAttribute("data-watch");
+    const id = btn.dataset.fav || btn.dataset.watch;
+    btn.disabled = true;
+    try {
+      const r = await fetch(`/favorites/${id}`, {
+        method: "POST", credentials: "same-origin", headers: { "x-requested-with": "fetch" },
+        body: new URLSearchParams({ what: watch ? "watch" : "fav" }),
+      });
+      const data = await r.json();
+      if (r.status === 401) { location.href = data.login; return; }
+      if (!r.ok) { toast(data.error || "Не получилось"); return; }
+      $$(`[data-fav="${id}"]`).forEach((b) => setFav(b, data.fav, "В избранном", "В избранное"));
+      $$(`[data-watch="${id}"]`).forEach((b) => setFav(b, data.watch, "Слежу за ценой", "Следить за ценой"));
+      if (watch) toast(data.watch ? "Сообщим, когда цена снизится" : "Больше не следим за ценой");
+    } catch (_) {
+      toast("Нет связи с сервером");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function setFav(b, on, onText, offText) {
+    b.classList.toggle("is-on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    const label = $("span", b);
+    if (label) label.textContent = on ? onText : offText;
   }
 
   function toast(msg) {

@@ -184,6 +184,16 @@ class NotifySettings {
   final Map<String, String> kinds, channels;
 }
 
+class Favorite {
+  Favorite.fromJson(Map<String, dynamic> j)
+      : listing = Listing.fromJson(j['listing']),
+        priceAtAdd = num.parse('${j['price_at_add']}'),
+        watch = j['watch'] ?? false;
+  final Listing listing;
+  final num priceAtAdd;
+  final bool watch;
+}
+
 /// Thin client over the REST API. The session token is kept in local storage.
 class Api {
   Api._();
@@ -336,6 +346,16 @@ class Api {
   /// Called with the FCM token once Firebase is set up in the app (see README, push).
   Future<void> registerPushDevice(String token, String platform) async =>
       _send('POST', '/notifications/devices', body: {'token': token, 'platform': platform});
+
+  Future<List<Favorite>> favorites() async =>
+      [for (final j in await _send('GET', '/favorites')) Favorite.fromJson(j)];
+
+  Future<Set<String>> favoriteIds() async => {for (final id in await _send('GET', '/favorites/ids')) id as String};
+
+  Future<Favorite> saveFavorite(String id, {bool? watch}) async =>
+      Favorite.fromJson(await _send('PUT', '/favorites/$id', body: {'watch': ?watch}));
+
+  Future<void> removeFavorite(String id) async => _send('DELETE', '/favorites/$id');
 
   Future<List<Listing>> myListings() async =>
       [for (final j in await _send('GET', '/profile/me/listings') as List) Listing.fromJson(j)];

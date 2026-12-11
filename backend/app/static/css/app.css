@@ -519,6 +519,14 @@ p { margin: 0; }
 .top__bell { position: relative; }
 .top__bell .count { position: absolute; top: 0; right: -2px; height: 17px; min-width: 17px; font-size: 10px; padding: 0 4px; }
 .notif__grid { display: grid; grid-template-columns: 1fr minmax(280px, 380px); gap: 16px; align-items: start; padding-bottom: 32px; }
+[data-watch].is-on .ic { fill: var(--sun); stroke: var(--sun-2); }
+.btn.is-on { background: #fff0f3; }
+[data-watch].btn.is-on { background: #fff8e6; }
+.fav__meta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; padding: 0 2px; }
+.fav__drop { color: var(--green); font-weight: 800; }
+.fav__item { display: grid; gap: 8px; }
+.owner__price { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; margin-bottom: 12px; }
+.owner__price p { grid-column: 1 / -1; margin: 0; }
 .notif__list { padding: 8px; }
 .notif__item { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: var(--radius-sm); color: inherit; text-decoration: none; }
 .notif__item:hover { background: var(--bg); }

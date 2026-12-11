@@ -33,6 +33,7 @@
         {% if can(user, Perm.moderate) %}<a href="/moderation" class="{% if request.url.path == '/moderation' %}is-on{% endif %}">Модерация</a>{% endif %}
         {% if can(user, Perm.users_view) or can(user, Perm.audit_view) or can(user, Perm.categories_manage) %}<a href="/admin" class="{% if request.url.path == '/admin' %}is-on{% endif %}">Админка</a>{% endif %}
         <a href="/notifications" class="top__bell{% if request.url.path == '/notifications' %} is-on{% endif %}" aria-label="Уведомления{% if bell %}: {{ bell }} новых{% endif %}">{{ icon("bell") }}{% if bell %}<b class="count">{{ bell }}</b>{% endif %}</a>
+        <a href="/favorites" class="{% if request.url.path == '/favorites' %}is-on{% endif %}" aria-label="Избранное">{{ icon("heart") }}</a>
         <a href="/chats" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }} Сообщения{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</a>
         <a href="/profile" class="top__user">{{ icon("user") }} {{ user.name or "Профиль" }}</a>
       {% else %}

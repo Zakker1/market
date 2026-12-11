@@ -176,6 +176,16 @@ def moderation(owner_id: str, listing_id: str, listing_title: str, decision: str
            f"/listing/{listing_id}")
 
 
+def price_drop(watchers: list[str], listing_id: str, title: str, old, new) -> None:
+    for account_id in watchers:
+        notify(account_id, "price", f"Цена снижена: {title}"[:120], f"Было {_money(old)}, стало {_money(new)}",
+               f"/listing/{listing_id}", dedup_key=f"price:{listing_id}")
+
+
+def _money(v) -> str:
+    return f"{int(v):,}".replace(",", " ") + " ₸"
+
+
 def listing_expired(owner_id: str, listing_id: str, title: str, kind: str) -> None:
     text = ("Резерв закончился, объявление снова активно" if kind == "reserve_expired"
             else "Срок запроса истёк, он перенесён в архив")

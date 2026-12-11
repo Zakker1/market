@@ -69,6 +69,14 @@
         </div>
         {% endif %}
         {% if is_owner %}
+        {% if listing.status.value not in ("archived", "sold") %}
+        <form method="post" action="/listing/{{ listing.id }}/price" class="owner owner__price">
+          <label class="field"><span>Изменить цену{% if fav_count %} · в избранном у {{ fav_count }}{% endif %}</span>
+            <input name="price" inputmode="numeric" value="{{ listing.price|int }}" required></label>
+          <button class="btn btn--soft">Сохранить</button>
+          <p class="muted small">Если снизите цену, подписчики получат уведомление.</p>
+        </form>
+        {% endif %}
         <form method="post" action="/listing/{{ listing.id }}/action" class="owner">
           <b class="owner__title">Управление объявлением</b>
           <div class="owner__btns">
@@ -93,8 +101,8 @@
           </form>
           {% endif %}
           <div class="detail__row">
-            <button class="btn btn--soft btn--block" type="button" data-fav>{{ icon("heart") }} В избранное</button>
-            <button class="btn btn--soft btn--block" type="button" data-soon>{{ icon("bell") }} Следить за ценой</button>
+            <button class="btn btn--soft btn--block{% if listing.id in fav_ids %} is-on{% endif %}" type="button" data-fav="{{ listing.id }}" aria-pressed="{{ 'true' if listing.id in fav_ids else 'false' }}">{{ icon("heart") }} <span>{{ "В избранном" if listing.id in fav_ids else "В избранное" }}</span></button>
+            <button class="btn btn--soft btn--block{% if watching %} is-on{% endif %}" type="button" data-watch="{{ listing.id }}" aria-pressed="{{ 'true' if watching else 'false' }}">{{ icon("bell") }} <span>{{ "Слежу за ценой" if watching else "Следить за ценой" }}</span></button>
           </div>
           {% if user and can(user, Perm.listings_manage) and listing.status.value != "archived" %}
           <details class="report">
