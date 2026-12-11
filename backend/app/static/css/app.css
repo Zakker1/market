@@ -156,11 +156,10 @@ p { margin: 0; }
 @keyframes gridmove { to { background-position: 56px 56px; } }
 .hero__stars { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Live 3D background (hero3d.js): replaces blobs, grid and stars once WebGL has drawn the first frame. */
-.hero__gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.2s var(--ease); }
+.hero__gl { position: absolute; inset: 0 0 auto; width: 100%; height: min(100%, 100svh); display: block; opacity: 0; transition: opacity 1.2s var(--ease); }
 .hero--3d .hero__gl { opacity: .92; }
 @media (max-width: 819px) {
   /* phones: the stacked hero is taller than the screen; the scene fills the first screen only, quieter */
-  .hero__gl { height: min(100%, 100svh); }
   .hero--3d .hero__gl { opacity: .6; }
 }
 /* keeps text readable where the copy and the demo card sit over the scene */
@@ -848,3 +847,17 @@ a.panel.seller:hover { box-shadow: var(--shadow-lg); }
   .results__count { display: none; }
   .sort select { max-width: 180px; }
 }
+
+/* ---------- Phones in landscape and other short screens ---------- */
+@media (orientation: landscape) and (max-height: 520px) {
+  :root { --tab-h: 50px; --top-h: 56px; }
+  .tabbar a span { display: none; }
+  .hero { min-height: auto; padding: calc(var(--top-h) + 14px) 0 36px; }
+  .hero__title { font-size: clamp(26px, 5.2vw, 40px); margin: 10px 0; }
+  .hero__lead { font-size: 15px; }
+  .hsearch { margin-top: 16px; }
+  .bothero { padding: calc(var(--top-h) + 14px) 0 28px; }
+  .bothero h1 { font-size: clamp(24px, 4.6vw, 36px); margin: 10px 0 16px; }
+  .ornament-band { bottom: 8px; }
+}
+

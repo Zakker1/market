@@ -148,9 +148,12 @@ let portrait=false,base=1;
 function halfAt(z){const h=Math.tan(cam.fov*Math.PI/360)*(cam.position.z-z);return [h*cam.aspect,h]}
 const sm=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
 function presence(u,s,e,w){return sm((u-s)/w)*sm((e-u)/w)}
-function place(s,t){const ph=TAU*t/LOOP,[hw,hh]=halfAt(s.z);let nx=s.nx,ny=s.ny;if(portrait){const q=nx;nx=-ny*1.0;ny=q>0?-.9:.9;nx=(s.i%3-1)*.62}
+function place(s,t){const ph=TAU*t/LOOP,[hw,hh]=halfAt(s.z);let nx=s.nx,ny=s.ny;
+ // Upright phones and tablets: the copy fills the whole width, any good would sit on the text or be a sliver
+ // under the header, so there only the ornament ribbons and the sparkles move.
+ if(portrait){s.A.visible=s.B.visible=false;return}
  if(!portrait)nx=Math.sign(nx)*.94;
- const x=nx*hw+(portrait?.42*Math.sin(ph+s.i*1.7):Math.sign(nx)*(.22+.22*Math.sin(ph+s.i*1.7))),y=ny*hh+(portrait?.2:1)*(.5*Math.sin(2*ph+s.i*2.3)+.18*Math.sin(3*ph+s.i));
+ const x=nx*hw+(portrait?.42*Math.sin(ph+s.i*1.7):Math.sign(nx)*(.22+.22*Math.sin(ph+s.i*1.7))),y=ny*hh+(portrait?.12:1)*(.5*Math.sin(2*ph+s.i*2.3)+.18*Math.sin(3*ph+s.i));
  const u=(((t+s.o)%LOOP)+LOOP)%LOOP/LOOP,w=.11;
  for(const [obj,st,en,dir] of [[s.A,0,.5,1],[s.B,.5,1,-1]]){
   const p=presence(u,st,en,w);
@@ -187,7 +190,7 @@ for(const r of RIB){r.mat.emissiveIntensity=.42;r.mat.opacity=.62}
 let px=0,py=0,tx=0,ty=0;
 if(!reduce)hero.addEventListener("pointermove",e=>{const b=hero.getBoundingClientRect();tx=(e.clientX-b.left)/b.width-.5;ty=(e.clientY-b.top)/b.height-.5});
 function resize(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;R.setPixelRatio(Math.min(devicePixelRatio||1,lite?1.5:2));R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();portrait=cam.aspect<1;
- const [hw,hh]=halfAt(0);const band=portrait?hh*.4:hw*.4;base=.72*Math.min(1.05,Math.max(.35,band*.42));if(portrait)base=Math.min(base,hw*.17)}
+ const [hw,hh]=halfAt(0);const band=portrait?hh*.4:hw*.4;base=.72*Math.min(1.05,Math.max(.35,band*.42))*(w<1280&&!portrait?.62+.38*Math.max(0,(w-820)/460):1);if(portrait)base=Math.min(base,hw*.13,hh*.07)}
 new ResizeObserver(resize).observe(host);resize();
 function frame(t){const ph=TAU*t/LOOP;px+=(tx-px)*.04;py+=(ty-py)*.04;
  cam.position.set(.3*Math.sin(ph)+px*1.2,.18*Math.sin(2*ph)-py*.8+scrollY*.003,14);cam.lookAt(0,scrollY*.0015,0);
