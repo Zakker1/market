@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../api.dart';
 import '../theme.dart';
 
@@ -28,9 +29,9 @@ class _LoginScreenState extends State<LoginScreen> {
         if (mounted) Navigator.pop(context, true);
       }
     } on ApiException catch (e) {
-      setState(() => _error = e.status == 422 ? 'Введите номер в формате +7 7XX XXX XX XX' : e.message);
+      setState(() => _error = e.status == 422 ? tr('Введите номер в формате +7 7XX XXX XX XX') : e.message);
     } catch (e) {
-      setState(() => _error = 'Нет связи с сервером');
+      setState(() => _error = tr('Нет связи с сервером'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -51,10 +52,10 @@ class _LoginScreenState extends State<LoginScreen> {
       body: ListView(padding: const EdgeInsets.all(24), children: [
         const Icon(Icons.hexagon_rounded, size: 52, color: AppColors.sky),
         const SizedBox(height: 16),
-        Text(codeStep ? 'Введите код' : 'Вход и регистрация',
+        Text(codeStep ? tr('Введите код') : tr('Вход и регистрация'),
             style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
         const SizedBox(height: 6),
-        Text(codeStep ? 'Код отправлен на $_sentTo' : 'Отправим код в SMS. Пароль не нужен.',
+        Text(codeStep ? 'Код отправлен на $_sentTo' : tr('Отправим код в SMS. Пароль не нужен.'),
             style: const TextStyle(color: AppColors.muted)),
         const SizedBox(height: 24),
         AnimatedSwitcher(
@@ -76,7 +77,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _phone,
                   keyboardType: TextInputType.phone,
                   autofillHints: const [AutofillHints.telephoneNumber],
-                  decoration: const InputDecoration(labelText: 'Номер телефона'),
+                  decoration: InputDecoration(labelText: tr('Номер телефона')),
                   onSubmitted: (_) => _submit(),
                 ),
         ),
@@ -85,9 +86,9 @@ class _LoginScreenState extends State<LoginScreen> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: const Color(0xFFFFF7DC), borderRadius: BorderRadius.circular(12)),
-            child: const Text('Режим разработки: SMS не отправляется, код 1234', style: TextStyle(color: Color(0xFF7A5600))),
+            child: Text(tr('Режим разработки: SMS не отправляется, код 1234'), style: TextStyle(color: Color(0xFF7A5600))),
           ),
-          TextButton(onPressed: () => setState(() { _sentTo = null; _code.clear(); }), child: const Text('Изменить номер')),
+          TextButton(onPressed: () => setState(() { _sentTo = null; _code.clear(); }), child: Text(tr('Изменить номер'))),
         ],
         if (_error != null) ...[
           const SizedBox(height: 12),
@@ -98,7 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
           onPressed: _busy ? null : _submit,
           child: _busy
               ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-              : Text(codeStep ? 'Войти' : 'Получить код'),
+              : Text(codeStep ? tr('Войти') : tr('Получить код')),
         ),
       ]),
     );

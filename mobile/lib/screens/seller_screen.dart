@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -12,7 +13,7 @@ class SellerScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Продавец')),
+      appBar: AppBar(title: Text(tr('Продавец'))),
       body: FutureBuilder<SellerProfile>(
         future: Api.instance.seller(accountId),
         builder: (context, snap) {
@@ -21,7 +22,7 @@ class SellerScreen extends StatelessWidget {
           final p = snap.data!;
           return ListView(padding: const EdgeInsets.all(16), children: [
             Text(p.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-            Text('${p.business ? 'Бизнес-продавец' : 'Частное лицо'} · ${p.city}'
+            Text('${p.business ? tr('Бизнес-продавец') : tr('Частное лицо')} · ${p.city}'
                 '${p.since != null ? ' · с ${p.since!.year}' : ''}', style: const TextStyle(color: AppColors.muted)),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
@@ -29,7 +30,7 @@ class SellerScreen extends StatelessWidget {
               if (p.sales != null) Chip(label: Text('Продаж: ${p.sales}')),
               Chip(
                 avatar: const Icon(Icons.star, size: 18, color: Color(0xFFFFB020)),
-                label: Text(p.rating == null ? 'Рейтинг после трёх оценок' : '${p.rating} · ${p.ratingsCount}'),
+                label: Text(p.rating == null ? tr('Рейтинг после трёх оценок') : '${p.rating} · ${p.ratingsCount}'),
               ),
             ]),
             const SizedBox(height: 16),
@@ -44,7 +45,7 @@ class SellerScreen extends StatelessWidget {
               ),
             if (p.reviews.isNotEmpty) ...[
               const SizedBox(height: 16),
-              const Text('Отзывы', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text(tr('Отзывы'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               for (final r in p.reviews)
                 ListTile(
                   contentPadding: EdgeInsets.zero,

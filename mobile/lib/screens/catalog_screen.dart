@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
@@ -53,34 +54,34 @@ class CatalogScreenState extends State<CatalogScreen> {
         return Padding(
           padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Фильтры', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            Text(tr('Фильтры'), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
             const SizedBox(height: 16),
             DropdownButtonFormField<String?>(
               initialValue: _category,
-              decoration: const InputDecoration(labelText: 'Категория'),
+              decoration: InputDecoration(labelText: tr('Категория')),
               items: [
-                const DropdownMenuItem(value: null, child: Text('Все категории')),
+                DropdownMenuItem(value: null, child: Text(tr('Все категории'))),
                 for (final c in cats)
                   DropdownMenuItem(value: c.slug, child: Text('${c.parent != null ? '— ' : ''}${c.name}')),
               ],
               onChanged: (v) => setSheet(() => _category = v),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             DropdownButtonFormField<String?>(
               initialValue: _city,
-              decoration: const InputDecoration(labelText: 'Город'),
+              decoration: InputDecoration(labelText: tr('Город')),
               items: [
-                const DropdownMenuItem(value: null, child: Text('Весь Казахстан')),
+                DropdownMenuItem(value: null, child: Text(tr('Весь Казахстан'))),
                 for (final c in cities) DropdownMenuItem(value: c, child: Text(c)),
               ],
               onChanged: (v) => setSheet(() => _city = v),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'new', label: Text('Новые')),
-                ButtonSegment(value: 'cheap', label: Text('Дешевле')),
-                ButtonSegment(value: 'expensive', label: Text('Дороже')),
+              segments: [
+                ButtonSegment(value: 'new', label: Text(tr('Новые'))),
+                ButtonSegment(value: 'cheap', label: Text(tr('Дешевле'))),
+                ButtonSegment(value: 'expensive', label: Text(tr('Дороже'))),
               ],
               selected: {_sort},
               onSelectionChanged: (s) => setSheet(() => _sort = s.first),
@@ -91,14 +92,14 @@ class CatalogScreenState extends State<CatalogScreen> {
                 Navigator.pop(context);
                 _reload();
               },
-              child: const Text('Показать'),
+              child: Text(tr('Показать')),
             ),
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
                 apply();
               },
-              child: const Text('Сбросить'),
+              child: Text(tr('Сбросить')),
             ),
           ]),
         );
@@ -116,9 +117,9 @@ class CatalogScreenState extends State<CatalogScreen> {
         child: CustomScrollView(slivers: [
           SliverAppBar(
             pinned: true,
-            title: Text(cat?.name ?? 'Каталог'),
+            title: Text(cat?.name ?? tr('Каталог')),
             actions: [
-              IconButton(onPressed: _openFilters, icon: const Icon(Icons.tune_rounded), tooltip: 'Фильтры'),
+              IconButton(onPressed: _openFilters, icon: const Icon(Icons.tune_rounded), tooltip: tr('Фильтры')),
             ],
             bottom: PreferredSize(
               preferredSize: const Size.fromHeight(116),
@@ -130,7 +131,7 @@ class CatalogScreenState extends State<CatalogScreen> {
                     textInputAction: TextInputAction.search,
                     onSubmitted: (_) => _reload(),
                     decoration: InputDecoration(
-                      hintText: 'Поиск по объявлениям',
+                      hintText: tr('Поиск по объявлениям'),
                       prefixIcon: const Icon(Icons.search),
                       suffixIcon: _q.text.isEmpty
                           ? null
@@ -144,7 +145,7 @@ class CatalogScreenState extends State<CatalogScreen> {
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     children: [
-                      for (final (value, label) in [(null, 'Все'), ('sale', 'Продажа'), ('buy', 'Покупка'), ('exchange', 'Обмен')])
+                      for (final (value, label) in [(null, tr('Все')), ('sale', tr('Продажа')), ('buy', tr('Покупка')), ('exchange', tr('Обмен'))])
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: ChoiceChip(
@@ -174,13 +175,13 @@ class CatalogScreenState extends State<CatalogScreen> {
                 return SliverToBoxAdapter(
                   child: EmptyView(
                     icon: Icons.search_off_rounded,
-                    title: 'Ничего не нашлось',
-                    text: 'Измените фильтры или поручите поиск боту: он сообщит, когда появится подходящее объявление.',
+                    title: tr('Ничего не нашлось'),
+                    text: tr('Измените фильтры или поручите поиск боту: он сообщит, когда появится подходящее объявление.'),
                     action: FilledButton.icon(
                       style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                       onPressed: () => Shell.openBot(context, _q.text.isEmpty ? null : _q.text),
                       icon: const Icon(Icons.smart_toy_outlined),
-                      label: const Text('Поручить боту'),
+                      label: Text(tr('Поручить боту')),
                     ),
                   ),
                 );

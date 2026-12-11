@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-const _labels = {'full': 'полное', 'aggregate': 'совокупное', 'partial': 'частичное', 'undetermined': 'неопределённое'};
+Map<String, String> get _labels => {'full': tr('полное'), 'aggregate': tr('совокупное'), 'partial': tr('частичное'), 'undetermined': tr('неопределённое')};
 
 /// Saved bot searches that keep looking for new listings in the background.
 class TasksScreen extends StatefulWidget {
@@ -20,7 +21,7 @@ class _TasksScreenState extends State<TasksScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Мои поиски')),
+      appBar: AppBar(title: Text(tr('Мои поиски'))),
       body: FutureBuilder<List<SearchTask>>(
         future: _future,
         builder: (context, snap) {
@@ -28,8 +29,8 @@ class _TasksScreenState extends State<TasksScreen> {
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final list = snap.data!;
           if (list.isEmpty) {
-            return const EmptyView(icon: Icons.smart_toy_outlined, title: 'Заданий пока нет',
-                text: 'Опишите в умном поиске, что ищете, и нажмите «Следить».');
+            return EmptyView(icon: Icons.smart_toy_outlined, title: tr('Заданий пока нет'),
+                text: tr('Опишите в умном поиске, что ищете, и нажмите «Следить».'));
           }
           return RefreshIndicator(
             onRefresh: () async => setState(() => _future = Api.instance.tasks()),
@@ -39,7 +40,7 @@ class _TasksScreenState extends State<TasksScreen> {
                   leading: Icon(Icons.circle, size: 12,
                       color: t.active && !t.pausedNoAccess ? Colors.green : AppColors.muted),
                   title: Text(t.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  subtitle: Text('${t.results} совпад. · ${t.pausedNoAccess ? 'нет доступа' : t.active ? 'ищет' : 'на паузе'}'),
+                  subtitle: Text('${t.results} совпад. · ${t.pausedNoAccess ? tr('нет доступа') : t.active ? tr('ищет') : tr('на паузе')}'),
                   onTap: () async {
                     await Navigator.push(context, MaterialPageRoute(builder: (_) => TaskScreen(task: t)));
                     setState(() => _future = Api.instance.tasks());
@@ -72,7 +73,7 @@ class _TaskScreenState extends State<TaskScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(_task.name, overflow: TextOverflow.ellipsis), actions: [
         IconButton(
-          tooltip: _task.active ? 'Пауза' : 'Возобновить',
+          tooltip: _task.active ? tr('Пауза') : tr('Возобновить'),
           icon: Icon(_task.active ? Icons.pause : Icons.play_arrow),
           onPressed: () async {
             final t = await Api.instance.setTaskActive(_task.id, !_task.active);
@@ -80,7 +81,7 @@ class _TaskScreenState extends State<TaskScreen> {
           },
         ),
         IconButton(
-          tooltip: 'Удалить',
+          tooltip: tr('Удалить'),
           icon: const Icon(Icons.delete_outline),
           onPressed: () async {
             await Api.instance.deleteTask(_task.id);
@@ -96,20 +97,20 @@ class _TaskScreenState extends State<TaskScreen> {
           final list = snap.data!;
           return ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
             if (_task.pausedNoAccess)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.all(16),
-                child: Text('Поиск приостановлен: платный доступ закончился. Задание и результаты сохранены.'),
+                child: Text(tr('Поиск приостановлен: платный доступ закончился. Задание и результаты сохранены.')),
               ),
             if (list.isEmpty)
-              const EmptyView(icon: Icons.search, title: 'Пока ничего',
-                  text: 'Бот пришлёт уведомление, когда появится подходящее объявление.'),
+              EmptyView(icon: Icons.search, title: tr('Пока ничего'),
+                  text: tr('Бот пришлёт уведомление, когда появится подходящее объявление.')),
             for (final r in list)
               ListTile(
                 leading: SizedBox(width: 56, height: 56, child: ListingThumb(listing: r.listing)),
                 title: Text(r.listing.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                subtitle: Text('${money(r.listing.price)} · ${r.isNew ? 'новое · ' : ''}${_labels[r.matchType] ?? r.matchType}'),
+                subtitle: Text('${money(r.listing.price)} · ${r.isNew ? tr('новое · ') : ''}${_labels[r.matchType] ?? r.matchType}'),
                 trailing: IconButton(
-                  tooltip: 'Скрыть из всех поисков',
+                  tooltip: tr('Скрыть из всех поисков'),
                   icon: const Icon(Icons.visibility_off_outlined),
                   onPressed: () async {
                     await Api.instance.hideFromSearches(r.listing.id);

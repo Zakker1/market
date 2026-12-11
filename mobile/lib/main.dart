@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'i18n.dart';
 import 'screens/bot_screen.dart';
 import 'screens/catalog_screen.dart';
 import 'screens/home_screen.dart';
@@ -11,6 +12,7 @@ import 'theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Api.instance.restore();
+  await loadLang();
   runApp(const SaudaApp());
 }
 
@@ -19,11 +21,15 @@ class SaudaApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Sauda',
-      debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
-      home: const Shell(),
+    // A language switch rebuilds the whole tree, so every tr() call reads the new language.
+    return ValueListenableBuilder<String>(
+      valueListenable: appLang,
+      builder: (context, lang, _) => MaterialApp(
+        title: 'Sauda',
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(),
+        home: Shell(key: ValueKey(lang)),
+      ),
     );
   }
 }
@@ -80,7 +86,7 @@ class _ShellState extends State<Shell> {
         backgroundColor: AppColors.sun,
         foregroundColor: AppColors.ink,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        tooltip: 'Подать объявление',
+        tooltip: tr('Подать объявление'),
         child: const Icon(Icons.add_rounded, size: 30),
       ),
       bottomNavigationBar: BottomAppBar(
@@ -90,11 +96,11 @@ class _ShellState extends State<Shell> {
         padding: EdgeInsets.zero,
         height: 68,
         child: Row(children: [
-          _tab(0, Icons.home_outlined, Icons.home_rounded, 'Главная'),
-          _tab(1, Icons.grid_view_outlined, Icons.grid_view_rounded, 'Каталог'),
+          _tab(0, Icons.home_outlined, Icons.home_rounded, tr('Главная')),
+          _tab(1, Icons.grid_view_outlined, Icons.grid_view_rounded, tr('Каталог')),
           const SizedBox(width: 64),
-          _tab(2, Icons.smart_toy_outlined, Icons.smart_toy, 'Бот'),
-          _tab(3, Icons.person_outline, Icons.person, 'Профиль'),
+          _tab(2, Icons.smart_toy_outlined, Icons.smart_toy, tr('Бот')),
+          _tab(3, Icons.person_outline, Icons.person, tr('Профиль')),
         ]),
       ),
     );

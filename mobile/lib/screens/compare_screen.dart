@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../api.dart';
 import '../theme.dart';
 
@@ -20,13 +21,13 @@ class CompareButton extends StatelessWidget {
           Expanded(
             child: OutlinedButton.icon(
               icon: Icon(on ? Icons.check_box : Icons.check_box_outline_blank),
-              label: Text(on ? 'В сравнении' : 'Сравнить'),
+              label: Text(on ? tr('В сравнении') : tr('Сравнить')),
               onPressed: () {
                 if (on) {
                   compareIds.value = [...ids]..remove(listing.id);
                 } else if (ids.length >= 5) {
                   ScaffoldMessenger.of(context)
-                      .showSnackBar(const SnackBar(content: Text('Сравнить можно до пяти объявлений')));
+                      .showSnackBar(SnackBar(content: Text(tr('Сравнить можно до пяти объявлений'))));
                 } else {
                   compareIds.value = [...ids, listing.id];
                 }
@@ -52,13 +53,13 @@ class CompareScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Сравнение'), actions: [
+      appBar: AppBar(title: Text(tr('Сравнение')), actions: [
         TextButton(
           onPressed: () {
             compareIds.value = [];
             Navigator.pop(context);
           },
-          child: const Text('Очистить'),
+          child: Text(tr('Очистить')),
         ),
       ]),
       body: FutureBuilder<Map<String, dynamic>>(
@@ -71,7 +72,7 @@ class CompareScreen extends StatelessWidget {
           return SingleChildScrollView(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Только то, что указали продавцы. Лучший вариант система не выбирает.',
+              Text(tr('Только то, что указали продавцы. Лучший вариант система не выбирает.'),
                   style: TextStyle(color: AppColors.muted)),
               const SizedBox(height: 8),
               SingleChildScrollView(
@@ -84,7 +85,7 @@ class CompareScreen extends StatelessWidget {
                         label: SizedBox(
                           width: 140,
                           child: Text(
-                            '${c['listing']['title']}${c['cheapest'] == true ? '\n(самая низкая цена)' : ''}',
+                            '${c['listing']['title']}${c['cheapest'] == true ? tr('\n(самая низкая цена)') : ''}',
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w800),

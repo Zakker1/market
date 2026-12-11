@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'i18n.dart';
+
 /// Same palette as the website (backend/app/static/css/app.css).
 class AppColors {
   static const ink = Color(0xFF0B1530);
@@ -73,15 +75,15 @@ const matchColors = {
   'undetermined': AppColors.gray,
 };
 
-const matchLabels = {
+const _matchLabels = {
   'full': 'Полное совпадение',
   'aggregate': 'Совокупная партия',
   'partial': 'Частичное совпадение',
   'undetermined': 'Неопределённое',
 };
 
-const directionLabels = {'sale': 'Продажа', 'buy': 'Покупка', 'exchange': 'Обмен'};
-const statusLabels = {
+const _directionLabels = {'sale': 'Продажа', 'buy': 'Покупка', 'exchange': 'Обмен'};
+const _statusLabels = {
   'active': 'Активно', 'reserved': 'Зарезервировано', 'sold': 'Продано', 'draft': 'Черновик', 'archived': 'В архиве',
   'pending': 'На проверке', 'rejected': 'Отклонено',
 };
@@ -102,3 +104,9 @@ const categoryIcons = <String, IconData>{
   'gift': Icons.card_giftcard,
   'box': Icons.inventory_2_outlined,
 };
+
+Map<String, String> get matchLabels => {for (final e in _matchLabels.entries) e.key: tr(e.value)};
+
+Map<String, String> get directionLabels => {for (final e in _directionLabels.entries) e.key: tr(e.value)};
+
+Map<String, String> get statusLabels => {for (final e in _statusLabels.entries) e.key: tr(e.value)};

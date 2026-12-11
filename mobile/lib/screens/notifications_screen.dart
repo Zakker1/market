@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -47,9 +48,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Уведомления'), actions: [
+      appBar: AppBar(title: Text(tr('Уведомления')), actions: [
         IconButton(
-          tooltip: 'Настройки',
+          tooltip: tr('Настройки'),
           icon: const Icon(Icons.tune),
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotifySettingsScreen())),
         ),
@@ -61,10 +62,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final items = snap.data!;
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(32),
-                child: Text('Пока ничего нового', textAlign: TextAlign.center),
+                child: Text(tr('Пока ничего нового'), textAlign: TextAlign.center),
               ),
             );
           }
@@ -122,7 +123,7 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> {
       final saved = await Api.instance.saveNotifySettings(s);
       if (!mounted) return;
       setState(() => _s = saved);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Настройки сохранены')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Настройки сохранены'))));
     } on ApiException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }
@@ -132,7 +133,7 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> {
   Widget build(BuildContext context) {
     final s = _s;
     return Scaffold(
-      appBar: AppBar(title: const Text('Куда присылать')),
+      appBar: AppBar(title: Text(tr('Куда присылать'))),
       body: s == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(16), children: [
@@ -151,10 +152,10 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> {
               TextField(
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(labelText: 'Email для писем'),
+                decoration: InputDecoration(labelText: tr('Email для писем')),
               ),
               const SizedBox(height: 16),
-              FilledButton(onPressed: _save, child: const Text('Сохранить')),
+              FilledButton(onPressed: _save, child: Text(tr('Сохранить'))),
             ]),
     );
   }

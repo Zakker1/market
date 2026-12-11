@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -24,7 +25,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Сообщения')),
+      appBar: AppBar(title: Text(tr('Сообщения'))),
       body: FutureBuilder<List<Conversation>>(
         future: _future,
         builder: (context, snap) {
@@ -32,10 +33,10 @@ class _ChatsScreenState extends State<ChatsScreen> {
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final items = snap.data!;
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(32),
-                child: Text('Пока нет переписки. Откройте объявление и нажмите «Написать продавцу».',
+                child: Text(tr('Пока нет переписки. Откройте объявление и нажмите «Написать продавцу».'),
                     textAlign: TextAlign.center),
               ),
             );
@@ -54,7 +55,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
                     child: Text(c.otherName.isEmpty ? '?' : c.otherName[0]),
                   ),
                   title: Text(c.otherName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('${c.listingTitle}\n${c.lastMessage.isEmpty ? 'Нет сообщений' : c.lastMessage}',
+                  subtitle: Text('${c.listingTitle}\n${c.lastMessage.isEmpty ? tr('Нет сообщений') : c.lastMessage}',
                       maxLines: 2, overflow: TextOverflow.ellipsis),
                   isThreeLine: true,
                   trailing: c.unread > 0
@@ -167,7 +168,7 @@ class _ChatScreenState extends State<ChatScreen> {
             PopupMenuButton<String>(
               onSelected: (_) => _toggleBlock(),
               itemBuilder: (_) => [
-                PopupMenuItem(value: 'block', child: Text(c.blockedByMe ? 'Разблокировать' : 'Заблокировать')),
+                PopupMenuItem(value: 'block', child: Text(c.blockedByMe ? tr('Разблокировать') : tr('Заблокировать'))),
               ],
             ),
         ],
@@ -177,8 +178,7 @@ class _ChatScreenState extends State<ChatScreen> {
           width: double.infinity,
           color: const Color(0xFFFFF8E6),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: const Text('Не переводите предоплату и не переходите по ссылкам на оплату. '
-              'Sauda не принимает деньги за товары.', style: TextStyle(fontSize: 12, color: Color(0xFF8A5A00))),
+          child: Text(tr('Не переводите предоплату и не переходите по ссылкам на оплату. Sauda не принимает деньги за товары.'), style: TextStyle(fontSize: 12, color: Color(0xFF8A5A00))),
         ),
         if (_error != null) Padding(padding: const EdgeInsets.all(8), child: Text(_error!)),
         Expanded(
@@ -192,7 +192,7 @@ class _ChatScreenState extends State<ChatScreen> {
         if (closed)
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(c.blockedByMe ? 'Вы заблокировали собеседника.' : 'Собеседник ограничил переписку.',
+            child: Text(c.blockedByMe ? tr('Вы заблокировали собеседника.') : tr('Собеседник ограничил переписку.'),
                 style: const TextStyle(color: AppColors.muted)),
           )
         else
@@ -209,7 +209,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     maxLength: 2000,
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => _send(),
-                    decoration: const InputDecoration(hintText: 'Сообщение', counterText: ''),
+                    decoration: InputDecoration(hintText: tr('Сообщение'), counterText: ''),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -245,13 +245,13 @@ class _Bubble extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(m.body, style: TextStyle(color: m.mine ? Colors.white : AppColors.ink)),
           if (m.warning)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 4),
-              child: Text('Похоже на просьбу о предоплате. Будьте осторожны.',
+              child: Text(tr('Похоже на просьбу о предоплате. Будьте осторожны.'),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF8A5A00))),
             ),
           const SizedBox(height: 2),
-          Text(shortDate(m.createdAt) + (m.mine && m.readAt != null ? ' · прочитано' : ''),
+          Text(shortDate(m.createdAt) + (m.mine && m.readAt != null ? tr(' · прочитано') : ''),
               style: TextStyle(fontSize: 11, color: m.mine ? Colors.white70 : AppColors.muted)),
         ]),
       ),
@@ -262,7 +262,7 @@ class _Bubble extends StatelessWidget {
 /// Opens (or creates) the dialog about a listing; asks to sign in first.
 Future<void> openChatAbout(BuildContext context, Listing x) async {
   if (Api.instance.account.value == null) {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Войдите, чтобы написать')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Войдите, чтобы написать'))));
     return;
   }
   try {

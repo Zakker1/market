@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../i18n.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -79,7 +80,7 @@ class _PostScreenState extends State<PostScreen> {
       if (!mounted) return;
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(failed == 0 ? 'Объявление опубликовано' : 'Опубликовано, но $failed фото не подошли')));
+          content: Text(failed == 0 ? tr('Объявление опубликовано') : 'Опубликовано, но $failed фото не подошли')));
       openListing(context, result);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -99,22 +100,22 @@ class _PostScreenState extends State<PostScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Новое объявление')),
+      appBar: AppBar(title: Text(tr('Новое объявление'))),
       body: FutureBuilder(
         future: _refs,
         builder: (context, snap) {
           if (snap.hasError) return ErrorView(error: snap.error!, onRetry: () => setState(() {}));
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (!snap.hasData) return Center(child: CircularProgressIndicator());
           final (cats, cities) = snap.data!;
           _city ??= Api.instance.account.value?.city ?? cities.first;
           return Form(
             key: _form,
-            child: ListView(padding: const EdgeInsets.all(16), children: [
+            child: ListView(padding: EdgeInsets.all(16), children: [
               SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'sale', label: Text('Продать'), icon: Icon(Icons.sell_outlined)),
-                  ButtonSegment(value: 'buy', label: Text('Купить'), icon: Icon(Icons.shopping_bag_outlined)),
-                  ButtonSegment(value: 'exchange', label: Text('Обмен'), icon: Icon(Icons.swap_horiz)),
+                segments: [
+                  ButtonSegment(value: 'sale', label: Text(tr('Продать')), icon: Icon(Icons.sell_outlined)),
+                  ButtonSegment(value: 'buy', label: Text(tr('Купить')), icon: Icon(Icons.shopping_bag_outlined)),
+                  ButtonSegment(value: 'exchange', label: Text(tr('Обмен')), icon: Icon(Icons.swap_horiz)),
                 ],
                 selected: {_direction},
                 onSelectionChanged: (s) => setState(() => _direction = s.first),
@@ -123,21 +124,21 @@ class _PostScreenState extends State<PostScreen> {
               TextFormField(
                 controller: _title,
                 maxLength: 120,
-                decoration: const InputDecoration(labelText: 'Название', hintText: 'Например, iPhone 15 Pro 256 ГБ'),
-                validator: (v) => (v ?? '').trim().length < 3 ? 'Минимум 3 символа' : null,
+                decoration: InputDecoration(labelText: tr('Название'), hintText: tr('Например, iPhone 15 Pro 256 ГБ')),
+                validator: (v) => (v ?? '').trim().length < 3 ? tr('Минимум 3 символа') : null,
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 initialValue: _category,
-                decoration: const InputDecoration(labelText: 'Категория'),
+                decoration: InputDecoration(labelText: tr('Категория')),
                 items: [for (final c in cats) DropdownMenuItem(value: c.slug, child: Text('${c.parent != null ? '— ' : ''}${c.name}'))],
                 onChanged: (v) => setState(() => _category = v),
-                validator: (v) => v == null ? 'Выберите категорию' : null,
+                validator: (v) => v == null ? tr('Выберите категорию') : null,
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _city,
-                decoration: const InputDecoration(labelText: 'Город'),
+                decoration: InputDecoration(labelText: tr('Город')),
                 items: [for (final c in cities) DropdownMenuItem(value: c, child: Text(c))],
                 onChanged: (v) => setState(() => _city = v),
               ),
@@ -149,8 +150,8 @@ class _PostScreenState extends State<PostScreen> {
                     controller: _price,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
-                      labelText: switch (_direction) { 'buy' => 'Бюджет до, ₸', 'exchange' => 'Доплата, ₸', _ => 'Цена, ₸' },
-                      hintText: '0 — бесплатно',
+                      labelText: switch (_direction) { 'buy' => tr('Бюджет до, ₸'), 'exchange' => tr('Доплата, ₸'), _ => tr('Цена, ₸') },
+                      hintText: tr('0 — бесплатно'),
                     ),
                   ),
                 ),
@@ -159,8 +160,8 @@ class _PostScreenState extends State<PostScreen> {
                   child: TextFormField(
                     controller: _qty,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Кол-во'),
-                    validator: (v) => (int.tryParse(v ?? '') ?? 0) < 1 ? 'От 1' : null,
+                    decoration: InputDecoration(labelText: tr('Кол-во')),
+                    validator: (v) => (int.tryParse(v ?? '') ?? 0) < 1 ? tr('От 1') : null,
                   ),
                 ),
               ]),
@@ -171,14 +172,14 @@ class _PostScreenState extends State<PostScreen> {
                         padding: const EdgeInsets.only(top: 12),
                         child: TextFormField(
                           controller: _exchange,
-                          decoration: const InputDecoration(labelText: 'Что хотите взамен'),
+                          decoration: InputDecoration(labelText: tr('Что хотите взамен')),
                         ),
                       )
                     : const SizedBox(width: double.infinity),
               ),
               const SizedBox(height: 12),
               SegmentedButton<String>(
-                segments: const [ButtonSegment(value: 'used', label: Text('Б/у')), ButtonSegment(value: 'new', label: Text('Новое'))],
+                segments: [ButtonSegment(value: 'used', label: Text(tr('Б/у'))), ButtonSegment(value: 'new', label: Text(tr('Новое')))],
                 selected: {_condition},
                 onSelectionChanged: (s) => setState(() => _condition = s.first),
               ),
@@ -188,7 +189,7 @@ class _PostScreenState extends State<PostScreen> {
                 minLines: 4,
                 maxLines: 8,
                 maxLength: 4000,
-                decoration: const InputDecoration(labelText: 'Описание', alignLabelWithHint: true),
+                decoration: InputDecoration(labelText: tr('Описание'), alignLabelWithHint: true),
               ),
               InkWell(
                 borderRadius: BorderRadius.circular(18),
@@ -202,7 +203,7 @@ class _PostScreenState extends State<PostScreen> {
                   child: Column(children: [
                     const Icon(Icons.add_a_photo_outlined, color: AppColors.sky, size: 30),
                     const SizedBox(height: 6),
-                    const Text('Добавить фото', style: TextStyle(fontWeight: FontWeight.w700)),
+                    Text(tr('Добавить фото'), style: TextStyle(fontWeight: FontWeight.w700)),
                     Text('${_photos.length} из $_maxPhotos', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                     if (_photos.isNotEmpty) ...[
                       const SizedBox(height: 12),
@@ -231,7 +232,7 @@ class _PostScreenState extends State<PostScreen> {
               const SizedBox(height: 20),
               FilledButton(
                 onPressed: _busy ? null : _submit,
-                child: _busy ? const CircularProgressIndicator() : const Text('Опубликовать'),
+                child: _busy ? const CircularProgressIndicator() : Text(tr('Опубликовать')),
               ),
               const SizedBox(height: 24),
             ]),

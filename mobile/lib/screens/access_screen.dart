@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -33,16 +34,16 @@ class _AccessScreenState extends State<AccessScreen> {
         context: context,
         builder: (d) => AlertDialog(
           title: Text('${p.name}: ${p.amount} ₸'),
-          content: const Text('Тестовая касса, деньги не списываются.'),
+          content: Text(tr('Тестовая касса, деньги не списываются.')),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Отказ банка')),
-            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Оплатить')),
+            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Отказ банка'))),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Оплатить'))),
           ],
         ),
       );
       if (pay == null) return;
       final done = await Api.instance.testPaymentAnswer(p.id, pay);
-      messenger.showSnackBar(SnackBar(content: Text(done.status == 'paid' ? 'Оплата прошла' : 'Оплата не прошла')));
+      messenger.showSnackBar(SnackBar(content: Text(done.status == 'paid' ? tr('Оплата прошла') : tr('Оплата не прошла'))));
       setState(() => _future = _load());
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -52,7 +53,7 @@ class _AccessScreenState extends State<AccessScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Доступ и платежи')),
+      appBar: AppBar(title: Text(tr('Доступ и платежи'))),
       body: FutureBuilder<_Data>(
         future: _future,
         builder: (context, snap) {
@@ -65,10 +66,10 @@ class _AccessScreenState extends State<AccessScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Text(
                   !d.paywall
-                      ? 'Сейчас умный поиск, «Покупка» и «Обмен» бесплатны для всех.'
+                      ? tr('Сейчас умный поиск, «Покупка» и «Обмен» бесплатны для всех.')
                       : d.active
                           ? 'Доступ открыт до ${shortDate(d.until!)}'
-                          : 'Доступ не оплачен. Продажа и просмотр объявлений бесплатны.',
+                          : tr('Доступ не оплачен. Продажа и просмотр объявлений бесплатны.'),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -79,13 +80,13 @@ class _AccessScreenState extends State<AccessScreen> {
                 child: ListTile(
                   title: Text(p.name),
                   subtitle: Text('${p.price} ₸ · без автопродления'),
-                  trailing: FilledButton(onPressed: () => _buy(p), child: const Text('Оплатить')),
+                  trailing: FilledButton(onPressed: () => _buy(p), child: Text(tr('Оплатить'))),
                 ),
               ),
             const SizedBox(height: 16),
-            const Text('Мои платежи', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(tr('Мои платежи'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             if (d.payments.isEmpty)
-              const Padding(padding: EdgeInsets.all(8), child: Text('Платежей пока нет')),
+              Padding(padding: EdgeInsets.all(8), child: Text(tr('Платежей пока нет'))),
             for (final p in d.payments)
               ListTile(
                 title: Text('${p.name} · ${p.amount} ₸'),
@@ -100,7 +101,7 @@ class _AccessScreenState extends State<AccessScreen> {
   }
 }
 
-const _statuses = {'pending': 'ожидает', 'paid': 'оплачен', 'failed': 'не прошёл', 'refunded': 'возвращён'};
+Map<String, String> get _statuses => {'pending': tr('ожидает'), 'paid': tr('оплачен'), 'failed': tr('не прошёл'), 'refunded': tr('возвращён')};
 
 class _Data {
   _Data(this.paywall, this.plans, this.active, this.until, this.payments);

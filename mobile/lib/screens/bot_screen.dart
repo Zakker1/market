@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -7,7 +8,7 @@ import 'tasks_screen.dart';
 
 /// Smart search: free text -> parameters to confirm -> classified matches.
 class BotScreen extends StatefulWidget {
-  const BotScreen({super.key});
+  BotScreen({super.key});
 
   @override
   State<BotScreen> createState() => BotScreenState();
@@ -20,10 +21,10 @@ class BotScreenState extends State<BotScreen> {
   Object? _error;
   bool _busy = false;
 
-  static const _examples = [
-    'Куплю 15 ноутбуков Lenovo ThinkPad до 2,7 млн',
-    'Ищу iPhone 15 Pro до 470 000',
-    'PlayStation 5 сатып аламын 270 000 дейін',
+  static List<String> get _examples => [
+    tr('Куплю 15 ноутбуков Lenovo ThinkPad до 2,7 млн'),
+    tr('Ищу iPhone 15 Pro до 470 000'),
+    tr('PlayStation 5 сатып аламын 270 000 дейін'),
   ];
 
   Future<void> run([String? text]) async {
@@ -62,20 +63,20 @@ class BotScreenState extends State<BotScreen> {
                 colors: [AppColors.ink, Color(0xFF1D1A5C)]),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Row(children: [
+            Row(children: [
               Icon(Icons.smart_toy, color: AppColors.sky2),
               SizedBox(width: 8),
-              Text('Умный поиск', style: TextStyle(color: Color(0xFFD8F6FF), fontWeight: FontWeight.w700)),
+              Text(tr('Умный поиск'), style: TextStyle(color: Color(0xFFD8F6FF), fontWeight: FontWeight.w700)),
             ]),
             const SizedBox(height: 12),
-            const Text('Опишите, что нужно,\nа бот найдёт',
+            Text(tr('Опишите, что нужно,\nа бот найдёт'),
                 style: TextStyle(color: Colors.white, fontSize: 28, height: 1.15, fontWeight: FontWeight.w900)),
             const SizedBox(height: 18),
             TextField(
               controller: _text,
               minLines: 2,
               maxLines: 4,
-              decoration: const InputDecoration(hintText: 'Например: куплю 15 ноутбуков ThinkPad до 2,7 млн в Алматы'),
+              decoration: InputDecoration(hintText: tr('Например: куплю 15 ноутбуков ThinkPad до 2,7 млн в Алматы')),
             ),
             const SizedBox(height: 12),
             FilledButton.icon(
@@ -83,7 +84,7 @@ class BotScreenState extends State<BotScreen> {
               icon: _busy
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.ink))
                   : const Icon(Icons.auto_awesome),
-              label: const Text('Найти'),
+              label: Text(tr('Найти')),
             ),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
@@ -103,9 +104,9 @@ class BotScreenState extends State<BotScreen> {
           ),
         ),
         if (_matches!.isEmpty)
-          const SliverToBoxAdapter(
-            child: EmptyView(icon: Icons.search, title: 'Пока ничего',
-                text: 'Включите слежение: бот пришлёт уведомление, когда появится подходящее объявление.'),
+          SliverToBoxAdapter(
+            child: EmptyView(icon: Icons.search, title: tr('Пока ничего'),
+                text: tr('Включите слежение: бот пришлёт уведомление, когда появится подходящее объявление.')),
           ),
         SliverList.builder(
           itemCount: _matches!.length,
@@ -124,21 +125,21 @@ class _ParamsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cat = p['category'] == null ? null : Api.instance.categoryBySlug(p['category']);
-    final budget = p['budget_max'] == null ? 'не указан' : 'до ${money(num.parse('${p['budget_max']}'))}';
+    final budget = p['budget_max'] == null ? tr('не указан') : 'до ${money(num.parse('${p['budget_max']}'))}';
     final items = [
-      ('Категория', cat?.name ?? 'не определена'),
-      ('Количество', '${p['quantity']} шт.'),
-      ('Бюджет', budget),
-      ('Город', p['city'] ?? 'весь Казахстан'),
+      (tr('Категория'), cat?.name ?? tr('не определена')),
+      (tr('Количество'), '${p['quantity']} шт.'),
+      (tr('Бюджет'), budget),
+      (tr('Город'), p['city'] ?? tr('весь Казахстан')),
     ];
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Бот понял так', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text(tr('Бот понял так'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
-        const Text('Проверьте параметры перед запуском слежения.', style: TextStyle(color: AppColors.muted)),
+        Text(tr('Проверьте параметры перед запуском слежения.'), style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 12),
         GridView.count(
           crossAxisCount: 2,
@@ -162,7 +163,7 @@ class _ParamsCard extends StatelessWidget {
         const SizedBox(height: 12),
         FilledButton.tonalIcon(
           icon: const Icon(Icons.notifications_active_outlined),
-          label: const Text('Следить и уведомлять о новых'),
+          label: Text(tr('Следить и уведомлять о новых')),
           onPressed: () async {
             final messenger = ScaffoldMessenger.of(context);
             try {
@@ -236,7 +237,7 @@ class _MatchCard extends StatelessWidget {
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          Text('${x.city} · ${x.quantity} шт. · ${money(x.price)}${x.quantity > 1 ? ' за шт.' : ''}',
+                          Text('${x.city} · ${x.quantity} шт. · ${money(x.price)}${x.quantity > 1 ? tr(' за шт.') : ''}',
                               style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                         ]),
                       ),

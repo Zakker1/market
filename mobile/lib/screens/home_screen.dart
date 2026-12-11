@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -39,11 +40,11 @@ class _HomeScreenState extends State<HomeScreen> {
             else if (!snap.hasData)
               const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())))
             else ...[
-              _title('Категории'),
+              _title(tr('Категории')),
               SliverToBoxAdapter(child: _Categories(snap.data!.$3.where((c) => c.slug != 'electronics').toList())),
-              _title('Свежие объявления', action: () => Shell.openCatalog(context, direction: 'sale')),
+              _title(tr('Свежие объявления'), action: () => Shell.openCatalog(context, direction: 'sale')),
               ListingGrid(items: snap.data!.$1, padding: const EdgeInsets.fromLTRB(16, 0, 16, 8)),
-              _title('Покупатели ищут', action: () => Shell.openCatalog(context, direction: 'buy')),
+              _title(tr('Покупатели ищут'), action: () => Shell.openCatalog(context, direction: 'buy')),
               SliverList.list(children: [for (final w in snap.data!.$2) _WantTile(w)]),
               const SliverToBoxAdapter(child: _BotPromo()),
               const SliverToBoxAdapter(child: SizedBox(height: 32)),
@@ -59,7 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.fromLTRB(16, 24, 8, 12),
           child: Row(children: [
             Expanded(child: Text(text, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
-            if (action != null) TextButton(onPressed: action, child: const Text('Все →')),
+            if (action != null) TextButton(onPressed: action, child: Text(tr('Все →'))),
           ]),
         ),
       );
@@ -76,7 +77,7 @@ class _Hero extends StatefulWidget {
 class _HeroState extends State<_Hero> with TickerProviderStateMixin {
   late final _bg = AnimationController(vsync: this, duration: const Duration(seconds: 14))..repeat();
   late final _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..forward();
-  static const _words = ['ищете', 'продаёте', 'меняете'];
+  static List<String> get _words => [tr('ищете'), tr('продаёте'), tr('меняете')];
   int _word = 0;
   Timer? _timer;
   final _search = TextEditingController();
@@ -123,10 +124,10 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
                 const SizedBox(width: 8),
                 const Text('Sauda', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
                 const Spacer(),
-                _pill('Умный поиск'),
+                _pill(tr('Умный поиск')),
               ])),
               const SizedBox(height: 28),
-              _rise(1, const Text('Найдём то,\nчто вы',
+              _rise(1, Text(tr('Найдём то,\nчто вы'),
                   style: TextStyle(color: Colors.white, fontSize: 36, height: 1.08, fontWeight: FontWeight.w900, letterSpacing: -1))),
               _rise(1, SizedBox(
                 height: 46,
@@ -146,7 +147,7 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
                 ),
               )),
               const SizedBox(height: 12),
-              _rise(2, Text('Опишите товар своими словами, а бот подберёт объявления по всему Казахстану.',
+              _rise(2, Text(tr('Опишите товар своими словами, а бот подберёт объявления по всему Казахстану.'),
                   style: TextStyle(color: Colors.white.withValues(alpha: .78), fontSize: 15, height: 1.4))),
               const SizedBox(height: 20),
               _rise(3, TextField(
@@ -154,7 +155,7 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
                 textInputAction: TextInputAction.search,
                 onSubmitted: (q) => Shell.openCatalog(context, q: q),
                 decoration: InputDecoration(
-                  hintText: 'iPhone 15 Pro, диван, шины R17…',
+                  hintText: tr('iPhone 15 Pro, диван, шины R17…'),
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: Padding(
                     padding: const EdgeInsets.all(6),
@@ -170,7 +171,7 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
               )),
               const SizedBox(height: 14),
               _rise(4, Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final (label, dir) in [('Купить', 'sale'), ('Запросы покупателей', 'buy'), ('Обмен', 'exchange')])
+                for (final (label, dir) in [(tr('Купить'), 'sale'), (tr('Запросы покупателей'), 'buy'), (tr('Обмен'), 'exchange')])
                   GlassChip(label: label, onTap: () => Shell.openCatalog(context, direction: dir)),
               ])),
             ]),
@@ -310,15 +311,15 @@ class _BotPromo extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Icon(Icons.smart_toy, color: Colors.white, size: 34),
           const SizedBox(height: 10),
-          const Text('Поручите поиск боту', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+          Text(tr('Поручите поиск боту'), style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
           const SizedBox(height: 6),
-          Text('Он соберёт партию из нескольких продавцов и честно покажет тип совпадения.',
+          Text(tr('Он соберёт партию из нескольких продавцов и честно покажет тип совпадения.'),
               style: TextStyle(color: Colors.white.withValues(alpha: .88))),
           const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-            onPressed: () => Shell.openBot(context, 'Куплю 15 ноутбуков ThinkPad до 2,7 млн'),
-            child: const Text('Попробовать'),
+            onPressed: () => Shell.openBot(context, tr('Куплю 15 ноутбуков ThinkPad до 2,7 млн')),
+            child: Text(tr('Попробовать')),
           ),
         ]),
       ),

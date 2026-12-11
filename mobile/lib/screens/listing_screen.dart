@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -39,7 +40,7 @@ class ListingScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.all(6),
                 child: IconButton.filled(
-                  tooltip: 'Пожаловаться',
+                  tooltip: tr('Пожаловаться'),
                   style: IconButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppColors.text),
                   onPressed: () => showReportSheet(context, x),
                   icon: const Icon(Icons.flag_outlined),
@@ -90,7 +91,7 @@ class ListingScreen extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(x.sellerName, style: const TextStyle(fontWeight: FontWeight.w800)),
-                  Text(x.sellerType == 'business' ? 'Бизнес-продавец' : 'Частное лицо',
+                  Text(x.sellerType == 'business' ? tr('Бизнес-продавец') : tr('Частное лицо'),
                       style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                 ]),
               ),
@@ -98,22 +99,22 @@ class ListingScreen extends StatelessWidget {
             ])),
             ),
             _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Характеристики', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text(tr('Характеристики'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
-              _spec('Категория', cat?.name ?? x.category),
-              _spec('Состояние', x.condition == 'new' ? 'Новое' : 'Б/у'),
-              _spec('Количество', '${x.quantity} шт.'),
+              _spec(tr('Категория'), cat?.name ?? x.category),
+              _spec(tr('Состояние'), x.condition == 'new' ? tr('Новое') : tr('Б/у')),
+              _spec(tr('Количество'), '${x.quantity} шт.'),
               for (final e in x.attributes.entries) _spec(e.key, e.value),
-              if (x.exchangeFor != null) _spec('Хочу взамен', x.exchangeFor!),
+              if (x.exchangeFor != null) _spec(tr('Хочу взамен'), x.exchangeFor!),
             ])),
             _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Описание', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text(tr('Описание'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               Text(x.description, style: const TextStyle(height: 1.45)),
             ])),
             if (x.direction == 'sale' && x.priceHistory.isNotEmpty)
               _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('История цены', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                Text(tr('История цены'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 for (final p in x.priceHistory.reversed)
                   Padding(
@@ -143,7 +144,7 @@ class ListingScreen extends StatelessWidget {
                     ? null
                     : () => openChatAbout(context, x),
                 icon: const Icon(Icons.chat_bubble_outline),
-                label: Text(x.direction == 'buy' ? 'Написать покупателю' : 'Написать продавцу'),
+                label: Text(x.direction == 'buy' ? tr('Написать покупателю') : tr('Написать продавцу')),
               ),
             ),
           ]),
@@ -191,7 +192,7 @@ Future<void> showReportSheet(BuildContext context, Listing x) async {
       builder: (sheet, setSheet) => Padding(
         padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(sheet).viewInsets.bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Пожаловаться', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          Text(tr('Пожаловаться'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           for (final e in reasons.entries)
             RadioListTile<String>(
@@ -201,19 +202,19 @@ Future<void> showReportSheet(BuildContext context, Listing x) async {
               contentPadding: EdgeInsets.zero,
               onChanged: (v) => setSheet(() => reason = v ?? reason),
             ),
-          TextField(controller: text, maxLength: 1000, decoration: const InputDecoration(labelText: 'Подробности (необязательно)')),
+          TextField(controller: text, maxLength: 1000, decoration: InputDecoration(labelText: tr('Подробности (необязательно)'))),
           FilledButton(
             onPressed: () async {
               final messenger = ScaffoldMessenger.of(context);
               Navigator.pop(sheet);
               try {
                 await Api.instance.report(x.id, reason, text.text.trim());
-                messenger.showSnackBar(const SnackBar(content: Text('Спасибо, жалоба отправлена модератору')));
+                messenger.showSnackBar(SnackBar(content: Text(tr('Спасибо, жалоба отправлена модератору'))));
               } on ApiException catch (e) {
                 messenger.showSnackBar(SnackBar(content: Text(e.message)));
               }
             },
-            child: const Text('Отправить жалобу'),
+            child: Text(tr('Отправить жалобу')),
           ),
         ]),
       ),

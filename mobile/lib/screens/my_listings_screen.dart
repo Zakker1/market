@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -35,24 +36,24 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   List<(String, String, Future<Listing> Function())> _actions(Listing x) {
     final api = Api.instance;
     return [
-      if (x.status == 'draft') ('Опубликовать', 'Опубликовано', () => api.setStatus(x.id, 'active')),
+      if (x.status == 'draft') (tr('Опубликовать'), tr('Опубликовано'), () => api.setStatus(x.id, 'active')),
       if (x.status == 'active' && x.direction == 'sale')
-        ('Зарезервировать на 72 ч', 'Зарезервировано', () => api.setStatus(x.id, 'reserved')),
+        (tr('Зарезервировать на 72 ч'), tr('Зарезервировано'), () => api.setStatus(x.id, 'reserved')),
       if (x.status == 'reserved' && !x.reserveExtended)
-        ('Продлить резерв на 72 ч', 'Резерв продлён', () => api.extendReserve(x.id)),
-      if (x.status == 'reserved') ('Снять резерв', 'Резерв снят', () => api.setStatus(x.id, 'active')),
-      if (x.status == 'active' || x.status == 'reserved') ('Продано', 'Отмечено как продано', () => api.setStatus(x.id, 'sold')),
-      if (x.status == 'sold') ('Вернуть в продажу', 'Снова активно', () => api.setStatus(x.id, 'active')),
-      if (x.status == 'archived') ('Восстановить', 'Восстановлено', () => api.setStatus(x.id, 'active')),
-      if (x.status != 'archived') ('В архив', 'Перенесено в архив', () => api.setStatus(x.id, 'archived')),
-      ('Копировать в черновик', 'Копия сохранена в черновиках', () => api.copyListing(x.id)),
+        (tr('Продлить резерв на 72 ч'), tr('Резерв продлён'), () => api.extendReserve(x.id)),
+      if (x.status == 'reserved') (tr('Снять резерв'), tr('Резерв снят'), () => api.setStatus(x.id, 'active')),
+      if (x.status == 'active' || x.status == 'reserved') (tr('Продано'), tr('Отмечено как продано'), () => api.setStatus(x.id, 'sold')),
+      if (x.status == 'sold') (tr('Вернуть в продажу'), tr('Снова активно'), () => api.setStatus(x.id, 'active')),
+      if (x.status == 'archived') (tr('Восстановить'), tr('Восстановлено'), () => api.setStatus(x.id, 'active')),
+      if (x.status != 'archived') (tr('В архив'), tr('Перенесено в архив'), () => api.setStatus(x.id, 'archived')),
+      (tr('Копировать в черновик'), tr('Копия сохранена в черновиках'), () => api.copyListing(x.id)),
     ];
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Мои объявления')),
+      appBar: AppBar(title: Text(tr('Мои объявления'))),
       body: FutureBuilder<List<Listing>>(
         future: _future,
         builder: (context, snap) {
@@ -77,7 +78,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             ),
             Expanded(
               child: shown.isEmpty
-                  ? EmptyView(icon: Icons.inventory_2_outlined, title: 'Здесь пусто', text: 'Объявлений со статусом «${statusLabels[_tab]}» нет.')
+                  ? EmptyView(icon: Icons.inventory_2_outlined, title: tr('Здесь пусто'), text: 'Объявлений со статусом «${statusLabels[_tab]}» нет.')
                   : RefreshIndicator(
                       onRefresh: () async => _reload(),
                       child: ListView.separated(
@@ -96,7 +97,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
 
   Widget _tile(Listing x) {
     final note = switch (x.status) {
-      'reserved' when x.reservedUntil != null => 'Резерв до ${shortDate(x.reservedUntil!)}${x.reserveExtended ? ' (продлён)' : ''}',
+      'reserved' when x.reservedUntil != null => 'Резерв до ${shortDate(x.reservedUntil!)}${x.reserveExtended ? tr(' (продлён)') : ''}',
       'active' when x.expiresAt != null => 'Запрос активен до ${shortDate(x.expiresAt!)}',
       _ => ago(x.createdAt),
     };
@@ -119,7 +120,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
               ]),
             ),
             PopupMenuButton<int>(
-              tooltip: 'Действия',
+              tooltip: tr('Действия'),
               itemBuilder: (_) => [
                 for (final (i, a) in _actions(x).indexed) PopupMenuItem(value: i, child: Text(a.$1)),
               ],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'i18n.dart';
 import 'api.dart';
 import 'screens/listing_screen.dart';
 import 'theme.dart';
@@ -57,7 +58,7 @@ class DirectionBadge extends StatelessWidget {
 }
 
 String priceLabel(Listing x) => switch (x.direction) {
-      'exchange' => 'Обмен',
+      'exchange' => tr('Обмен'),
       'buy' => 'до ${money(x.price)}',
       _ => money(x.price),
     };
@@ -139,7 +140,7 @@ class _ListingCardState extends State<ListingCard> with SingleTickerProviderStat
                         margin: const EdgeInsets.only(top: 4),
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(color: const Color(0xFFE3F6EE), borderRadius: BorderRadius.circular(99)),
-                        child: const Text('↓ цена снижена', style: TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w700)),
+                        child: Text(tr('↓ цена снижена'), style: TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w700)),
                       ),
                     const SizedBox(height: 4),
                     Text(x.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, height: 1.3)),
@@ -206,11 +207,11 @@ class ErrorView extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         const Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.muted),
         const SizedBox(height: 12),
-        const Text('Нет связи с сервером', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+        Text(tr('Нет связи с сервером'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
         const SizedBox(height: 6),
         Text('Проверьте, что backend запущен.\n$error', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
         const SizedBox(height: 16),
-        OutlinedButton(onPressed: onRetry, child: const Text('Повторить')),
+        OutlinedButton(onPressed: onRetry, child: Text(tr('Повторить'))),
       ]),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -33,7 +34,7 @@ class _FavoriteButtonsState extends State<FavoriteButtons> {
   Future<void> _toggle({required bool watch}) async {
     final messenger = ScaffoldMessenger.of(context);
     if (Api.instance.account.value == null) {
-      messenger.showSnackBar(const SnackBar(content: Text('Войдите, чтобы сохранять объявления')));
+      messenger.showSnackBar(SnackBar(content: Text(tr('Войдите, чтобы сохранять объявления'))));
       return;
     }
     setState(() => _busy = true);
@@ -46,7 +47,7 @@ class _FavoriteButtonsState extends State<FavoriteButtons> {
           _watch = f.watch;
         });
         messenger.showSnackBar(SnackBar(
-            content: Text(f.watch ? 'Сообщим, когда цена снизится' : 'Больше не следим за ценой')));
+            content: Text(f.watch ? tr('Сообщим, когда цена снизится') : tr('Больше не следим за ценой'))));
       } else if (_fav) {
         await Api.instance.removeFavorite(id);
         setState(() {
@@ -68,13 +69,13 @@ class _FavoriteButtonsState extends State<FavoriteButtons> {
   Widget build(BuildContext context) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       IconButton.outlined(
-        tooltip: _fav ? 'Убрать из избранного' : 'В избранное',
+        tooltip: _fav ? tr('Убрать из избранного') : tr('В избранное'),
         onPressed: _busy ? null : () => _toggle(watch: false),
         icon: Icon(_fav ? Icons.favorite : Icons.favorite_border, color: _fav ? const Color(0xFFFF4D6D) : null),
       ),
       const SizedBox(width: 8),
       IconButton.outlined(
-        tooltip: _watch ? 'Не следить за ценой' : 'Следить за ценой',
+        tooltip: _watch ? tr('Не следить за ценой') : tr('Следить за ценой'),
         onPressed: _busy ? null : () => _toggle(watch: true),
         icon: Icon(_watch ? Icons.notifications_active : Icons.notifications_none,
             color: _watch ? AppColors.sun : null),
@@ -96,7 +97,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Избранное')),
+      appBar: AppBar(title: Text(tr('Избранное'))),
       body: FutureBuilder<List<Favorite>>(
         future: _future,
         builder: (context, snap) {
@@ -104,10 +105,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final items = snap.data!;
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(32),
-                child: Text('Нажмите на сердечко в объявлении, и оно появится здесь', textAlign: TextAlign.center),
+                child: Text(tr('Нажмите на сердечко в объявлении, и оно появится здесь'), textAlign: TextAlign.center),
               ),
             );
           }
@@ -126,7 +127,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                     leading: SizedBox(width: 56, height: 56, child: ListingThumb(listing: x)),
                     title: Text(x.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                     subtitle: Text(money(x.price) + (drop > 0 ? '  ↓ ${money(drop)}' : '') +
-                        (f.watch ? '\nСлежу за ценой' : '')),
+                        (f.watch ? tr('\nСлежу за ценой') : '')),
                     isThreeLine: f.watch,
                     onTap: () => openListing(context, x),
                   ),
