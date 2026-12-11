@@ -165,14 +165,25 @@ p { margin: 0; }
 }
 /* keeps text readable where the copy and the demo card sit over the scene */
 .hero--3d .hero__bg::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(52% 62% at 34% 52%, rgba(9, 14, 38, .62) 0, rgba(9, 14, 38, .25) 60%, transparent 85%),
-              linear-gradient(180deg, transparent 75%, rgba(11, 16, 42, .55) 100%); }
-.hero--3d .hero__bg { background:
-  radial-gradient(45% 60% at 4% 18%, rgba(70, 110, 230, .55) 0, transparent 70%),
-  radial-gradient(45% 60% at 97% 82%, rgba(130, 95, 235, .5) 0, transparent 70%),
-  radial-gradient(35% 40% at 70% 10%, rgba(255, 200, 61, .10) 0, transparent 70%),
-  linear-gradient(180deg, #0b1230 0%, #0e1438 60%, #120f33 100%); }
-.hero--3d .blob, .hero--3d .hero__grid, .hero--3d .hero__stars { display: none; }
+  background: radial-gradient(52% 62% at 34% 52%, rgba(11, 21, 48, .6) 0, rgba(11, 21, 48, .22) 60%, transparent 85%); }
+
+/* ---------- Ornament: the қошқар мүйіз of the hero ribbons carried through the page ---------- */
+.ornament-band { position: absolute; left: 0; right: 0; bottom: 44px; height: 40px; pointer-events: none; z-index: 0;
+  background: linear-gradient(90deg, var(--sky-2), #8ee9ff 45%, var(--sun));
+  -webkit-mask: url(/static/img/ornament.svg) 0 50% / 40px 40px repeat-x; mask: url(/static/img/ornament.svg) 0 50% / 40px 40px repeat-x;
+  opacity: .28; animation: ornament-slide 20s linear infinite; }
+@keyframes ornament-slide { to { -webkit-mask-position: 400px 50%; mask-position: 400px 50%; } }
+.section--tint { position: relative; isolation: isolate; }
+.section--tint::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(120deg, var(--sky-2), var(--sun));
+  -webkit-mask: url(/static/img/ornament.svg) 0 0 / 120px 120px; mask: url(/static/img/ornament.svg) 0 0 / 120px 120px;
+  opacity: .07; animation: ornament-drift 40s linear infinite; }
+@keyframes ornament-drift { to { -webkit-mask-position: 120px 120px; mask-position: 120px 120px; } }
+.section__head h2::after { content: ""; display: block; width: 112px; height: 28px; margin-top: 10px;
+  background: linear-gradient(90deg, var(--sky-2), var(--sun));
+  -webkit-mask: url(/static/img/ornament.svg) 0 50% / 20px 20px repeat-x; mask: url(/static/img/ornament.svg) 0 50% / 28px 28px repeat-x; opacity: .9; }
+.hero--3d .hero__grid, .hero--3d .hero__stars { display: none; }
+.hero--3d .blob { opacity: .35; } /* the brand glows stay: the scene sits in the same light as the rest of the site */
 
 .hero__in { display: grid; gap: 48px; align-items: center; }
 .hero__title { font-size: clamp(34px, 8.2vw, 68px); font-weight: 800; margin: 18px 0 18px; letter-spacing: -.03em; }

@@ -1,6 +1,6 @@
 /* Live 3D background of the home hero: goods drift at the edges, ribbons carry the қошқар мүйіз ornament.
    Seamless 20 s loop. Loaded only on the home page when SAUDA_HERO_3D is on; if WebGL is missing or fails,
-   the old CSS background stays. Respects prefers-reduced-motion (one still frame), sleeps when the hero is
+   the old CSS background stays. With prefers-reduced-motion it drifts at a third of the speed. Sleeps when the hero is
    off screen or the tab is hidden, and uses a lighter mode on phones and weak devices. */
 import * as T from "/static/vendor/three/three.module.min.js";
 
@@ -29,14 +29,14 @@ const S = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .1, 100); cam.posi
  es.add(new T.Mesh(new T.SphereGeometry(10,32,16),new T.ShaderMaterial({side:T.BackSide,vertexShader:'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 p;void main(){vec3 a=vec3(.93,.95,1.),b=vec3(.72,.68,.95),c=vec3(.62,.75,1.);vec3 col=mix(mix(c,b,p.x*.5+.5),a,smoothstep(-.2,.9,p.y));gl_FragColor=vec4(col,1.);}'})));
  for(const [x,y,z,w,h] of [[-4,5,4,5,3],[5,2,3,3,4],[0,-6,2,8,1]]){const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(3,3,3.2),side:T.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);es.add(m)}
  S.environment=pm.fromScene(es,.03).texture;pm.dispose();}
-const hemi=new T.HemisphereLight(0xffffff,0xb9b2e8,.6);S.add(hemi);
+const hemi=new T.HemisphereLight(0xffffff,0x16264d,.7);S.add(hemi);
 const sun=new T.DirectionalLight(0xffffff,2.1);sun.position.set(-1.6,2.6,14);
 if(!lite){sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-10,right:10,top:7,bottom:-7,near:1,far:30});sun.shadow.radius=10;sun.shadow.blurSamples=16;sun.shadow.bias=-.0005}
 S.add(sun);
 const shMat=new T.ShadowMaterial({opacity:.22});const back=new T.Mesh(new T.PlaneGeometry(80,50),shMat);back.position.z=-1;back.receiveShadow=true;S.add(back);
 
 /* textures */
-function screenTex(){const c=document.createElement('canvas');c.width=256;c.height=512;const g=c.getContext('2d');const l=g.createLinearGradient(0,0,256,512);l.addColorStop(0,'#bcd6ff');l.addColorStop(1,'#c9b6ff');g.fillStyle=l;g.fillRect(0,0,256,512);
+function screenTex(){const c=document.createElement('canvas');c.width=256;c.height=512;const g=c.getContext('2d');const l=g.createLinearGradient(0,0,256,512);l.addColorStop(0,'#8ee9ff');l.addColorStop(.55,'#00c2e0');l.addColorStop(1,'#ffc83d');g.fillStyle=l;g.fillRect(0,0,256,512);
  for(const [x,y,r,col] of [[60,120,140,'rgba(255,255,255,.55)'],[210,400,160,'rgba(150,180,255,.6)']]){const rg=g.createRadialGradient(x,y,0,x,y,r);rg.addColorStop(0,col);rg.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=rg;g.fillRect(0,0,256,512)}
  g.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<3;i++){g.beginPath();g.roundRect(28,250+i*62,200,46,14);g.fill()}
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
@@ -56,7 +56,7 @@ function ornTex(){const c=document.createElement('canvas');c.width=1024;c.height
 const SCR=screenTex(),ORN=ornTex();
 
 /* rim lights from behind: pastel blue on the left, lavender on the right, so goods glow on the dark hero */
-for(const [x,c,i] of [[-9,0x8fb8ff,2.4],[9,0xb7a2ff,2.4]]){const l=new T.DirectionalLight(c,i);l.position.set(x,3,-6);S.add(l)}
+for(const [x,c,i] of [[-9,0x00c2e0,2.6],[9,0xffc83d,1.8]]){const l=new T.DirectionalLight(c,i);l.position.set(x,3,-6);S.add(l)}
 const fill=new T.PointLight(0xffe7b0,10,18,2);fill.position.set(0,-5,6);S.add(fill); // warm hint of the Sauda yellow
 
 /* dust: soft points drifting up along the side bands, seamless over the loop */
@@ -65,7 +65,7 @@ function dotTex(){const c=document.createElement('canvas');c.width=c.height=64;c
 const DUST=lite?60:140,dust=[];
 for(let i=0;i<DUST;i++){const side=i%2?1:-1;dust.push({nx:side*(.55+Math.random()*.45),ny:Math.random()*2-1,z:-1+Math.random()*4,k:1+Math.floor(Math.random()*2),p:Math.random()*TAU})}
 const dGeo=new T.BufferGeometry();dGeo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(DUST*3),3));
-const dCol=new Float32Array(DUST*3);dust.forEach((d,i)=>{const c=new T.Color(i%3?0xa9c6ff:0xc9b8ff);dCol.set([c.r,c.g,c.b],i*3)});
+const dCol=new Float32Array(DUST*3);dust.forEach((d,i)=>{const c=new T.Color(i%3?0x8ee9ff:0xffd56b);dCol.set([c.r,c.g,c.b],i*3)});
 dGeo.setAttribute('color',new T.Float32BufferAttribute(dCol,3));
 const dMat=new T.PointsMaterial({size:.17,map:dotTex(),vertexColors:true,transparent:true,opacity:.85,depthWrite:false,blending:T.AdditiveBlending,sizeAttenuation:true});
 const dPts=new T.Points(dGeo,dMat);S.add(dPts);
@@ -80,7 +80,7 @@ function rbox(w,h,d,r){const b=Math.min(d*.45,r*.7,.07);const g=new T.ExtrudeGeo
 const mat=(c,o={})=>new T.MeshPhysicalMaterial(Object.assign({color:c,roughness:.32,metalness:0,clearcoat:.7,clearcoatRoughness:.18,envMapIntensity:1.25,iridescence:.15},o));
 function M(g,m,p=[0,0,0],r=[0,0,0],sc){const x=new T.Mesh(g,m);x.position.set(...p);x.rotation.set(...r);if(sc)x.scale.set(...sc);x.castShadow=true;return x}
 function tube(a,b,r,m){const d=b.clone().sub(a);const x=new T.Mesh(new T.CylinderGeometry(r,r,d.length(),14),m);x.position.copy(a).add(b).multiplyScalar(.5);x.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());x.castShadow=true;return x}
-const C={white:'#f5f6fb',lav:'#bfaef7',lav2:'#d9cffc',blue:'#9cc1ff',blue2:'#c7dbff',silver:'#dfe3ec',dark:'#4a4f69',yellow:'#ffcf5a',mint:'#a9e6d6',wood:'#d8b38c'};
+const C={white:'#f7f9fd',lav:'#2ccbe8',lav2:'#c4f2fb',blue:'#ffc83d',blue2:'#dff7fd',silver:'#e3e8f2',dark:'#16264d',yellow:'#ffc83d',mint:'#8ee9ff',wood:'#e2b98b'};
 
 const BUILD={
  phone(){const g=new T.Group(),scr=mat('#fff',{map:SCR,emissive:'#fff',emissiveMap:SCR,emissiveIntensity:.35,roughness:.08,clearcoat:1});
@@ -148,22 +148,22 @@ let portrait=false,base=1;
 function halfAt(z){const h=Math.tan(cam.fov*Math.PI/360)*(cam.position.z-z);return [h*cam.aspect,h]}
 const sm=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
 function presence(u,s,e,w){return sm((u-s)/w)*sm((e-u)/w)}
-function place(s,t){const ph=TAU*t/LOOP,[hw,hh]=halfAt(s.z);let nx=s.nx,ny=s.ny;if(portrait){const q=nx;nx=-ny*1.0;ny=q>0?-.82:.8;nx=(s.i%3-1)*.62}
+function place(s,t){const ph=TAU*t/LOOP,[hw,hh]=halfAt(s.z);let nx=s.nx,ny=s.ny;if(portrait){const q=nx;nx=-ny*1.0;ny=q>0?-.9:.9;nx=(s.i%3-1)*.62}
  if(!portrait)nx=Math.sign(nx)*.94;
- const x=nx*hw+.16*Math.sin(ph+s.i*1.7),y=ny*hh+.22*Math.sin(2*ph+s.i*2.3);
+ const x=nx*hw+(portrait?.42*Math.sin(ph+s.i*1.7):Math.sign(nx)*(.22+.22*Math.sin(ph+s.i*1.7))),y=ny*hh+(portrait?.2:1)*(.5*Math.sin(2*ph+s.i*2.3)+.18*Math.sin(3*ph+s.i));
  const u=(((t+s.o)%LOOP)+LOOP)%LOOP/LOOP,w=.11;
  for(const [obj,st,en,dir] of [[s.A,0,.5,1],[s.B,.5,1,-1]]){
   const p=presence(u,st,en,w);
   obj.visible=p>.003;if(!obj.visible)continue;const e=sm(p);
   obj.position.set(x,y-(1-e)*.5,s.z);obj.scale.setScalar(base*(.55+.45*e));
-  obj.rotation.set(.12*Math.sin(ph+s.i),.45*Math.sin(ph+s.i*.9)*dir+(1-e)*.9,.06*Math.sin(2*ph+s.i));
+  obj.rotation.set(.22*Math.sin(ph+s.i),ph*dir+.5*Math.sin(ph+s.i*.9)+(1-e)*1.4,.1*Math.sin(2*ph+s.i));
   for(const m of obj.userData.mats){m.transparent=e<.999;m.opacity=e}}}
 
 /* ornament ribbons along both side bands */
-const RIB=[{pts:[[-1.25,1.1],[-.78,.62],[-.98,.05],[-.72,-.5],[-1.2,-1.12]],w:.62,z:-1.6,ph:0,col:'#a593ff'},
- {pts:[[-1.2,.25],[-.88,.9],[-.68,1.25]],w:.34,z:-1.9,ph:2,col:'#8ab4ff'},
- {pts:[[1.25,-1.1],[.8,-.6],[.97,0],[.74,.55],[1.22,1.1]],w:.62,z:-1.6,ph:3,col:'#8ab4ff'},
- {pts:[[1.2,-.2],[.9,-.9],[.7,-1.25]],w:.34,z:-1.9,ph:5,col:'#a593ff'}];
+const RIB=[{pts:[[-1.25,1.1],[-.78,.62],[-.98,.05],[-.72,-.5],[-1.2,-1.12]],w:.62,z:-1.6,ph:0,col:'#00c2e0'},
+ {pts:[[-1.2,.25],[-.88,.9],[-.68,1.25]],w:.34,z:-1.9,ph:2,col:'#ffc83d'},
+ {pts:[[1.25,-1.1],[.8,-.6],[.97,0],[.74,.55],[1.22,1.1]],w:.62,z:-1.6,ph:3,col:'#00c2e0'},
+ {pts:[[1.2,-.2],[.9,-.9],[.7,-1.25]],w:.34,z:-1.9,ph:5,col:'#ffc83d'}];
 const N=160;
 RIB.forEach(r=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(N*2*3),3));const uv=new Float32Array(N*4);g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  const idx=[];for(let i=0;i<N-1;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}g.setIndex(idx);
@@ -188,16 +188,15 @@ let px=0,py=0,tx=0,ty=0;
 if(!reduce)hero.addEventListener("pointermove",e=>{const b=hero.getBoundingClientRect();tx=(e.clientX-b.left)/b.width-.5;ty=(e.clientY-b.top)/b.height-.5});
 function resize(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;R.setPixelRatio(Math.min(devicePixelRatio||1,lite?1.5:2));R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();portrait=cam.aspect<1;
  const [hw,hh]=halfAt(0);const band=portrait?hh*.4:hw*.4;base=.72*Math.min(1.05,Math.max(.35,band*.42));if(portrait)base=Math.min(base,hw*.17)}
-new ResizeObserver(()=>{resize();if(reduce)frame(5)}).observe(host);resize();
+new ResizeObserver(resize).observe(host);resize();
 function frame(t){const ph=TAU*t/LOOP;px+=(tx-px)*.04;py+=(ty-py)*.04;
- cam.position.set(.18*Math.sin(ph)+px*.6,.1*Math.sin(2*ph)-py*.4,14);cam.lookAt(0,0,0);
+ cam.position.set(.3*Math.sin(ph)+px*1.2,.18*Math.sin(2*ph)-py*.8+scrollY*.003,14);cam.lookAt(0,scrollY*.0015,0);
  SL.forEach(s=>place(s,t));ribbons(t);drift(t);R.render(S,cam)}
 
 frame(5);
 hero.classList.add("hero--3d");
-if(reduce)return;
 let visible=true,clock=5,last=performance.now(),raf=0;
-const loop=now=>{const dt=Math.min(.05,(now-last)/1000);last=now;clock=(clock+dt)%LOOP;frame(clock);raf=requestAnimationFrame(loop)};
+const loop=now=>{const dt=Math.min(.1,(now-last)/1000);last=now;clock=(clock+dt*(reduce?.35:1))%LOOP;frame(clock);raf=requestAnimationFrame(loop)};
 const wake=()=>{cancelAnimationFrame(raf);if(visible&&!document.hidden){last=performance.now();raf=requestAnimationFrame(loop)}};
 new IntersectionObserver(([e])=>{visible=e.isIntersecting;wake()}).observe(hero);
 document.addEventListener("visibilitychange",wake);
