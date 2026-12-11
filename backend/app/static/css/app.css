@@ -1007,3 +1007,23 @@ main { animation: page-in .3s ease-out; outline: none; }
   .cmp__label { font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
 }
 
+
+/* ---------- performance ----------
+   Over the live 3D scene a backdrop blur would be recomputed on every frame: glass panels there get a
+   denser tint instead, and the blurred glows stop moving (they are rasterised once). */
+.hero--3d .blob { animation-play-state: paused; will-change: auto; }
+.hero--3d .hsearch, .hero--3d .stage, .hero--3d .btn--ghost, .hero--3d .pill--glass { backdrop-filter: none; }
+.hero--3d .hsearch { background: rgba(16, 30, 66, .72); }
+.hero--3d .stage { background: linear-gradient(160deg, rgba(28, 46, 92, .82), rgba(14, 26, 58, .78)); }
+.hero--3d .btn--ghost, .hero--3d .pill--glass { background: rgba(255, 255, 255, .14); }
+/* sections below the first screen are laid out and painted only when they come near the viewport */
+.page-home main > section:nth-of-type(n+3), .foot { content-visibility: auto; contain-intrinsic-size: auto 720px; }
+/* weak device or slow connection (set by app.js): same design, without the costly effects */
+.is-lite *, .is-lite *::before, .is-lite *::after { backdrop-filter: none !important; }
+.is-lite .top { background: rgba(255, 255, 255, .97); }
+.is-lite .tabbar { background: #fff; }
+.is-lite .blob { animation: none; filter: blur(48px); will-change: auto; }
+.is-lite .hero__grid { animation: none; }
+.is-lite .hsearch { background: rgba(16, 30, 66, .72); }
+.is-lite .stage { background: linear-gradient(160deg, rgba(28, 46, 92, .82), rgba(14, 26, 58, .78)); }
+@media (max-width: 899px) { .blob { filter: blur(48px); } }

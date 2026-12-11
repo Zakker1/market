@@ -123,11 +123,22 @@ async def same_origin_forms(request: Request, call_next):
     return await call_next(request)
 
 
+def _cache_policy(path: str, query: str) -> str:
+    """Browser cache for files. Versioned (?v=), fonts, vendor libraries and uploaded photos (unique names) never
+    change under the same address, so the browser keeps them a year; anything else is rechecked after an hour."""
+    if "v=" in query or path.startswith(("/static/fonts/", "/static/vendor/", "/media/")):
+        return "public, max-age=31536000, immutable"
+    return "public, max-age=3600"
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
     for key, value in SECURITY_HEADERS.items():
         response.headers.setdefault(key, value)
+    path = request.url.path
+    if response.status_code == 200 and path.startswith(("/static/", "/media/")):
+        response.headers.setdefault("Cache-Control", _cache_policy(path, request.url.query))
     if not request.url.path.startswith(("/docs", "/redoc")):  # Swagger UI loads its scripts from a CDN
         media = (settings.s3_public_url or settings.s3_endpoint) if settings.media_backend == "s3" else ""
         response.headers.setdefault("Content-Security-Policy", CSP.format(media=media).replace("  ", " "))

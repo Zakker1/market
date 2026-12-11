@@ -1104,11 +1104,14 @@ def test_home_3d_background_switch(monkeypatch):
     from app.web.routes import templates
 
     page = client.get("/").text
-    assert "data-hero3d" in page and "/static/js/hero3d.js" in page
-    assert client.get("/static/vendor/three/three.module.min.js", headers={"Accept-Encoding": "gzip"}).headers[
-        "content-encoding"] == "gzip"
+    assert "data-hero3d" in page  # app.js fetches the scene only after load and only on a capable device
+    assert "/static/js/hero3d.js" in client.get("/static/js/app.js").text
+    three = client.get("/static/vendor/three/three.module.min.js", headers={"Accept-Encoding": "gzip"})
+    assert three.headers["content-encoding"] == "gzip"
+    assert "immutable" in three.headers["cache-control"]
+    assert client.get("/static/css/app.css").headers["cache-control"] == "public, max-age=3600"
     monkeypatch.setitem(templates.env.globals, "hero_3d", False)
-    assert "hero3d.js" not in client.get("/").text
+    assert "data-hero3d" not in client.get("/").text
 
 
 def test_installable_web_app():

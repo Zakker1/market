@@ -22,6 +22,9 @@ host.appendChild(cv);
 R.setClearColor(0, 0); R.outputColorSpace = T.SRGBColorSpace; R.toneMapping = T.ACESFilmicToneMapping;
 R.toneMappingExposure = 1.05;
 R.shadowMap.enabled = !lite; R.shadowMap.type = T.VSMShadowMap;
+R.shadowMap.autoUpdate = false; // the shadow pass is redrawn on a schedule the quality governor sets (see loop)
+/* quality the governor can lower step by step on a slow GPU: pixel ratio, shadow refresh, frame rate */
+let dprCap = Math.min(devicePixelRatio || 1, lite ? 1 : 1.75), fpsCap = lite ? 30 : 60, shadowEvery = 1;
 const S = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .1, 100); cam.position.set(0, 0, 14);
 
 /* environment for soft reflections */
@@ -189,18 +192,36 @@ for(const r of RIB){r.mat.emissiveIntensity=.42;r.mat.opacity=.62}
 
 let px=0,py=0,tx=0,ty=0;
 if(!reduce)hero.addEventListener("pointermove",e=>{const b=hero.getBoundingClientRect();tx=(e.clientX-b.left)/b.width-.5;ty=(e.clientY-b.top)/b.height-.5});
-function resize(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;R.setPixelRatio(Math.min(devicePixelRatio||1,lite?1.5:2));R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();portrait=cam.aspect<1;
+function resize(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;R.setPixelRatio(dprCap);R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();portrait=cam.aspect<1;
  const [hw,hh]=halfAt(0);const band=portrait?hh*.4:hw*.4;base=.72*Math.min(1.05,Math.max(.35,band*.42))*(w<1280&&!portrait?.62+.38*Math.max(0,(w-820)/460):1);if(portrait)base=Math.min(base,hw*.13,hh*.07)}
 new ResizeObserver(resize).observe(host);resize();
 function frame(t){const ph=TAU*t/LOOP;px+=(tx-px)*.04;py+=(ty-py)*.04;
  cam.position.set(.3*Math.sin(ph)+px*1.2,.18*Math.sin(2*ph)-py*.8+scrollY*.003,14);cam.lookAt(0,scrollY*.0015,0);
- SL.forEach(s=>place(s,t));ribbons(t);drift(t);R.render(S,cam)}
+ SL.forEach(s=>place(s,t));ribbons(t);drift(t);
+ if(R.shadowMap.enabled&&drawn%shadowEvery===0)R.shadowMap.needsUpdate=true;drawn++;R.render(S,cam)}
+let drawn=0;
 
 frame(5);
 hero.classList.add("hero--3d");
-let visible=true,clock=5,last=performance.now(),raf=0;
-const loop=now=>{const dt=Math.min(.1,(now-last)/1000);last=now;clock=(clock+dt*(reduce?.35:1))%LOOP;frame(clock);raf=requestAnimationFrame(loop)};
-const wake=()=>{cancelAnimationFrame(raf);if(visible&&!document.hidden){last=performance.now();raf=requestAnimationFrame(loop)}};
+let visible=true,clock=5,last=performance.now(),raf=0,frozen=false,samples=[];
+/* Governor: every 45 drawn frames compare the real frame time with the target; if the device falls behind,
+   step the quality down. At the last step the scene stops on a still frame, which still looks the same. */
+const steps=[
+ ()=>{if(fpsCap<=30)return false;fpsCap=30},
+ ()=>{if(dprCap<=1.25)return false;dprCap=Math.max(1,dprCap-.5);resize()},
+ ()=>{if(!R.shadowMap.enabled||shadowEvery>1)return false;shadowEvery=4},
+ ()=>{if(dprCap<=.75)return false;dprCap=.75;resize()},
+ ()=>{frozen=true;hero.classList.add("hero--still")},
+];
+function govern(ms){samples.push(ms);if(samples.length<45)return;
+ const avg=samples.reduce((a,b)=>a+b,0)/samples.length;samples=[];
+ if(avg<=1000/fpsCap*1.3)return;
+ for(const s of steps){if(s()!==false)return}}
+const loop=now=>{raf=requestAnimationFrame(loop);const gap=now-last;
+ if(gap<1000/fpsCap-2)return; // frame-rate cap
+ last=now;const dt=Math.min(.1,gap/1000);clock=(clock+dt*(reduce?.35:1))%LOOP;frame(clock);govern(gap);
+ if(frozen)cancelAnimationFrame(raf)};
+const wake=()=>{cancelAnimationFrame(raf);samples=[];if(!frozen&&visible&&!document.hidden){last=performance.now();raf=requestAnimationFrame(loop)}};
 new IntersectionObserver(([e])=>{visible=e.isIntersecting;wake()}).observe(hero);
 document.addEventListener("visibilitychange",wake);
 wake();

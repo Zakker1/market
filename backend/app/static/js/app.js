@@ -6,6 +6,22 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+  /* Weak device or slow / metered connection: the page keeps its look but drops the costly extras */
+  const conn = navigator.connection || {};
+  const slowNet = !!conn.saveData || /(^|-)(2g|3g)$/.test(conn.effectiveType || "");
+  const cores = navigator.hardwareConcurrency || 8, mem = navigator.deviceMemory || 8;
+  const weak = cores <= 2 || mem <= 2;
+  if (slowNet || weak || cores <= 4 || mem <= 4) document.documentElement.classList.add("is-lite");
+
+  /* Live 3D background of the home hero: fetched only after the page has loaded and the browser is idle,
+     never on a slow or metered connection or a very weak device (the CSS background stays there) */
+  const hero3d = $("[data-hero3d]");
+  if (hero3d && !slowNet && !weak && window.WebGLRenderingContext) {
+    const go = () => import("/static/js/hero3d.js?v=14").catch(() => {});
+    const idle = () => ("requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 600));
+    if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true });
+  }
+
   /* Header turns solid after the hero */
   const top = $("[data-top]");
   if (top) {
@@ -165,21 +181,30 @@
     };
     size();
     addEventListener("resize", size);
-    let visible = true;
-    new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(cv);
+    /* draws at most 30 times a second, only while on screen, and stops once the 3D scene takes over */
+    let visible = true, raf = 0, lastT = 0;
+    const run = () => {
+      cancelAnimationFrame(raf);
+      if (visible && !document.hidden && !cv.closest(".hero--3d")) raf = requestAnimationFrame(draw);
+    };
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; run(); }).observe(cv);
+    document.addEventListener("visibilitychange", run);
     const draw = (t) => {
-      if (visible) {
+      raf = requestAnimationFrame(draw);
+      if (cv.closest(".hero--3d")) { cancelAnimationFrame(raf); return; }
+      if (t - lastT < 32) return;
+      lastT = t;
+      {
         ctx.clearRect(0, 0, w, h);
         for (const s of stars) {
-          s.y -= s.v; if (s.y < -2) { s.y = h + 2; s.x = Math.random() * w; }
+          s.y -= s.v * 2; if (s.y < -2) { s.y = h + 2; s.x = Math.random() * w; }
           ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t / 900 + s.p);
           ctx.fillStyle = "#cdefff";
           ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill();
         }
       }
-      requestAnimationFrame(draw);
     };
-    requestAnimationFrame(draw);
+    run();
   }
 
   /* Gentle 3D tilt on direction cards (pointer devices only) */
