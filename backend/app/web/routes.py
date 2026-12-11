@@ -85,6 +85,7 @@ templates.env.install_gettext_callables(i18n.gettext, i18n.ngettext, newstyle=Tr
 templates.env.filters["t"] = i18n.gettext  # for labels that come from data: categories, statuses
 templates.env.filters["money"] = money
 templates.env.globals["public_url"] = settings.public_url.rstrip("/")
+templates.env.globals["hero_3d"] = settings.hero_3d
 
 
 def listing_jsonld(x) -> dict:

@@ -1097,3 +1097,14 @@ def test_monitoring_and_feedback():
     assert client.post(f"{API}/feedback", json={"text": "лишнее"}, headers=_auth(user)).status_code == 429
     r = client.post("/feedback", data={"kind": "idea", "text": "Добавьте тёмную тему"})
     assert r.status_code == 200 and "Спасибо" in r.text
+
+
+def test_home_3d_background_switch(monkeypatch):
+    from app.web.routes import templates
+
+    page = client.get("/").text
+    assert "data-hero3d" in page and "/static/js/hero3d.js" in page
+    assert client.get("/static/vendor/three/three.module.min.js", headers={"Accept-Encoding": "gzip"}).headers[
+        "content-encoding"] == "gzip"
+    monkeypatch.setitem(templates.env.globals, "hero_3d", False)
+    assert "hero3d.js" not in client.get("/").text
