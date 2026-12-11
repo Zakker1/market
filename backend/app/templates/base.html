@@ -16,7 +16,7 @@
   <link rel="preload" href="/static/fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/unbounded-cyrillic-800-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/fonts/fonts.css?v=1">
-  <link rel="stylesheet" href="/static/css/app.css?v=6">
+  <link rel="stylesheet" href="/static/css/app.css?v=8">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -87,6 +87,6 @@
   <a href="{{ '/profile' if user else '/login' }}" class="{% if request.url.path in ['/profile','/login','/notifications'] %}is-on{% endif %}">{{ icon("user") }}<span>{{ _("Профиль") }}{% if bell %} <b class="count">{{ bell }}</b>{% endif %}</span></a>
 </nav>
 
-<script src="/static/js/app.js?v=1" defer></script>
+<script src="/static/js/app.js?v=2" defer></script>
 </body>
 </html>

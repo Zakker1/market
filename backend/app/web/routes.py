@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
@@ -28,7 +28,7 @@ from ..modules import payments as pay
 from ..modules import reputation as rep
 from ..modules import tasks as tk
 from ..modules.listings import ListingIn, attach_photo, create_listing, read_limited
-from ..modules.search import SORTS, search_listings
+from ..modules.search import SORTS, parse_attrs, search_listings
 
 router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(directory=Path(__file__).resolve().parent.parent / "templates")
@@ -136,7 +136,8 @@ def render(request: Request, name: str, **ctx) -> HTMLResponse:
     common = {"user": user, "categories": cats, "unread": repo.unread_total(user.id) if user else 0,
               "bell": notify.unread_count(user.id) if user else 0,
               "fav_ids": repo.favorite_ids(user.id) if user else set(),
-              "top_categories": [c for c in cats if c.slug not in ("electronics", "other")],
+              "top_categories": [c for c in cats if c.parent is None and c.slug != "other"],
+              "sections": [(c, [x for x in cats if x.parent == c.slug]) for c in cats if c.parent is None],
               "lang": lang, "langs": i18n.LANGS}
     return templates.TemplateResponse(request, name, {**common, **ctx})
 
@@ -162,15 +163,22 @@ def home(request: Request):
 
 @router.get("/catalog", response_class=HTMLResponse)
 def catalog(request: Request, q: str = "", direction: str = "", category: str = "", city: str = "",
-            price_min: str = "", price_max: str = "", condition: str = "", sort: str = "new"):
+            price_min: str = "", price_max: str = "", condition: str = "", sort: str = "new",
+            attr: list[str] = Query(default_factory=list, max_length=10)):
     d = Direction(direction) if direction in Direction._value2member_map_ else None
     c = Condition(condition) if condition in Condition._value2member_map_ else None
+    current = repo.category_by_slug(category)
+    names, options = lst.category_attributes(current.slug) if current else ([], {})
+    chosen = {k: v for k, v in parse_attrs(attr).items() if k in options}
     items = search_listings(q or None, d, category or None, city or None, _dec(price_min), _dec(price_max),
-                            c, sort if sort in SORTS else "new")
+                            c, sort if sort in SORTS else "new", chosen)
     filters = dict(q=q, direction=direction, category=category, city=city, price_min=price_min,
                    price_max=price_max, condition=condition, sort=sort)
-    return render(request, "catalog.html", items=items, filters=filters, sorts=SORTS,
-                  current_category=repo.category_by_slug(category))
+    path = repo.category_path(category)
+    section = path[0] if path else None
+    return render(request, "catalog.html", items=items, filters=filters, sorts=SORTS, current_category=current,
+                  path=path, subcategories=[x for x in repo.categories() if section and x.parent == section.slug],
+                  attr_filters=[(n, options[n]) for n in names if n in options], chosen=chosen)
 
 
 @router.get("/listing/{listing_id}", response_class=HTMLResponse)
@@ -298,7 +306,17 @@ def listing_action(request: Request, listing_id: str, action: str = Form(...)):
 def post_form(request: Request):
     if not user_of(request):
         return RedirectResponse("/login?next=/post", status_code=303)
-    return render(request, "post.html", errors=[], form={})
+    return render(request, "post.html", errors=[], form={}, attr_map=_attr_map())
+
+
+def _attr_map() -> dict[str, list]:
+    """Characteristics per category for the post form: [[name, options or null], ...], translated labels."""
+    out = {}
+    for c in repo.categories():
+        names, options = lst.category_attributes(c.slug)
+        out[c.slug] = [[n, i18n.gettext(n), options.get(n), [i18n.gettext(o) for o in options.get(n, [])]]
+                       for n in names]
+    return out
 
 
 @router.post("/post", response_class=HTMLResponse)
@@ -309,21 +327,23 @@ async def post_submit(request: Request):
     raw = await request.form()
     files = [f for f in raw.getlist("photos") if isinstance(f, UploadFile) and f.filename]
     form = {k: v for k, v in raw.items() if isinstance(v, str)}
+    attrs = {k[5:]: v for k, v in form.items() if k.startswith("attr.") and v.strip()}
     if len(files) > settings.max_photos:
-        return render(request, "post.html", errors=[f"Не больше {settings.max_photos} фото"], form=form)
+        return render(request, "post.html", errors=[f"Не больше {settings.max_photos} фото"], form=form,
+                      attr_map=_attr_map(), form_attrs=attrs)
     try:
         data = ListingIn(
             direction=form.get("direction", "sale"), title=form.get("title", ""),
             description=form.get("description", ""), category=form.get("category", ""),
             price=_dec(form.get("price")) or 0, quantity=int(form.get("quantity") or 1),
             condition=form.get("condition", "used"), city=form.get("city", ""),
-            exchange_for=form.get("exchange_for") or None,
+            exchange_for=form.get("exchange_for") or None, attributes=attrs,
         )
         listing = create_listing(data, user.name or "Пользователь", user.id, user)
     except (ValidationError, ValueError) as exc:
-        return render(request, "post.html", errors=[str(exc).splitlines()[0]], form=form)
+        return render(request, "post.html", errors=[str(exc).splitlines()[0]], form=form, attr_map=_attr_map(), form_attrs=attrs)
     except HTTPException as exc:
-        return render(request, "post.html", errors=[exc.detail], form=form)
+        return render(request, "post.html", errors=[exc.detail], form=form, attr_map=_attr_map(), form_attrs=attrs)
     # The listing is already saved; a bad photo is skipped and reported instead of losing the whole form.
     skipped = 0
     for f in files:

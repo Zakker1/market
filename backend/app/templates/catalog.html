@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% from "partials/card.html" import icon, listing_card with context %}
+{% from "partials/forms.html" import category_options with context %}
 {% block title %}{{ current_category.name|t if current_category else _("Каталог") }} · {{ app_name }}{% endblock %}
 {% block content %}
 <div class="pagehead">
   <div class="wrap">
-    <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/">{{ _("Главная") }}</a><span>/</span><span>{{ _("Каталог") }}</span>{% if current_category %}<span>/</span><span>{{ current_category.name|t }}</span>{% endif %}</nav>
+    <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/">{{ _("Главная") }}</a><span>/</span>{% if path %}<a href="/catalog">{{ _("Каталог") }}</a>{% for c in path %}<span>/</span>{% if loop.last %}<span>{{ c.name|t }}</span>{% else %}<a href="/catalog?category={{ c.slug }}">{{ c.name|t }}</a>{% endif %}{% endfor %}{% else %}<span>{{ _("Каталог") }}</span>{% endif %}</nav>
     <h1>{{ current_category.name|t if current_category else (_("Результаты: «") ~ filters.q ~ "»" if filters.q else _("Все объявления")) }}</h1>
     <div class="dirtabs">
       {% set base = "&q=" ~ filters.q ~ "&category=" ~ filters.category ~ "&city=" ~ filters.city %}
@@ -25,11 +26,17 @@
       <label class="field"><span>{{ _("Категория") }}</span>
         <select name="category">
           <option value="">{{ _("Все категории") }}</option>
-          {% for c in categories %}
-          <option value="{{ c.slug }}" {% if filters.category == c.slug %}selected{% endif %}>{% if c.parent %}— {% endif %}{{ c.name|t }}</option>
-          {% endfor %}
+          {{ category_options(sections, filters.category, True) }}
         </select>
       </label>
+      {% for name, values in attr_filters %}
+      <label class="field"><span>{{ name|t }}</span>
+        <select name="attr">
+          <option value="">{{ _("Любой") }}</option>
+          {% for v in values %}<option value="{{ name }}:{{ v }}" {% if chosen.get(name) == v %}selected{% endif %}>{{ v|t }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endfor %}
       <label class="field"><span>{{ _("Город") }}</span>
         <select name="city">
           <option value="">{{ _("Весь Казахстан") }}</option>
@@ -54,11 +61,29 @@
   <div class="drawer-shade" data-drawer-close></div>
 
   <section class="results">
+    {% if not filters.category and not filters.q %}
+    <div class="catgroups">
+      {% for top, children in sections if children %}
+      <div class="catgroup">
+        <h3><a href="/catalog?category={{ top.slug }}">{{ icon(top.icon) }}{{ top.name|t }}</a></h3>
+        <ul>{% for c in children[:6] %}<li><a href="/catalog?category={{ c.slug }}">{{ c.name|t }}</a></li>{% endfor %}
+        {% if children|length > 6 %}<li><a href="/catalog?category={{ top.slug }}">{{ _("Ещё") }} {{ children|length - 6 }}…</a></li>{% endif %}</ul>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if subcategories %}
+    <nav class="subcats" aria-label="{{ _("Подкатегории") }}">
+      <a href="/catalog?category={{ path[0].slug }}&direction={{ filters.direction }}&city={{ filters.city }}" class="chip{% if filters.category == path[0].slug %} is-on{% endif %}">{{ _("Все") }}</a>
+      {% for c in subcategories %}<a href="/catalog?category={{ c.slug }}&direction={{ filters.direction }}&city={{ filters.city }}" class="chip{% if filters.category == c.slug %} is-on{% endif %}">{{ icon(c.icon) }}{{ c.name|t }}</a>{% endfor %}
+    </nav>
+    {% endif %}
     <div class="results__bar">
       <button class="btn btn--soft filters-open" type="button" data-drawer-open>{{ icon("filter") }} {{ _("Фильтры") }}</button>
       <span class="results__count">{{ _("Найдено:") }} <b>{{ items|length }}</b></span>
       <form action="/catalog" class="sort">
         {% for k, v in filters.items() if k != "sort" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+        {% for k, v in chosen.items() %}<input type="hidden" name="attr" value="{{ k }}:{{ v }}">{% endfor %}
         <label><span class="sr">{{ _("Сортировка") }}</span>
           <select name="sort" onchange="this.form.submit()">
             {% for k, v in sorts.items() %}<option value="{{ k }}" {% if filters.sort == k %}selected{% endif %}>{{ v|t }}</option>{% endfor %}

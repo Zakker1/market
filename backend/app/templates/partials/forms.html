@@ -1,0 +1,14 @@
+{# Category select grouped by section. In the catalogue a whole section can be chosen; in the post form only a
+   subcategory (a section without subcategories is chosen as is). #}
+{% macro category_options(sections, selected, whole_sections=False) %}
+  {% for top, children in sections %}
+    {% if children %}
+    <optgroup label="{{ top.name|t }}">
+      {% if whole_sections %}<option value="{{ top.slug }}" {% if selected == top.slug %}selected{% endif %}>{{ _("Весь раздел") }}: {{ top.name|t }}</option>{% endif %}
+      {% for c in children %}<option value="{{ c.slug }}" {% if selected == c.slug %}selected{% endif %}>{{ c.name|t }}</option>{% endfor %}
+    </optgroup>
+    {% else %}
+    <option value="{{ top.slug }}" {% if selected == top.slug %}selected{% endif %}>{{ top.name|t }}</option>
+    {% endif %}
+  {% endfor %}
+{% endmacro %}

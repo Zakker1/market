@@ -16,6 +16,7 @@ from sqlalchemy import (
     UniqueConstraint,
     create_engine,
     false,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
@@ -95,6 +96,7 @@ class CategoryRow(Base):
     icon: Mapped[str] = mapped_column(String(30))
     parent: Mapped[str | None] = mapped_column(ForeignKey("categories.slug"), nullable=True)
     attributes: Mapped[list] = mapped_column(JSON, default=list)
+    options: Mapped[dict] = mapped_column(JSON, default=dict, server_default=text("'{}'"))
     position: Mapped[int] = mapped_column(Integer, default=0)
 
 

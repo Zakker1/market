@@ -277,6 +277,16 @@
             "title": "Name Kk",
             "type": "string"
           },
+          "options": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Options",
+            "type": "object"
+          },
           "parent": {
             "anyOf": [
               {
@@ -1017,6 +1027,21 @@
       },
       "ListingEdit": {
         "properties": {
+          "attributes": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "maxProperties": 16,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attributes"
+          },
           "category": {
             "anyOf": [
               {
@@ -1141,6 +1166,14 @@
       },
       "ListingIn": {
         "properties": {
+          "attributes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 16,
+            "title": "Attributes",
+            "type": "object"
+          },
           "category": {
             "title": "Category",
             "type": "string"
@@ -6339,6 +6372,21 @@
               "default": "new",
               "title": "Sort",
               "type": "string"
+            }
+          },
+          {
+            "description": "Характеристика «Название:значение», например `Бренд:Apple`",
+            "in": "query",
+            "name": "attr",
+            "required": false,
+            "schema": {
+              "description": "Характеристика «Название:значение», например `Бренд:Apple`",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "title": "Attr",
+              "type": "array"
             }
           },
           {

@@ -47,7 +47,8 @@ TRANSITIONS: dict[ListingStatus, set[ListingStatus]] = {
 STATUS_NAMES = {S.draft: "Черновик", S.active: "Активно", S.reserved: "Зарезервировано", S.sold: "Продано",
                 S.archived: "В архиве", S.pending: "На проверке", S.rejected: "Отклонено"}
 PRIVATE = (S.draft, S.pending, S.rejected)  # seen only by the owner and moderators
-EDITABLE = ("title", "description", "category", "quantity", "condition", "city", "exchange_for")
+EDITABLE = ("title", "description", "category", "quantity", "condition", "city", "exchange_for", "attributes")
+Attrs = dict[str, str]
 
 
 class ListingIn(BaseModel):
@@ -60,6 +61,7 @@ class ListingIn(BaseModel):
     condition: Condition = Condition.used
     city: str
     exchange_for: str | None = Field(default=None, max_length=200)
+    attributes: Attrs = Field(default_factory=dict, max_length=16)
 
 
 class ListingEdit(BaseModel):
@@ -70,6 +72,7 @@ class ListingEdit(BaseModel):
     condition: Condition | None = None
     city: str | None = None
     exchange_for: str | None = Field(default=None, max_length=200)
+    attributes: Attrs | None = Field(default=None, max_length=16)
 
 
 class PriceIn(BaseModel):
@@ -90,6 +93,30 @@ class BulkResult(BaseModel):
     errors: dict[str, str]
 
 
+def category_attributes(slug: str | None) -> tuple[list[str], dict[str, list[str]]]:
+    """Characteristics of a category, its section's first: (names in order, options for the ones with a list)."""
+    names: list[str] = []
+    options: dict[str, list[str]] = {}
+    for c in repo.category_path(slug):
+        names += [n for n in c.attributes if n not in names]
+        options.update(c.options)
+    return names, options
+
+
+def clean_attributes(category: str, attrs: dict[str, str] | None) -> dict[str, str]:
+    """Keep the characteristics this category has, drop empty values, and accept only listed options."""
+    names, options = category_attributes(category)
+    out: dict[str, str] = {}
+    for name, value in (attrs or {}).items():
+        value = " ".join(str(value).split())[:80]
+        if name not in names or not value:
+            continue
+        if name in options and value not in options[name]:
+            raise HTTPException(422, f"Недопустимое значение «{value}» для «{name}»")
+        out[name] = value
+    return out
+
+
 def _check_refs(category: str | None, city: str | None) -> None:
     if category is not None and not repo.category_by_slug(category):
         raise HTTPException(422, "Неизвестная категория")
@@ -100,6 +127,7 @@ def _check_refs(category: str | None, city: str | None) -> None:
 def create_listing(data: ListingIn, seller_name: str, owner_id: str | None = None,
                    account: Account | None = None) -> Listing:
     _check_refs(data.category, data.city)
+    data = data.model_copy(update={"attributes": clean_attributes(data.category, data.attributes)})
     if data.direction != Direction.sale and account is not None:
         from .payments import require_access  # payments does not import listings
 
@@ -160,6 +188,8 @@ def edit_listing(listing: Listing, body: ListingEdit, actor_id: str) -> Listing:
         raise HTTPException(409, "Архивное объявление сначала нужно восстановить")
     data = body.model_dump(exclude_unset=True)
     _check_refs(data.get("category"), data.get("city"))
+    if "attributes" in data:
+        data["attributes"] = clean_attributes(data.get("category") or listing.category, data["attributes"])
     old = listing.model_dump(include=set(EDITABLE), mode="json")
     new = {k: (v.value if hasattr(v, "value") else v) for k, v in data.items()}
     diff = {k: [old[k], v] for k, v in new.items() if old.get(k) != v}

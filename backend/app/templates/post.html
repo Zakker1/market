@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/forms.html" import category_options with context %}
 {% from "partials/card.html" import icon with context %}
 {% block title %}{{ _("Подать объявление") }} · {{ app_name }}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
@@ -28,9 +29,9 @@
 
     <div class="form__two">
       <label class="field"><span>{{ _("Категория") }}</span>
-        <select name="category" required>
+        <select name="category" required data-category>
           <option value="">{{ _("Выберите") }}</option>
-          {% for c in categories %}<option value="{{ c.slug }}" {% if form.get('category') == c.slug %}selected{% endif %}>{% if c.parent %}— {% endif %}{{ c.name|t }}</option>{% endfor %}
+          {{ category_options(sections, form.get('category')) }}
         </select>
       </label>
       <label class="field"><span>{{ _("Город") }}</span>
@@ -48,6 +49,12 @@
         <input name="quantity" type="number" min="1" max="10000" value="{{ form.get('quantity', 1) }}">
       </label>
     </div>
+
+    <fieldset class="field attrs" data-attrs hidden><legend>{{ _("Характеристики") }}</legend>
+      <div class="attrs__grid" data-attrs-grid></div>
+    </fieldset>
+    <script type="application/json" id="attr-map">{{ attr_map|tojson }}</script>
+    <script type="application/json" id="attr-values">{{ form_attrs|default({})|tojson }}</script>
 
     <label class="field" data-exchange-field hidden><span>{{ _("Что хотите взамен") }}</span>
       <input name="exchange_for" value="{{ form.get('exchange_for','') }}" placeholder="{{ _("Например, игровой ПК или наушники") }}">

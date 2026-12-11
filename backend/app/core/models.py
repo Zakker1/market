@@ -51,6 +51,7 @@ class Category(BaseModel):
     icon: str
     parent: str | None = None
     attributes: list[str] = Field(default_factory=list)
+    options: dict[str, list[str]] = Field(default_factory=dict)  # attribute -> allowed values (selects, filters)
 
 
 class PricePoint(BaseModel):

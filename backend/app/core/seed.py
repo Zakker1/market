@@ -5,6 +5,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
+from . import taxonomy
 from .models import (
     Category,
     Condition,
@@ -20,28 +21,8 @@ CITIES = [
     "Атырау", "Павлодар", "Усть-Каменогорск", "Костанай", "Тараз",
 ]
 
-CATEGORIES: list[Category] = [
-    Category(slug="electronics", name="Электроника", name_kk="Электроника", icon="cpu"),
-    Category(slug="phones", name="Смартфоны", name_kk="Смартфондар", icon="phone", parent="electronics",
-             attributes=["Бренд", "Модель", "Память", "Цвет"]),
-    Category(slug="laptops", name="Ноутбуки", name_kk="Ноутбуктер", icon="laptop", parent="electronics",
-             attributes=["Бренд", "Процессор", "ОЗУ", "Диагональ"]),
-    Category(slug="tv", name="Телевизоры", name_kk="Теледидарлар", icon="tv", parent="electronics",
-             attributes=["Бренд", "Диагональ", "Разрешение"]),
-    Category(slug="appliances", name="Бытовая техника", name_kk="Тұрмыстық техника", icon="washer",
-             parent="electronics", attributes=["Тип", "Бренд"]),
-    Category(slug="gaming", name="Игровые приставки", name_kk="Ойын приставкалары", icon="gamepad",
-             parent="electronics", attributes=["Платформа", "Память"]),
-    Category(slug="audio", name="Аудиотехника", name_kk="Аудиотехника", icon="headphones",
-             parent="electronics", attributes=["Тип", "Бренд"]),
-    Category(slug="furniture", name="Мебель", name_kk="Жиһаз", icon="sofa"),
-    Category(slug="clothes", name="Одежда и вещи", name_kk="Киім-кешек", icon="shirt"),
-    Category(slug="kids", name="Детские товары", name_kk="Балалар тауарлары", icon="baby"),
-    Category(slug="pets", name="Животные", name_kk="Жануарлар", icon="paw"),
-    Category(slug="autoparts", name="Автозапчасти", name_kk="Автобөлшектер", icon="wrench"),
-    Category(slug="free", name="Отдам даром", name_kk="Тегін беремін", icon="gift"),
-    Category(slug="other", name="Прочее", name_kk="Басқа", icon="box"),
-]
+CATEGORIES: list[Category] = taxonomy.CATEGORIES
+OLD_NAMES = {"clothes": "Одежда и вещи"}  # built-in names that the new tree changed
 
 _NOW = datetime.now(UTC)
 

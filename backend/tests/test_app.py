@@ -1,5 +1,6 @@
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.core.models import MatchType
@@ -1121,3 +1122,66 @@ def test_installable_web_app():
     assert sw.headers["cache-control"] == "no-cache" and "/static/css/app.css?v=" in sw.text and "/*ASSETS*/" not in sw.text
     assert client.get("/offline").status_code == 200
     assert 'rel="manifest"' in client.get("/").text
+
+
+def test_category_tree_and_characteristics():
+    from app.core import repo as r
+
+    cats = r.categories()
+    sections = [c for c in cats if c.parent is None]
+    assert len(sections) >= 15 and len(cats) >= 90
+    assert all(c.parent in {s.slug for s in sections} for c in cats if c.parent)  # two levels only
+    assert {"cars", "apartments", "tires", "repair-services"} <= {c.slug for c in cats}
+    # the catalogue landing lists sections, a section shows its subcategories, a leaf shows characteristic filters
+    assert "Транспорт" in client.get("/catalog").text
+    page = client.get("/catalog", params={"category": "transport"}).text
+    assert 'class="subcats"' in page and "Легковые автомобили" in page
+    page = client.get("/catalog", params={"category": "phones"}).text
+    assert 'name="attr"' in page and "Бренд:Apple" in page
+    # filter by characteristic: only Apple phones remain
+    items = client.get("/api/v1/search", params={"category": "phones", "attr": "Бренд:Apple"}).json()
+    assert items and all(x["attributes"]["Бренд"] == "Apple" for x in items)
+    assert len(client.get("/api/v1/search", params={"category": "phones"}).json()) > len(items)
+
+
+def test_listing_characteristics_are_validated():
+    from fastapi import HTTPException
+
+    from app.modules.listings import clean_attributes
+
+    assert clean_attributes("cars", {"Марка": "Toyota", "Год": " 2018 ", "Лишнее": "x", "Коробка": ""}) == \
+        {"Марка": "Toyota", "Год": "2018"}
+    with pytest.raises(HTTPException):
+        clean_attributes("cars", {"Коробка": "Телепорт"})
+    # a subcategory inherits its section's characteristics (appliances: brand)
+    assert clean_attributes("fridges", {"No Frost": "Да"}) == {"No Frost": "Да"}
+
+
+def test_category_sync_keeps_admin_names(monkeypatch):
+    from app.core import repo as r
+    from app.core.db import CategoryRow, SessionLocal
+
+    r.rename_category("phones", "Телефоны", "Телефондар")
+    with SessionLocal.begin() as s:
+        s.get(CategoryRow, "phones").attributes = []
+        r.sync_categories(s)
+    c = r.category_by_slug("phones")
+    assert c.name == "Телефоны" and "Бренд" in c.attributes
+    r.rename_category("phones", "Смартфоны", "Смартфондар")
+
+
+def test_post_form_sends_characteristics():
+    token = login_as("+77010000095")
+    client.cookies.set("sauda_session", token)
+    try:
+        page = client.get("/post").text
+        assert 'id="attr-map"' in page and '"cars": [' in page and "<optgroup" in page
+        r = client.post("/post", data={"direction": "sale", "title": "Toyota Camry 70", "category": "cars",
+                                       "price": "12000000", "city": "Алматы", "condition": "used",
+                                       "attr.Марка": "Toyota", "attr.Год": "2019", "attr.Коробка": "Автомат"},
+                        follow_redirects=False)
+        assert r.status_code == 303
+        page = client.get(r.headers["location"]).text
+        assert "Toyota" in page and "Автомат" in page and "2019" in page
+    finally:
+        client.cookies.clear()

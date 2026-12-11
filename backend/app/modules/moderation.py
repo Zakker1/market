@@ -91,8 +91,9 @@ def check(listing: Listing) -> CheckResult:
         result.flag("review", "Ссылка в тексте")
     if len(_norm(listing.title)) < 3:
         result.flag("reject", "Слишком короткий заголовок")
-    if listing.category in SENSITIVE_CATEGORIES:
-        result.flag("review", SENSITIVE_CATEGORIES[listing.category])
+    section = next((c.slug for c in repo.category_path(listing.category) if c.slug in SENSITIVE_CATEGORIES), None)
+    if section:
+        result.flag("review", SENSITIVE_CATEGORIES[section])
 
     if listing.direction.value == "sale" and listing.price > 0:
         prices = repo.category_prices(listing.category, "sale")

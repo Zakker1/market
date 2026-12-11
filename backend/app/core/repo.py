@@ -84,17 +84,36 @@ def init_db(with_demo: bool = True) -> None:
     """Bring the schema to the latest Alembic revision and load reference/demo data once."""
     migrate()
     with SessionLocal.begin() as s:
-        if s.scalar(select(CategoryRow.slug).limit(1)) is None:
-            for i, c in enumerate(seed.CATEGORIES):
-                s.add(CategoryRow(position=i, **c.model_dump()))
-            _forget_categories()
-            s.flush()
-            if with_demo:
-                for x in seed.DEMO_LISTINGS:
-                    s.add(_to_row(x))
+        empty = s.scalar(select(CategoryRow.slug).limit(1)) is None
+        sync_categories(s)
+        if empty and with_demo:
+            for x in seed.DEMO_LISTINGS:
+                s.add(_to_row(x))
 
 
 # ---------- catalog ----------
+
+def sync_categories(s) -> None:
+    """Bring the category tree to the one in code: new categories are added; for known ones the place in the tree,
+    order and characteristics follow the code, while names stay as admins may have changed them. Categories that
+    admins added themselves are left alone and go after the built-in ones."""
+    rows = {r.slug: r for r in s.scalars(select(CategoryRow))}
+    known = {c.slug for c in seed.CATEGORIES}
+    for i, c in enumerate(seed.CATEGORIES):  # parents come first in the list, so the foreign key always resolves
+        r = rows.get(c.slug)
+        if r is None:
+            s.add(CategoryRow(position=i, **c.model_dump()))
+            s.flush()
+        else:
+            if (r.parent, r.position, r.attributes, r.options) != (c.parent, i, c.attributes, c.options):
+                r.parent, r.position, r.attributes, r.options = c.parent, i, c.attributes, c.options
+            if seed.OLD_NAMES.get(c.slug) == r.name:  # still the old built-in name, not an admin's: update it
+                r.name, r.name_kk = c.name, c.name_kk
+    extra = sorted((r for slug, r in rows.items() if slug not in known), key=lambda r: r.position)
+    for j, r in enumerate(extra):
+        r.position = len(seed.CATEGORIES) + j
+    _forget_categories()
+
 
 # Categories change rarely and are read on every card: cached per process for a short time, dropped on edits.
 CATEGORY_TTL = 30.0
@@ -113,7 +132,7 @@ def _category_index() -> tuple[list[Category], dict[str, Category]]:
         with SessionLocal() as s:
             rows = s.scalars(select(CategoryRow).order_by(CategoryRow.position)).all()
             cats = [Category(slug=r.slug, name=r.name, name_kk=r.name_kk, icon=r.icon, parent=r.parent,
-                             attributes=list(r.attributes or [])) for r in rows]
+                             attributes=list(r.attributes or []), options=dict(r.options or {})) for r in rows]
         _category_cache = (now, cats, {c.slug: c for c in cats})
     return _category_cache[1], _category_cache[2]
 
@@ -128,6 +147,16 @@ def category_by_slug(slug: str | None) -> Category | None:
 
 def child_slugs(slug: str) -> set[str]:
     return {slug} | {c.slug for c in categories() if c.parent == slug}
+
+
+def category_path(slug: str | None) -> list[Category]:
+    """The category and its section, top first: for breadcrumbs and for inheriting characteristics."""
+    c = category_by_slug(slug)
+    path = []
+    while c is not None and len(path) < 5:
+        path.insert(0, c)
+        c = category_by_slug(c.parent)
+    return path
 
 
 # ---------- listings ----------
@@ -512,7 +541,7 @@ def add_category(slug: str, name: str, name_kk: str, icon: str, parent: str | No
     with SessionLocal.begin() as s:
         position = (s.scalar(select(CategoryRow.position).order_by(CategoryRow.position.desc()).limit(1)) or 0) + 1
         s.add(CategoryRow(slug=slug, name=name, name_kk=name_kk, icon=icon, parent=parent, position=position,
-                          attributes=[]))
+                          attributes=[], options={}))
     _forget_categories()
     return category_by_slug(slug)
 

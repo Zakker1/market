@@ -98,7 +98,7 @@
       <a class="link" href="/catalog">{{ _("Весь каталог") }} {{ icon("arrow") }}</a>
     </div>
     <div class="cats">
-      {% for c in top_categories if c.slug != "electronics" %}
+      {% for c in top_categories %}
       <a class="cat reveal" href="/catalog?category={{ c.slug }}" style="--i:{{ loop.index0 }}">
         <span class="cat__ic">{{ icon(c.icon) }}</span>
         <span class="cat__name">{{ c.name|t }}</span>

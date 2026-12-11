@@ -222,6 +222,35 @@
     };
     pf.addEventListener("change", sync);
     sync();
+
+    /* Characteristics of the chosen category: a select where the values are fixed, a text field otherwise */
+    const cat = $("[data-category]", pf), box = $("[data-attrs]", pf), grid = $("[data-attrs-grid]", pf);
+    const map = JSON.parse($("#attr-map")?.textContent || "{}");
+    const kept = JSON.parse($("#attr-values")?.textContent || "{}");
+    const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
+    const build = () => {
+      $$("input, select", grid).forEach((f) => { if (f.value) kept[f.name.slice(5)] = f.value; });
+      grid.replaceChildren();
+      const attrs = map[cat.value] || [];
+      box.hidden = !attrs.length;
+      attrs.forEach(([name, label, options, optionLabels]) => {
+        const field = el("label", { className: "field" });
+        field.append(el("span", { textContent: label }));
+        let input;
+        if (options) {
+          input = el("select");
+          input.append(el("option", { value: "", textContent: "—" }));
+          options.forEach((o, i) => input.append(el("option", { value: o, textContent: optionLabels[i] })));
+        } else {
+          input = el("input", { maxLength: 80 });
+        }
+        input.name = "attr." + name;
+        input.value = kept[name] || "";
+        field.append(input);
+        grid.append(field);
+      });
+    };
+    if (cat && grid) { cat.addEventListener("change", build); build(); }
   }
 
   /* Photo picker: previews of chosen files */
