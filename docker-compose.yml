@@ -25,6 +25,19 @@ services:
     volumes:
       - s3data:/data
 
+  search:  # optional full-text index (ADR-0005); the backend uses it with SAUDA_SEARCH_BACKEND=opensearch
+    image: opensearchproject/opensearch:3.0.0
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"   # local only: the port is bound to localhost
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - searchdata:/usr/share/opensearch/data
+
 volumes:
   pgdata:
+  searchdata:
   s3data:

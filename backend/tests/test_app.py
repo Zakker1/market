@@ -979,3 +979,40 @@ def test_compare_up_to_five_without_guessing():
     assert len(client.get(f"{API}/compare", params={"ids": six}).json()["columns"]) == 5
     page = client.get("/compare", params={"ids": f"{a['id']},{b['id']}"}).text
     assert "самая низкая цена" in page and "не указано" in page
+
+
+def test_search_synonyms_and_stems():
+    from app.core.search_index import sql_match
+    from app.modules.search import search_listings
+
+    found = search_listings("айфон")
+    assert found and all("iphone" in x.title.lower() for x in found)
+    assert search_listings("ноутбуки")  # stem of "ноутбук"
+    items = search_listings()
+    assert sql_match(items, "zzzqqq") == []
+    assert client.get(f"{API}/search", params={"q": "iphone", "sort": "relevant"}).status_code == 200
+
+
+def test_opensearch_index_follows_listings():
+    """Runs only with SAUDA_TEST_OPENSEARCH_URL (docker compose up -d search)."""
+    import time
+
+    import pytest
+
+    from app.core import search_index
+
+    if search_index.index is None:
+        pytest.skip("OpenSearch backend not configured")
+    search_index.index.recreate()
+    seller = login_as("+77010000096")
+    x = _post(seller, title="Квантовый самовар Q7")
+    for _ in range(50):
+        search_index.index.refresh()
+        if x["id"] in search_index.index.ids("самовары"):
+            break
+        time.sleep(0.1)
+    else:
+        raise AssertionError("listing did not reach the index")
+    assert [i["id"] for i in client.get(f"{API}/search", params={"q": "самовар", "sort": "relevant"}).json()] == [x["id"]]
+    _status(seller, x["id"], "sold")
+    assert client.get(f"{API}/search", params={"q": "самовар"}).json() == []  # status comes from the database

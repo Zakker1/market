@@ -16,6 +16,10 @@ os.environ["SAUDA_MEDIA_BACKEND"] = "local"
 os.environ["SAUDA_MEDIA_DIR"] = str(_db.parent / "media")
 os.environ["SAUDA_NOTIFY_ASYNC"] = "false"
 os.environ["SAUDA_TASKS_INTERVAL_SEC"] = "0"
+if os.environ.get("SAUDA_TEST_OPENSEARCH_URL"):  # run the suite with the OpenSearch backend (separate index)
+    os.environ["SAUDA_SEARCH_BACKEND"] = "opensearch"
+    os.environ["SAUDA_OPENSEARCH_URL"] = os.environ["SAUDA_TEST_OPENSEARCH_URL"]
+    os.environ["SAUDA_OPENSEARCH_INDEX"] = "listings_test"
 
 from app.core import repo
 
@@ -25,6 +29,14 @@ if _pg:
     with repo.engine.begin() as conn:
         conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
 repo.init_db(with_demo=True)
+
+from app.core import search_index
+
+if search_index.index is not None:  # the demo rows above were written before the index existed
+    search_index.index.recreate()
+    for _id in repo.all_listing_ids():
+        search_index.index.upsert(repo.listing_by_id(_id))
+    search_index.index.refresh()
 
 
 import pytest

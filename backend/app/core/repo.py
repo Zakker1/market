@@ -164,6 +164,11 @@ def find_listings(*, direction=None, categories_in: set[str] | None = None, city
         return [_to_model(r) for r in s.scalars(q).all()]
 
 
+def all_listing_ids() -> list[str]:
+    with SessionLocal() as s:
+        return list(s.scalars(select(ListingRow.id)))
+
+
 def listing_by_id(listing_id: str) -> Listing | None:
     expire_due()
     with SessionLocal() as s:

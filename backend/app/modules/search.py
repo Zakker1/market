@@ -1,6 +1,6 @@
 """Search module: catalog filtering and sorting over the listings table.
 
-In production this module talks to the search index; here it filters in memory.
+Text matching goes through core/search_index.py: built-in matching or OpenSearch (ADR-0005).
 Sorting is by objective criteria only (no paid boosts), as the concept requires.
 """
 from __future__ import annotations
@@ -9,12 +9,12 @@ from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, Query
 
-from ..core import repo
+from ..core import repo, search_index
 from ..core.models import Condition, Direction, Listing
 
 router = APIRouter(prefix="/search", tags=["search"])
 
-SORTS = {"new": "Сначала новые", "cheap": "Сначала дешёвые", "expensive": "Сначала дорогие"}
+SORTS = {"relevant": "По совпадению", "new": "Сначала новые", "cheap": "Сначала дешёвые", "expensive": "Сначала дорогие"}
 
 
 def search_listings(
@@ -31,11 +31,10 @@ def search_listings(
         direction=direction, categories_in=repo.child_slugs(category) if category else None, city=city,
         price_min=price_min, price_max=price_max, condition=condition,
     )
-    if q:
-        words = q.lower().split()
-        def hay(x: Listing) -> str:
-            return " ".join([x.title, x.description, *x.attributes.values()]).lower()
-        items = [x for x in items if all(w in hay(x) for w in words)]
+    if q and q.strip():
+        items = search_index.match(items, q)
+        if sort == "relevant":
+            return items
     if sort == "cheap":
         items.sort(key=lambda x: x.price)
     elif sort == "expensive":
