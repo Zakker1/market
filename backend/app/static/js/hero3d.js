@@ -212,11 +212,17 @@ const steps=[
  ()=>{if(dprCap<=1.25)return false;dprCap=Math.max(1,dprCap-.5);resize()},
  ()=>{if(!R.shadowMap.enabled||shadowEvery>1)return false;shadowEvery=4},
  ()=>{if(dprCap<=.75)return false;dprCap=.75;resize()},
- ()=>{frozen=true;hero.classList.add("hero--still")},
+ // the still frame is only for a device that cannot keep up from the start, never as a reaction to later hiccups
+ ()=>{if(performance.now()-born>20000)return false;frozen=true;hero.classList.add("hero--still")},
 ];
-function govern(ms){samples.push(ms);if(samples.length<45)return;
- const avg=samples.reduce((a,b)=>a+b,0)/samples.length;samples=[];
- if(avg<=1000/fpsCap*1.3)return;
+/* Frames right after a pause (scrolling, hidden tab) are not counted: the browser is busy with the scroll then,
+   not with the scene, and counting them used to step quality down to the still frame after a few scrolls.
+   The median ignores single hiccups; quality steps down only after two slow windows in a row. */
+let settle=0,slow=0;const born=performance.now();
+function govern(ms){if(settle>0){settle--;return}samples.push(ms);if(samples.length<45)return;
+ const med=samples.sort((a,b)=>a-b)[samples.length>>1];samples=[];
+ if(med<=1000/fpsCap*1.3){slow=0;return}
+ if(++slow<2)return;slow=0;
  for(const s of steps){if(s()!==false)return}}
 const loop=now=>{raf=requestAnimationFrame(loop);const gap=now-last;
  if(gap<1000/fpsCap-2)return; // frame-rate cap
@@ -225,7 +231,7 @@ const loop=now=>{raf=requestAnimationFrame(loop);const gap=now-last;
 /* The scene sleeps while the page is being scrolled and once most of the hero has left the screen:
    scrolling then gets the whole frame budget, and the scene resumes a moment after the scroll stops. */
 let scrolling=false,still=0;
-const wake=()=>{cancelAnimationFrame(raf);samples=[];if(!frozen&&visible&&!scrolling&&!document.hidden){last=performance.now();raf=requestAnimationFrame(loop)}};
+const wake=()=>{cancelAnimationFrame(raf);samples=[];settle=30;if(!frozen&&visible&&!scrolling&&!document.hidden){last=performance.now();raf=requestAnimationFrame(loop)}};
 new IntersectionObserver(([e])=>{visible=e.isIntersecting&&e.intersectionRatio>.3;wake()},{threshold:[0,.3,.6]}).observe(hero);
 addEventListener("scroll",()=>{if(!scrolling){scrolling=true;cancelAnimationFrame(raf)}clearTimeout(still);still=setTimeout(()=>{scrolling=false;wake()},160)},{passive:true});
 document.addEventListener("visibilitychange",wake);

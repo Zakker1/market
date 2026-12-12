@@ -17,9 +17,26 @@
      never on a slow or metered connection or a very weak device (the CSS background stays there) */
   const hero3d = $("[data-hero3d]");
   if (hero3d && !slowNet && !weak && window.WebGLRenderingContext) {
-    const go = () => import("/static/js/hero3d.js?v=15").catch(() => {});
+    const go = () => import("/static/js/hero3d.js?v=16").catch(() => {});
     const idle = () => ("requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 600));
     if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true });
+  }
+
+  /* Light or dark theme: the attribute switches at once, the cookie keeps the choice for the server-rendered pages */
+  const themeBtn = $("[data-theme-toggle]");
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const root = document.documentElement;
+      const dark = root.dataset.theme !== "dark";
+      root.classList.add("theme-anim");
+      root.dataset.theme = dark ? "dark" : "light";
+      themeBtn.setAttribute("aria-pressed", String(dark));
+      document.cookie = `theme=${dark ? "dark" : "light"}; path=/; max-age=31536000; samesite=lax`;
+      const meta = $('meta[name="theme-color"]');
+      if (meta) meta.content = dark ? "#0a1122" : "#0b1530";
+      dispatchEvent(new CustomEvent("themechange", { detail: { dark } }));
+      setTimeout(() => root.classList.remove("theme-anim"), 400);
+    });
   }
 
   /* Header turns solid after the hero */

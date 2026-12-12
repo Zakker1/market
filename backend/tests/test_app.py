@@ -1025,13 +1025,13 @@ def test_kazakh_interface_and_switch():
     client.cookies.set("lang", "kk")
     try:
         page = client.get("/").text
-        assert '<html lang="kk">' in page and "Ақылды іздеу" in page and "Хабарландыру беру" in page
+        assert '<html lang="kk" ' in page and "Ақылды іздеу" in page and "Хабарландыру беру" in page
         assert "Смартфондар" in page  # category names come from data and are translated too
         assert "Кіру және тіркелу" in client.get("/login").text
     finally:
         client.cookies.clear()
-    assert '<html lang="ru">' in client.get("/").text
-    assert '<html lang="kk">' in client.get("/", headers={"Accept-Language": "kk-KZ,ru;q=0.8"}).text
+    assert '<html lang="ru" ' in client.get("/").text
+    assert '<html lang="kk" ' in client.get("/", headers={"Accept-Language": "kk-KZ,ru;q=0.8"}).text
     assert client.get("/lang/xx", params={"next": "//evil.example"}, follow_redirects=False).headers["location"] == "/profile"
 
 

@@ -87,3 +87,14 @@ def test_dev_mode_without_channels_keeps_fixed_code():
     r = client.post(f"{API}/auth/start", json={"phone": _phone()}).json()
     assert r["channel"] == "dev" and r["channels"] == []
     assert repo  # dev code 1234 is what the rest of the suite signs in with
+
+
+def test_theme_cookie_sets_dark_page():
+    client.cookies.clear()
+    assert 'data-theme="light"' in client.get("/help").text
+    client.cookies.set("theme", "dark")
+    page = client.get("/help").text
+    assert 'data-theme="dark"' in page and "data-theme-toggle" in page
+    client.cookies.set("theme", "<x>")
+    assert 'data-theme="light"' in client.get("/help").text
+    client.cookies.clear()

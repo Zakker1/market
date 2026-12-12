@@ -147,7 +147,9 @@ def render(request: Request, name: str, **ctx) -> HTMLResponse:
               "top_categories": [c for c in cats if c.parent is None and c.slug != "other"],
               "sections": [(c, [x for x in cats if x.parent == c.slug]) for c in cats if c.parent is None],
               "lang": lang, "langs": i18n.LANGS, "consent_docs": legal.missing(user.id) if user else [],
-              "legal_docs": legal.DOCS}
+              "legal_docs": legal.DOCS,
+              # light or dark, chosen with the toggle in the header and kept in a cookie (no inline script under the CSP)
+              "theme": "dark" if request.cookies.get("theme") == "dark" else "light"}
     return templates.TemplateResponse(request, name, {**common, **ctx})
 
 
