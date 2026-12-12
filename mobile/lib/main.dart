@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'app_lock.dart';
 import 'deep_link.dart';
 import 'i18n.dart';
 import 'screens/bot_screen.dart';
@@ -30,6 +31,7 @@ class SaudaApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         home: Shell(key: ValueKey(lang)),
+        builder: (context, child) => LockGate(child: child ?? const SizedBox()),
         onGenerateRoute: routeForLink,
       ),
     );

@@ -8,6 +8,8 @@
 	<string>Чтобы добавить фото к объявлению</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Чтобы сфотографировать товар для объявления</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Чтобы открывать приложение по Face ID вместо PIN-кода</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

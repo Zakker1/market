@@ -1,5 +1,6 @@
 package kz.sauda.sauda
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// FlutterFragmentActivity: local_auth (PIN and fingerprint lock, ТЗ AUTH-006) needs a FragmentActivity.
+class MainActivity : FlutterFragmentActivity()

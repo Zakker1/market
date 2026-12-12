@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../i18n.dart';
 import '../api.dart';
+import '../app_lock.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'login_screen.dart';
@@ -140,6 +141,8 @@ class _ProfileViewState extends State<_ProfileView> {
         const SizedBox(height: 16),
         FilledButton(onPressed: _save, child: Text(tr('Сохранить'))),
         const SizedBox(height: 16),
+        const LockSettings(),
+        const SizedBox(height: 8),
         SegmentedButton<String>(
           segments: [for (final e in appLangs.entries) ButtonSegment(value: e.key, label: Text(e.value))],
           selected: {appLang.value},
