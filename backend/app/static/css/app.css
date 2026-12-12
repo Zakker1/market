@@ -87,7 +87,8 @@ p { margin: 0; }
 /* ---------- Header ---------- */
 .top {
   position: sticky; top: 0; z-index: 40; height: var(--top-h);
-  background: rgba(255, 255, 255, .86); backdrop-filter: saturate(1.6) blur(14px);
+  /* Opaque instead of a backdrop blur: a blurred sticky bar is re-rendered on every scrolled frame */
+  background: rgba(255, 255, 255, .97);
   border-bottom: 1px solid rgba(226, 231, 241, .8); transition: background .3s, border-color .3s, color .3s;
 }
 .top__in { display: flex; align-items: center; gap: 16px; height: 100%; }
@@ -128,7 +129,7 @@ p { margin: 0; }
 .tabbar {
   position: fixed; inset: auto 0 0 0; z-index: 50; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
   height: calc(var(--tab-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
-  background: rgba(255, 255, 255, .92); backdrop-filter: saturate(1.6) blur(16px); border-top: 1px solid var(--line);
+  background: rgba(255, 255, 255, .97); border-top: 1px solid var(--line);
 }
 .tabbar a { display: grid; justify-items: center; gap: 3px; font-size: 11px; font-weight: 600; color: var(--muted); }
 .tabbar a.is-on { color: #00728c; }
@@ -143,10 +144,10 @@ p { margin: 0; }
 .hero, .bothero, .auth { position: relative; overflow: hidden; color: #fff; background: var(--ink); isolation: isolate; }
 .hero { padding: calc(var(--top-h) + 40px) 0 72px; min-height: min(100svh, 980px); display: flex; flex-direction: column; justify-content: center; }
 .hero__bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
-.blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; will-change: transform; }
-.blob--1 { width: 520px; height: 520px; left: -140px; top: -120px; background: #0089b0; animation: drift1 18s ease-in-out infinite alternate; }
-.blob--2 { width: 460px; height: 460px; right: -120px; top: 10%; background: #5b3df5; opacity: .42; animation: drift2 22s ease-in-out infinite alternate; }
-.blob--3 { width: 420px; height: 420px; left: 30%; bottom: -220px; background: #ffb020; opacity: .32; animation: drift3 20s ease-in-out infinite alternate; }
+.blob { position: absolute; border-radius: 50%; opacity: .55; will-change: transform; /* soft edge from a gradient: a blur filter this big is re-rastered on scroll */ }
+.blob--1 { width: 520px; height: 520px; left: -140px; top: -120px; background: radial-gradient(closest-side, #0089b0 35%, rgba(0, 137, 176, 0)); animation: drift1 18s ease-in-out infinite alternate; }
+.blob--2 { width: 460px; height: 460px; right: -120px; top: 10%; background: radial-gradient(closest-side, #5b3df5 35%, rgba(91, 61, 245, 0)); opacity: .42; animation: drift2 22s ease-in-out infinite alternate; }
+.blob--3 { width: 420px; height: 420px; left: 30%; bottom: -220px; background: radial-gradient(closest-side, #ffb020 35%, rgba(255, 176, 32, 0)); opacity: .32; animation: drift3 20s ease-in-out infinite alternate; }
 @keyframes drift1 { to { transform: translate(140px, 120px) scale(1.15); } }
 @keyframes drift2 { to { transform: translate(-160px, 140px) scale(.9); } }
 @keyframes drift3 { to { transform: translate(120px, -110px) scale(1.2); } }
@@ -303,7 +304,7 @@ p { margin: 0; }
 .dir--sale { --g: linear-gradient(140deg, #0096b8, #035a86); }
 .dir--buy { --g: linear-gradient(140deg, #6c55f5, #3a2aa8); }
 .dir--exchange { --g: linear-gradient(140deg, #ff9d2e, #e0601e); }
-.dir__ic { display: grid; place-items: center; width: 54px; height: 54px; margin-bottom: auto; border-radius: 16px; background: rgba(255, 255, 255, .18); backdrop-filter: blur(6px); }
+.dir__ic { display: grid; place-items: center; width: 54px; height: 54px; margin-bottom: auto; border-radius: 16px; background: rgba(255, 255, 255, .24); }
 .dir__ic .ic { width: 28px; height: 28px; }
 .dir h3 { font-family: var(--display); font-size: 26px; margin-top: 30px; }
 .dir p { color: rgba(255, 255, 255, .85); max-width: 340px; }
@@ -347,7 +348,7 @@ p { margin: 0; }
 .thumb__shine { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .35) 50%, transparent 70%); transform: translateX(-100%); }
 .card:hover .thumb__shine { transition: transform .9s var(--ease); transform: translateX(100%); }
 .thumb--big { aspect-ratio: 4 / 3; border-radius: 24px; }
-.badge { position: absolute; left: 10px; top: 10px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: rgba(255, 255, 255, .92); backdrop-filter: blur(6px); }
+.badge { position: absolute; left: 10px; top: 10px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: rgba(255, 255, 255, .92); }
 .badge--sale { color: #036c86; } .badge--buy { color: var(--violet); } .badge--exchange { color: #d0601b; }
 .card__fav { position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .92); cursor: pointer; transition: transform .2s; }
 .card__fav .ic { width: 18px; height: 18px; }
@@ -1022,11 +1023,11 @@ main { animation: page-in .3s ease-out; outline: none; }
 .is-lite *, .is-lite *::before, .is-lite *::after { backdrop-filter: none !important; }
 .is-lite .top { background: rgba(255, 255, 255, .97); }
 .is-lite .tabbar { background: #fff; }
-.is-lite .blob { animation: none; filter: blur(48px); will-change: auto; }
+.is-lite .blob { animation: none; will-change: auto; }
 .is-lite .hero__grid { animation: none; }
 .is-lite .hsearch { background: rgba(16, 30, 66, .72); }
 .is-lite .stage { background: linear-gradient(160deg, rgba(28, 46, 92, .82), rgba(14, 26, 58, .78)); }
-@media (max-width: 899px) { .blob { filter: blur(48px); } }
+/* phones: same gradient blobs, no filter */
 
 /* ---------- security page (devices, email, phone) ---------- */
 .security { padding-top: calc(var(--top-h) + 24px); padding-bottom: 48px; }
@@ -1138,3 +1139,9 @@ main { animation: page-in .3s ease-out; outline: none; }
 @media (min-width: 900px) and (max-width: 1279px) { .top__in { gap: 10px; } .top__nav { gap: 2px; } }
 .section__head--sub { margin-top: 32px; }
 .section__head--sub h2 { font-size: 22px; }
+.otp__alt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: -4px 0 10px; }
+.otp__tg { margin: 0 0 10px; }
+/* Paused loops: off-screen sections, and the hero while the page is being scrolled (see app.js) */
+.is-off, .is-off *, .is-off *::before, .is-off *::after,
+.hero.is-scrolling *, .hero.is-scrolling *::before, .hero.is-scrolling *::after { animation-play-state: paused !important; }
+.hero.is-scrolling, .hero.is-scrolling * { pointer-events: none; }

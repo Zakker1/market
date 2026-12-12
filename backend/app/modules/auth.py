@@ -1,18 +1,19 @@
-"""Auth & Identity module: SMS login.
+"""Auth & Identity module: sign-in by phone number and a one-time code.
 
-In development with the console provider the code is fixed (settings.dev_sms_code) and nothing is sent.
-Otherwise a random code goes out through the SMS provider (core/channels.py).
+The code goes out through Telegram, WhatsApp or SMS, whichever is set up (core/otp.py, ADR-0005).
+In development with no channel set up the code is fixed (settings.dev_sms_code) and nothing is sent.
 """
 from __future__ import annotations
 
 import logging
 import re
 import secrets
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, field_validator
 
-from ..core import channels, legal, privacy, repo
+from ..core import channels, legal, otp, privacy, repo
 from ..core.config import settings
 from ..core.models import Account
 from ..core.ratelimit import client_ip, sms_limiter
@@ -32,6 +33,7 @@ def normalize_phone(raw: str) -> str:
 
 class StartIn(BaseModel):
     phone: str
+    channel: Literal["telegram", "whatsapp", "sms"] | None = None  # the person's choice; default order otherwise
 
     @field_validator("phone")
     @classmethod
@@ -58,17 +60,19 @@ def start(body: StartIn, request: Request):
     # Limit by number and by address: stops SMS flooding of one phone and scanning from one place.
     sms_limiter.hit(f"phone:{body.phone}")
     sms_limiter.hit(f"ip:{client_ip(request)}")
-    if settings.environment == "development" and settings.sms_provider == "console":
-        code = settings.dev_sms_code  # shown on the sign-in page; nothing is sent
-    else:
-        code = f"{secrets.randbelow(10_000):04d}"
+    ready = otp.configured()
+    dev = settings.environment == "development" and not ready
+    code = settings.dev_sms_code if dev else f"{secrets.randbelow(10**6):06d}"
     repo.put_sms_code(body.phone, code)
-    if code != settings.dev_sms_code or settings.sms_provider != "console":
+    channel = "dev"
+    if not dev:
         try:
-            channels.retry(lambda: channels.sms.send(body.phone, f"Код входа в {settings.app_name}: {code}"))
-        except Exception as exc:
-            raise HTTPException(503, "Не удалось отправить SMS. Попробуйте позже.") from exc
-    return {"sent": True, "phone": body.phone}
+            channel = otp.deliver(body.phone, code, prefer=body.channel)
+        except otp.NotSent as exc:
+            hint = " Откройте нашего бота в Telegram и поделитесь номером." if settings.telegram_bot_username else ""
+            raise HTTPException(503, "Не удалось отправить код." + hint + " Попробуйте позже.") from exc
+    return {"sent": True, "phone": body.phone, "channel": channel, "channels": ready,
+            "telegram_bot": settings.telegram_bot_username or None}
 
 
 def device_name(user_agent: str) -> str:

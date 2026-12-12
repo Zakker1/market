@@ -32,6 +32,7 @@ from .db import (
     SessionRow,
     SmsCodeRow,
     TaskResultRow,
+    TelegramLinkRow,
     ViewHistoryRow,
     utcnow,
 )
@@ -76,6 +77,7 @@ def erase(account_id: str) -> None:
         if acc is None:
             return
         s.execute(delete(SmsCodeRow).where(SmsCodeRow.phone == acc.phone))
+        s.execute(delete(TelegramLinkRow).where(TelegramLinkRow.phone == acc.phone))
         s.execute(delete(ConfirmCodeRow).where(ConfirmCodeRow.key.like(f"%:{account_id}")))
         for r in s.scalars(select(ListingRow).where(ListingRow.owner_id == account_id)):
             r.seller_name = DELETED_NAME

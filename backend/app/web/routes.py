@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile  # request.form() returns the Starlette class
 
-from ..core import channels, i18n, legal, notify, privacy, repo
+from ..core import channels, i18n, legal, notify, otp, privacy, repo
 from ..core.config import settings
 from ..core.models import Account, Condition, Direction, ListingStatus, MatchType
 from ..core.rbac import ROLE_NAMES, Perm, can
@@ -424,15 +424,15 @@ def _needs_terms(phone: str) -> bool:
 
 @router.post("/login", response_class=HTMLResponse)
 def login_submit(request: Request, phone: str = Form(""), code: str = Form(""), next: str = Form("/profile"),
-                 accept: str = Form("")):
+                 accept: str = Form(""), channel: str = Form("")):
     nxt = _safe(next)
     try:
         if not code:
-            body = auth.StartIn(phone=phone)
-            auth.start(body, request)
+            body = auth.StartIn(phone=phone, channel=channel if channel in otp.NAMES else None)
+            sent = auth.start(body, request)
             return render(request, "login.html", step="code", phone=body.phone, error="", next=nxt,
-                          terms=_needs_terms(body.phone),
-                          dev_code=settings.dev_sms_code if settings.environment == "development" else "")
+                          terms=_needs_terms(body.phone), sent=sent, channel_names=otp.NAMES,
+                          dev_code=settings.dev_sms_code if sent["channel"] == "dev" else "")
         result = auth.verify(auth.VerifyIn(phone=phone, code=code, accept_terms=accept == "on"), request)
     except ValidationError:
         return render(request, "login.html", step="phone", phone=phone, next=nxt,
@@ -443,12 +443,24 @@ def login_submit(request: Request, phone: str = Form(""), code: str = Form(""), 
             return render(request, "login.html", step="blocked", phone=phone, next=nxt, error="",
                           reason=acc.blocked_reason if acc else "",
                           appeal_token=(exc.headers or {}).get("X-Appeal-Token", ""))
+        if not code:  # the code could not be sent (limit or no channel reached the person)
+            return render(request, "login.html", step="phone", phone=phone, next=nxt, error=exc.detail)
+        dev = settings.environment == "development" and not otp.configured()
         return render(request, "login.html", step="code", phone=phone, next=nxt, error=exc.detail,
-                      terms=_needs_terms(phone), dev_code=settings.dev_sms_code)
+                      terms=_needs_terms(phone), channel_names=otp.NAMES,
+                      sent={"channel": "dev" if dev else "", "channels": otp.configured(),
+                            "telegram_bot": settings.telegram_bot_username or None},
+                      dev_code=settings.dev_sms_code if dev else "")
     resp = RedirectResponse("/profile?restored=1" if result.restored else nxt, status_code=303)
     resp.set_cookie(COOKIE, result.token, httponly=True, samesite="lax", max_age=60 * 60 * 24 * 30,
                     secure=settings.environment != "development")
     return resp
+
+
+@router.post("/login/resend", response_class=HTMLResponse)
+def login_resend(request: Request, phone: str = Form(""), next: str = Form("/profile"), channel: str = Form("")):
+    """«Не пришёл код? Отправить в …»: a new code through the chosen channel; a typed code is ignored."""
+    return login_submit(request, phone=phone, code="", next=next, accept="", channel=channel)
 
 
 @router.post("/login/appeal", response_class=HTMLResponse)

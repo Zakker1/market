@@ -44,9 +44,15 @@ async def lifespan(_: FastAPI):
     if settings.media_backend == "s3":
         media.storage.ensure_bucket()
     runner = asyncio.create_task(tasks.loop()) if settings.tasks_interval_sec > 0 else None
+    bot_loop = None
+    if settings.telegram_bot_token and settings.telegram_polling:
+        from .core import telegram_bot
+
+        bot_loop = asyncio.create_task(telegram_bot.loop())
     yield
-    if runner:
-        runner.cancel()
+    for t in (runner, bot_loop):
+        if t:
+            t.cancel()
 
 
 API_TAGS = [

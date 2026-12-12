@@ -1793,6 +1793,22 @@
       },
       "PhoneStart": {
         "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "telegram",
+                  "whatsapp",
+                  "sms"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
           "phone": {
             "title": "Phone",
             "type": "string"
@@ -2853,6 +2869,22 @@
             "title": "Accept Terms",
             "type": "boolean"
           },
+          "channel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "telegram",
+                  "whatsapp",
+                  "sms"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -2871,6 +2903,22 @@
       },
       "app__modules__auth__StartIn": {
         "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "telegram",
+                  "whatsapp",
+                  "sms"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
           "phone": {
             "title": "Phone",
             "type": "string"

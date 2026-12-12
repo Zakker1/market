@@ -195,8 +195,9 @@ if(!reduce)hero.addEventListener("pointermove",e=>{const b=hero.getBoundingClien
 function resize(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;R.setPixelRatio(dprCap);R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();portrait=cam.aspect<1;
  const [hw,hh]=halfAt(0);const band=portrait?hh*.4:hw*.4;base=.72*Math.min(1.05,Math.max(.35,band*.42))*(w<1280&&!portrait?.62+.38*Math.max(0,(w-820)/460):1);if(portrait)base=Math.min(base,hw*.13,hh*.07)}
 new ResizeObserver(resize).observe(host);resize();
-function frame(t){const ph=TAU*t/LOOP;px+=(tx-px)*.04;py+=(ty-py)*.04;
- cam.position.set(.3*Math.sin(ph)+px*1.2,.18*Math.sin(2*ph)-py*.8+scrollY*.003,14);cam.lookAt(0,scrollY*.0015,0);
+let sy=scrollY; // eased scroll position: the camera glides back after a pause instead of jumping
+function frame(t){const ph=TAU*t/LOOP;px+=(tx-px)*.04;py+=(ty-py)*.04;sy+=(scrollY-sy)*.08;
+ cam.position.set(.3*Math.sin(ph)+px*1.2,.18*Math.sin(2*ph)-py*.8+sy*.003,14);cam.lookAt(0,sy*.0015,0);
  SL.forEach(s=>place(s,t));ribbons(t);drift(t);
  if(R.shadowMap.enabled&&drawn%shadowEvery===0)R.shadowMap.needsUpdate=true;drawn++;R.render(S,cam)}
 let drawn=0;
@@ -221,8 +222,12 @@ const loop=now=>{raf=requestAnimationFrame(loop);const gap=now-last;
  if(gap<1000/fpsCap-2)return; // frame-rate cap
  last=now;const dt=Math.min(.1,gap/1000);clock=(clock+dt*(reduce?.35:1))%LOOP;frame(clock);govern(gap);
  if(frozen)cancelAnimationFrame(raf)};
-const wake=()=>{cancelAnimationFrame(raf);samples=[];if(!frozen&&visible&&!document.hidden){last=performance.now();raf=requestAnimationFrame(loop)}};
-new IntersectionObserver(([e])=>{visible=e.isIntersecting;wake()}).observe(hero);
+/* The scene sleeps while the page is being scrolled and once most of the hero has left the screen:
+   scrolling then gets the whole frame budget, and the scene resumes a moment after the scroll stops. */
+let scrolling=false,still=0;
+const wake=()=>{cancelAnimationFrame(raf);samples=[];if(!frozen&&visible&&!scrolling&&!document.hidden){last=performance.now();raf=requestAnimationFrame(loop)}};
+new IntersectionObserver(([e])=>{visible=e.isIntersecting&&e.intersectionRatio>.3;wake()},{threshold:[0,.3,.6]}).observe(hero);
+addEventListener("scroll",()=>{if(!scrolling){scrolling=true;cancelAnimationFrame(raf)}clearTimeout(still);still=setTimeout(()=>{scrolling=false;wake()},160)},{passive:true});
 document.addEventListener("visibilitychange",wake);
 wake();
 }

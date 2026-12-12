@@ -11,7 +11,7 @@
     <input type="hidden" name="next" value="{{ next }}">
     {% if step == "phone" %}
       <h1>{{ _("Вход и регистрация") }}</h1>
-      <p class="muted">{{ _("Отправим код в SMS. Пароль не нужен.") }}</p>
+      <p class="muted">{{ _("Пришлём код в Telegram, WhatsApp или SMS. Пароль не нужен.") }}</p>
       <label class="field"><span>{{ _("Номер телефона") }}</span>
         <input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __" value="{{ phone }}" required data-phone>
       </label>
@@ -31,11 +31,19 @@
       <p class="muted">{{ _("Сотрудник рассмотрит её и пришлёт решение. Если ограничение снимут, вы сможете войти как обычно.") }}</p>
     {% else %}
       <h1>{{ _("Введите код") }}</h1>
-      <p class="muted">{{ _("Код отправлен на") }} {{ phone }}. <a href="/login?next={{ next|urlencode }}">{{ _("Изменить номер") }}</a></p>
+      {% set via = sent.channel if sent else "dev" %}
+      <p class="muted">{% if via in channel_names %}{{ _("Код отправлен в") }} {{ channel_names[via] }} {{ _("на номер") }}{% else %}{{ _("Код для номера") }}{% endif %} {{ phone }}. <a href="/login?next={{ next|urlencode }}">{{ _("Изменить номер") }}</a></p>
       <input type="hidden" name="phone" value="{{ phone }}">
-      <label class="field"><span>{{ _("Код из SMS") }}</span>
+      <label class="field"><span>{{ _("Код подтверждения") }}</span>
         <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="otp" required autofocus>
       </label>
+      {% if sent and sent.channels|length > 1 %}
+      <div class="otp__alt"><span class="small muted">{{ _("Не пришёл? Отправить в") }}</span>
+        {% for ch in sent.channels if ch != via %}<button class="linkbtn" type="submit" name="channel" value="{{ ch }}" formnovalidate formaction="/login/resend">{{ channel_names[ch] }}</button>{% endfor %}</div>
+      {% endif %}
+      {% if sent and sent.telegram_bot and via != "telegram" %}
+      <p class="small muted otp__tg">{{ _("Хотите получать коды в Telegram? Откройте") }} <a href="https://t.me/{{ sent.telegram_bot }}?start=login" target="_blank" rel="noopener">@{{ sent.telegram_bot }}</a> {{ _("и нажмите «Поделиться номером». Это нужно сделать один раз.") }}</p>
+      {% endif %}
       {% if dev_code %}<p class="hint">{{ icon("spark") }} {{ _("Режим разработки: SMS не отправляется, код") }} {{ dev_code }}</p>{% endif %}
     {% endif %}
     {% if error %}<div class="alert">{{ error|t }}</div>{% endif %}

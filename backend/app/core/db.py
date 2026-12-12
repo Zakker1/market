@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     DateTime,
     ForeignKey,
     Integer,
@@ -131,6 +132,14 @@ class BusinessRequestRow(Base):
     resolver_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
     resolved_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+
+
+class TelegramLinkRow(Base):
+    """A phone number confirmed in Telegram (the person shared their own contact with the bot)."""
+    __tablename__ = "telegram_links"
+    phone: Mapped[str] = mapped_column(String(16), primary_key=True)
+    chat_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    linked_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
 
 class ConfirmCodeRow(Base):

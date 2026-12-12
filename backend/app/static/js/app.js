@@ -17,7 +17,7 @@
      never on a slow or metered connection or a very weak device (the CSS background stays there) */
   const hero3d = $("[data-hero3d]");
   if (hero3d && !slowNet && !weak && window.WebGLRenderingContext) {
-    const go = () => import("/static/js/hero3d.js?v=14").catch(() => {});
+    const go = () => import("/static/js/hero3d.js?v=15").catch(() => {});
     const idle = () => ("requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 600));
     if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true });
   }
@@ -25,9 +25,11 @@
   /* Header turns solid after the hero */
   const top = $("[data-top]");
   if (top) {
-    const onScroll = () => top.classList.toggle("is-solid", scrollY > 40);
-    onScroll();
-    addEventListener("scroll", onScroll, { passive: true });
+    // Only when the state flips, at most once a frame: no style work on every scroll event.
+    let solid = null, queued = false;
+    const apply = () => { queued = false; const s = scrollY > 40; if (s !== solid) { solid = s; top.classList.toggle("is-solid", s); } };
+    apply();
+    addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(apply); } }, { passive: true });
   }
 
   /* Help: filter questions as you type */
@@ -87,6 +89,22 @@
       scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
       (document.getElementById("main") || document.body).focus({ preventScroll: true });
     });
+  }
+
+  /* Looping decorations (gradients, ornaments, the glowing frame) pause off screen, and the hero's pause while
+     the page scrolls: each of them repaints on every frame, which competes with scrolling on weak devices. */
+  const loops = $$("main > section, .hero, .cta__in, .phone");
+  if (loops.length && "IntersectionObserver" in window) {
+    const off = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("is-off", !e.isIntersecting)),
+      { rootMargin: "120px 0px" });
+    loops.forEach((el) => off.observe(el));
+    let idleT = 0;
+    const root = $(".hero") || document.documentElement; // a class on the hero restyles only the hero
+    addEventListener("scroll", () => {
+      if (!idleT) root.classList.toggle("is-scrolling", true);
+      clearTimeout(idleT);
+      idleT = setTimeout(() => { idleT = 0; root.classList.toggle("is-scrolling", false); }, 160);
+    }, { passive: true });
   }
 
   /* Reveal on scroll */

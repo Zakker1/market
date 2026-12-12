@@ -38,6 +38,18 @@ class Settings(BaseSettings):
     mobizon_api_key: str = ""
     mobizon_api_url: str = "https://api.mobizon.kz"
     mobizon_sender: str = ""             # registered alpha name; empty = account default
+    # Sign-in codes (no domain needed, see ADR-0005). Channels are tried in this order; one that is not set up
+    # is skipped, and the person can ask for the code through another one on the sign-in page.
+    otp_channels: str = "telegram,whatsapp,sms"
+    telegram_bot_token: str = ""        # from @BotFather; the bot reads updates by long polling, no webhook
+    telegram_bot_username: str = ""     # without @, for the t.me link on the sign-in page
+    telegram_polling: bool = True       # run the bot loop in this process (one process per bot token)
+    telegram_gateway_token: str = ""    # Telegram Gateway (gateway.telegram.org): codes by phone number, paid
+    whatsapp_token: str = ""            # WhatsApp Cloud API access token (Meta)
+    whatsapp_phone_number_id: str = ""
+    whatsapp_template: str = "auth_code"  # approved authentication template with a copy-code button
+    whatsapp_lang: str = "ru"
+    whatsapp_api_version: str = "v21.0"
     push_provider: str = "console"       # console | fcm
     fcm_project_id: str = ""
     fcm_credentials_file: str = ""       # path to the Firebase service account JSON
