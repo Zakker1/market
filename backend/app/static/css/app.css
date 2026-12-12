@@ -397,10 +397,18 @@ p { margin: 0; }
 .phone__match b { display: block; font-size: 12px; }
 @keyframes notify { 0%, 10% { transform: translateY(-120%); opacity: 0; } 18%, 80% { transform: none; opacity: 1; } 90%, 100% { transform: translateY(-120%); opacity: 0; } }
 .phone__cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.phone__cards span { aspect-ratio: 3 / 4; border-radius: 14px; background: linear-gradient(160deg, hsl(var(--h) 75% 58%) 0 55%, #fff 55%); box-shadow: var(--shadow); }
+.phone__cards figure { margin: 0; overflow: hidden; border-radius: 14px; background: var(--card); box-shadow: var(--shadow); }
+.phone__cards img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+.phone__cards figcaption { display: grid; gap: 1px; padding: 6px 8px 8px; font-size: 10px; line-height: 1.25; }
+.phone__cards figcaption b { font-size: 11px; }
+.phone__cards figcaption span { overflow: hidden; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
 .phone__tab { display: flex; justify-content: space-around; align-items: center; margin-top: auto; padding: 10px; border-radius: 16px; background: var(--card); }
-.phone__tab i { width: 18px; height: 4px; border-radius: 2px; background: var(--line); }
-.phone__tab b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--sun); }
+.phone__tab span { display: grid; justify-items: center; gap: 2px; color: var(--muted); }
+.phone__tab span.is-on { color: var(--sky); }
+.phone__tab .ic { width: 16px; height: 16px; }
+.phone__tab em { font-style: normal; font-size: 8px; font-weight: 700; }
+.phone__tab b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--sun); color: var(--ink); }
+.phone__tab b .ic { width: 16px; height: 16px; }
 
 .cta { padding: 64px 0; }
 .cta__in { position: relative; overflow: hidden; padding: 40px 24px; border-radius: 32px; text-align: center; color: #fff; background: linear-gradient(120deg, #0096b8, #0b3f7a 55%, #ffb21f); background-size: 200% 200%; animation: hue 10s ease infinite; }

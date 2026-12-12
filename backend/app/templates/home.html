@@ -212,9 +212,19 @@
         <div class="phone__search">{{ icon("search") }} {{ _("Найти на") }} {{ app_name }}</div>
         <div class="phone__match">{{ icon("bell") }}<div><b>{{ _("Новое совпадение") }}</b><span>iPhone 15 Pro · 465 000 ₸</span></div></div>
         <div class="phone__cards">
-          <span style="--h:200"></span><span style="--h:38"></span><span style="--h:214"></span><span style="--h:176"></span>
+          {% for img, price, title in [("phone", "289 000 ₸", _("Смартфон, 128 ГБ")), ("headphones", "54 000 ₸", _("Наушники с шумоподавлением")),
+                                      ("armchair", "38 000 ₸", _("Кресло, как новое")), ("bike", "95 000 ₸", _("Городской велосипед"))] %}
+          <figure><img src="/static/img/promo/{{ img }}.webp" alt="" width="240" height="320" loading="lazy" decoding="async">
+            <figcaption><b>{{ price }}</b><span>{{ title }}</span></figcaption></figure>
+          {% endfor %}
         </div>
-        <div class="phone__tab"><i></i><i></i><b>+</b><i></i><i></i></div>
+        <div class="phone__tab">
+          <span class="is-on">{{ icon("home") }}<em>{{ _("Главная") }}</em></span>
+          <span>{{ icon("grid") }}<em>{{ _("Каталог") }}</em></span>
+          <b>{{ icon("plus") }}</b>
+          <span>{{ icon("bot") }}<em>{{ _("Бот") }}</em></span>
+          <span>{{ icon("user") }}<em>{{ _("Профиль") }}</em></span>
+        </div>
       </div>
     </div>
   </div>

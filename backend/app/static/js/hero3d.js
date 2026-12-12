@@ -65,7 +65,8 @@ const fill=new T.PointLight(0xffe7b0,10,18,2);fill.position.set(0,-5,6);S.add(fi
 /* dust: soft points drifting up along the side bands, seamless over the loop */
 function dotTex(){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const r=g.createRadialGradient(32,32,0,32,32,32);
  r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.35,'rgba(255,255,255,.45)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new T.CanvasTexture(c)}
-const DUST=lite?60:140,dust=[];
+const HALO=dotTex(),haloCol=[new T.Color(0x22d3ee),new T.Color(0xffc83d)];
+const DUST=lite?70:200,dust=[];
 for(let i=0;i<DUST;i++){const side=i%2?1:-1;dust.push({nx:side*(.55+Math.random()*.45),ny:Math.random()*2-1,z:-1+Math.random()*4,k:1+Math.floor(Math.random()*2),p:Math.random()*TAU})}
 const dGeo=new T.BufferGeometry();dGeo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(DUST*3),3));
 const dCol=new Float32Array(DUST*3);dust.forEach((d,i)=>{const c=new T.Color(i%3?0x8ee9ff:0xffd56b);dCol.set([c.r,c.g,c.b],i*3)});
@@ -75,7 +76,7 @@ const dPts=new T.Points(dGeo,dMat);S.add(dPts);
 function drift(t){const pos=dGeo.attributes.position,u=t/LOOP;
  dust.forEach((d,i)=>{const [hw,hh]=halfAt(d.z);let nx=d.nx,ny=((d.ny+1+2*d.k*u)%2)-1;if(portrait){const q=nx;nx=ny;ny=q>0?.55+(q-.55)*.6:-.55+(q+.55)*.6}
   pos.setXYZ(i,nx*hw+.15*Math.sin(TAU*u+d.p),ny*hh,d.z)});
- pos.needsUpdate=true;dMat.opacity=.85}
+ pos.needsUpdate=true;dMat.opacity=.85;dMat.size=.17*(1+.18*Math.sin(TAU*u*4))}
 
 /* geometry helpers */
 function rr(w,h,r){const s=new T.Shape(),x=-w/2,y=-h/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s}
@@ -140,7 +141,11 @@ const BUILD={
 };
 /* normalise each item to ~2 units */
 function make(type){const inner=BUILD[type]();const box=new T.Box3().setFromObject(inner),sz=box.getSize(V()),c=box.getCenter(V());inner.position.sub(c);const k=2/Math.max(sz.x,sz.y,sz.z*1.2);const outer=new T.Group(),mid=new T.Group();mid.scale.setScalar(k);mid.add(inner);outer.add(mid);
- const mats=[];outer.traverse(o=>{if(o.isMesh){o.material=o.material.clone();mats.push(o.material)}});outer.userData.mats=mats;S.add(outer);return outer}
+ const mats=[];outer.traverse(o=>{if(o.isMesh){o.material=o.material.clone();mats.push(o.material)}});outer.userData.mats=mats;
+ const halo=new T.Sprite(new T.SpriteMaterial({map:HALO,color:haloCol[(haloN++)%2],transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));
+ halo.scale.set(3.4,3.4,1);halo.position.z=-.9;halo.renderOrder=-2;outer.add(halo);outer.userData.halo=halo;
+ S.add(outer);return outer}
+let haloN=0;
 
 /* slots: 3 per side, each swaps between two goods twice per 20 s loop */
 const SL=[
@@ -163,7 +168,8 @@ function place(s,t){const ph=TAU*t/LOOP,[hw,hh]=halfAt(s.z);let nx=s.nx,ny=s.ny;
   obj.visible=p>.003;if(!obj.visible)continue;const e=sm(p);
   obj.position.set(x,y-(1-e)*.5,s.z);obj.scale.setScalar(base*(.55+.45*e));
   obj.rotation.set(.22*Math.sin(ph+s.i),ph*dir+.5*Math.sin(ph+s.i*.9)+(1-e)*1.4,.1*Math.sin(2*ph+s.i));
-  for(const m of obj.userData.mats){m.transparent=e<.999;m.opacity=e}}}
+  for(const m of obj.userData.mats){m.transparent=e<.999;m.opacity=e}
+  obj.userData.halo.material.opacity=.32*e*(.85+.15*Math.sin(2*ph+s.i))}}
 
 /* ornament ribbons along both side bands */
 const RIB=[{pts:[[-1.25,1.1],[-.78,.62],[-.98,.05],[-.72,-.5],[-1.2,-1.12]],w:.62,z:-1.6,ph:0,col:'#00c2e0'},
@@ -231,8 +237,11 @@ const loop=now=>{raf=requestAnimationFrame(loop);const gap=now-last;
 /* The scene sleeps while the page is being scrolled and once most of the hero has left the screen:
    scrolling then gets the whole frame budget, and the scene resumes a moment after the scroll stops. */
 let scrolling=false,still=0;
-const wake=()=>{cancelAnimationFrame(raf);samples=[];settle=30;if(!frozen&&visible&&!scrolling&&!document.hidden){last=performance.now();raf=requestAnimationFrame(loop)}};
+const wake=()=>{cancelAnimationFrame(raf);samples=[];settle=30;if(lost)return;if(!frozen&&visible&&!scrolling&&!document.hidden){last=performance.now();raf=requestAnimationFrame(loop)}};
 new IntersectionObserver(([e])=>{visible=e.isIntersecting&&e.intersectionRatio>.3;wake()},{threshold:[0,.3,.6]}).observe(hero);
+let lost=false;
+cv.addEventListener("webglcontextlost",ev=>{ev.preventDefault();lost=true;cancelAnimationFrame(raf);hero.classList.remove("hero--3d")});
+cv.addEventListener("webglcontextrestored",()=>{lost=false;resize();frame(clock);hero.classList.add("hero--3d");wake()});
 addEventListener("scroll",()=>{if(!scrolling){scrolling=true;cancelAnimationFrame(raf)}clearTimeout(still);still=setTimeout(()=>{scrolling=false;wake()},160)},{passive:true});
 document.addEventListener("visibilitychange",wake);
 wake();
