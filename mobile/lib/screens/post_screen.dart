@@ -80,7 +80,7 @@ class _PostScreenState extends State<PostScreen> {
       if (!mounted) return;
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(failed == 0 ? tr('Объявление опубликовано') : 'Опубликовано, но $failed фото не подошли')));
+          content: Text(failed == 0 ? tr('Объявление опубликовано') : trf('Опубликовано, но {n} фото не подошли', {'n': failed}))));
       openListing(context, result);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -204,7 +204,7 @@ class _PostScreenState extends State<PostScreen> {
                     const Icon(Icons.add_a_photo_outlined, color: AppColors.sky, size: 30),
                     const SizedBox(height: 6),
                     Text(tr('Добавить фото'), style: TextStyle(fontWeight: FontWeight.w700)),
-                    Text('${_photos.length} из $_maxPhotos', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                    Text(trf('{a} из {b}', {'a': _photos.length, 'b': _maxPhotos}), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                     if (_photos.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [

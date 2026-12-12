@@ -55,7 +55,7 @@ class _LoginScreenState extends State<LoginScreen> {
         Text(codeStep ? tr('Введите код') : tr('Вход и регистрация'),
             style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
         const SizedBox(height: 6),
-        Text(codeStep ? 'Код отправлен на $_sentTo' : tr('Пришлём код в Telegram, WhatsApp или SMS. Пароль не нужен.'),
+        Text(codeStep ? trf('Код отправлен на {to}', {'to': _sentTo}) : tr('Пришлём код в Telegram, WhatsApp или SMS. Пароль не нужен.'),
             style: const TextStyle(color: AppColors.muted)),
         const SizedBox(height: 24),
         AnimatedSwitcher(

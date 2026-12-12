@@ -27,14 +27,14 @@ class SellerScreen extends StatelessWidget {
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               if (p.level != null) Chip(avatar: const Icon(Icons.workspace_premium, size: 18), label: Text(p.level!)),
-              if (p.sales != null) Chip(label: Text('Продаж: ${p.sales}')),
+              if (p.sales != null) Chip(label: Text('${tr('Продаж:')} ${p.sales}')),
               Chip(
                 avatar: const Icon(Icons.star, size: 18, color: Color(0xFFFFB020)),
                 label: Text(p.rating == null ? tr('Рейтинг после трёх оценок') : '${p.rating} · ${p.ratingsCount}'),
               ),
             ]),
             const SizedBox(height: 16),
-            Text('Объявления · ${p.active.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text('${tr('Объявления')} · ${p.active.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             for (final x in p.active)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -51,7 +51,7 @@ class SellerScreen extends StatelessWidget {
                   contentPadding: EdgeInsets.zero,
                   title: Text('${'★' * r.rating}${'☆' * (5 - r.rating)}  ${r.author}',
                       style: const TextStyle(color: Color(0xFFE09400))),
-                  subtitle: Text(r.text + (r.reply.isEmpty ? '' : '\nОтвет продавца: ${r.reply}')),
+                  subtitle: Text(r.text + (r.reply.isEmpty ? '' : '\n${tr('Ответ продавца:')} ${r.reply}')),
                 ),
             ],
           ]);

@@ -68,7 +68,7 @@ class _AccessScreenState extends State<AccessScreen> {
                   !d.paywall
                       ? tr('Сейчас умный поиск, «Покупка» и «Обмен» бесплатны для всех.')
                       : d.active
-                          ? 'Доступ открыт до ${shortDate(d.until!)}'
+                          ? trf('Доступ открыт до {date}', {'date': shortDate(d.until!)})
                           : tr('Доступ не оплачен. Продажа и просмотр объявлений бесплатны.'),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
@@ -79,7 +79,7 @@ class _AccessScreenState extends State<AccessScreen> {
               Card(
                 child: ListTile(
                   title: Text(p.name),
-                  subtitle: Text('${p.price} ₸ · без автопродления'),
+                  subtitle: Text('${p.price} ₸ · ${tr('без автопродления')}'),
                   trailing: FilledButton(onPressed: () => _buy(p), child: Text(tr('Оплатить'))),
                 ),
               ),

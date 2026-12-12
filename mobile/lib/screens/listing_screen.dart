@@ -18,7 +18,7 @@ class ListingScreen extends StatelessWidget {
     final x = listing;
     final cat = Api.instance.categoryBySlug(x.category);
     final statusText = (statusLabels[x.status] ?? x.status) +
-        (x.status == 'reserved' && x.reservedUntil != null ? ' до ${shortDate(x.reservedUntil!)}' : '');
+        (x.status == 'reserved' && x.reservedUntil != null ? ' ${trf('до {date}', {'date': shortDate(x.reservedUntil!)})}' : '');
     return Scaffold(
       body: CustomScrollView(slivers: [
         SliverAppBar(
@@ -58,7 +58,7 @@ class ListingScreen extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           sliver: SliverList.list(children: [
             _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(x.direction == 'buy' ? 'Бюджет до ${money(x.price)}' : priceLabel(x),
+              Text(x.direction == 'buy' ? trf('Бюджет до {price}', {'price': money(x.price)}) : priceLabel(x),
                   style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
               const SizedBox(height: 6),
               Text(x.title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
@@ -103,7 +103,7 @@ class ListingScreen extends StatelessWidget {
               const SizedBox(height: 8),
               _spec(tr('Категория'), cat?.name ?? x.category),
               _spec(tr('Состояние'), x.condition == 'new' ? tr('Новое') : tr('Б/у')),
-              _spec(tr('Количество'), '${x.quantity} шт.'),
+              _spec(tr('Количество'), '${x.quantity} ${tr('шт.')}'),
               for (final e in x.attributes.entries) _spec(e.key, e.value),
               if (x.exchangeFor != null) _spec(tr('Хочу взамен'), x.exchangeFor!),
             ])),

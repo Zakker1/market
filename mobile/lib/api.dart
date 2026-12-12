@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'i18n.dart';
+
 /// Base URL of the backend API (backend/app/modules).
 /// Override with: flutter run --dart-define=API_URL=http://192.168.1.10:8010/api/v1
 String get apiUrl {
@@ -127,7 +129,7 @@ class Conversation {
         listingId = j['listing_id'],
         listingTitle = j['listing_title'] ?? '',
         listingPrice = j['listing_price'] == null ? null : num.parse('${j['listing_price']}'),
-        otherName = j['other_name'] ?? 'Пользователь',
+        otherName = j['other_name'] ?? tr('Пользователь'),
         lastMessage = j['last_message'] ?? '',
         lastMessageAt = _date(j['last_message_at']),
         unread = j['unread'] ?? 0,
@@ -311,7 +313,7 @@ class Api {
     final data = res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
     if (res.statusCode >= 400) {
       final detail = data is Map ? data['detail'] : null;
-      throw ApiException(res.statusCode, detail is String ? detail : 'Ошибка ${res.statusCode}');
+      throw ApiException(res.statusCode, detail is String ? detail : '${tr('Ошибка')} ${res.statusCode}');
     }
     return data;
   }
@@ -507,14 +509,14 @@ class Api {
     final data = res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
     if (res.statusCode >= 400) {
       final detail = data is Map ? data['detail'] : null;
-      throw ApiException(res.statusCode, detail is String ? detail : 'Ошибка ${res.statusCode}');
+      throw ApiException(res.statusCode, detail is String ? detail : '${tr('Ошибка')} ${res.statusCode}');
     }
     return Listing.fromJson(data);
   }
 }
 
 String money(num v) {
-  if (v == 0) return 'Бесплатно';
+  if (v == 0) return tr('Бесплатно');
   final s = v.round().toString();
   final buf = StringBuffer();
   for (var i = 0; i < s.length; i++) {
@@ -535,7 +537,7 @@ String shortDate(DateTime dt) {
 
 String ago(DateTime dt) {
   final m = DateTime.now().toUtc().difference(dt.toUtc()).inMinutes;
-  if (m < 60) return '${m < 1 ? 1 : m} мин назад';
-  if (m < 60 * 24) return '${m ~/ 60} ч назад';
-  return '${m ~/ (60 * 24)} дн назад';
+  if (m < 60) return '${m < 1 ? 1 : m} ${tr('мин назад')}';
+  if (m < 60 * 24) return '${m ~/ 60} ${tr('ч назад')}';
+  return '${m ~/ (60 * 24)} ${tr('дн назад')}';
 }

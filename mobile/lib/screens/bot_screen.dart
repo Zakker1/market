@@ -100,7 +100,7 @@ class BotScreenState extends State<BotScreen> {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-            child: Text('Совпадения: ${_matches!.length}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            child: Text('${tr('Совпадения:')} ${_matches!.length}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           ),
         ),
         if (_matches!.isEmpty)
@@ -125,10 +125,10 @@ class _ParamsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cat = p['category'] == null ? null : Api.instance.categoryBySlug(p['category']);
-    final budget = p['budget_max'] == null ? tr('не указан') : 'до ${money(num.parse('${p['budget_max']}'))}';
+    final budget = p['budget_max'] == null ? tr('не указан') : trf('до {price}', {'price': money(num.parse('${p['budget_max']}'))});
     final items = [
       (tr('Категория'), cat?.name ?? tr('не определена')),
-      (tr('Количество'), '${p['quantity']} шт.'),
+      (tr('Количество'), '${p['quantity']} ${tr('шт.')}'),
       (tr('Бюджет'), budget),
       (tr('Город'), p['city'] ?? tr('весь Казахстан')),
     ];
@@ -237,7 +237,7 @@ class _MatchCard extends StatelessWidget {
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          Text('${x.city} · ${x.quantity} шт. · ${money(x.price)}${x.quantity > 1 ? tr(' за шт.') : ''}',
+                          Text('${x.city} · ${x.quantity} ${tr('шт.')} · ${money(x.price)}${x.quantity > 1 ? tr(' за шт.') : ''}',
                               style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                         ]),
                       ),
@@ -248,9 +248,9 @@ class _MatchCard extends StatelessWidget {
             ),
           const Divider(color: AppColors.line),
           Row(children: [
-            Text('${m.totalQuantity} шт.', style: const TextStyle(color: AppColors.muted)),
+            Text('${m.totalQuantity} ${tr('шт.')}', style: const TextStyle(color: AppColors.muted)),
             const Spacer(),
-            Text('Итого ${money(m.totalPrice)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text('${tr('Итого')} ${money(m.totalPrice)}', style: const TextStyle(fontWeight: FontWeight.w800)),
           ]),
         ]),
       ),

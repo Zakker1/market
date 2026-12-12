@@ -59,7 +59,7 @@ class DirectionBadge extends StatelessWidget {
 
 String priceLabel(Listing x) => switch (x.direction) {
       'exchange' => tr('Обмен'),
-      'buy' => 'до ${money(x.price)}',
+      'buy' => trf('до {price}', {'price': money(x.price)}),
       _ => money(x.price),
     };
 
@@ -209,7 +209,7 @@ class ErrorView extends StatelessWidget {
         const SizedBox(height: 12),
         Text(tr('Нет связи с сервером'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
         const SizedBox(height: 6),
-        Text('Проверьте, что backend запущен.\n$error', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+        Text('${tr('Нет связи с сервером. Попробуйте ещё раз.')}\n$error', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
         const SizedBox(height: 16),
         OutlinedButton(onPressed: onRetry, child: Text(tr('Повторить'))),
       ]),

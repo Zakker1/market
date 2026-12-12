@@ -78,7 +78,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             ),
             Expanded(
               child: shown.isEmpty
-                  ? EmptyView(icon: Icons.inventory_2_outlined, title: tr('Здесь пусто'), text: 'Объявлений со статусом «${statusLabels[_tab]}» нет.')
+                  ? EmptyView(icon: Icons.inventory_2_outlined, title: tr('Здесь пусто'), text: trf('Объявлений со статусом «{status}» нет.', {'status': statusLabels[_tab]}))
                   : RefreshIndicator(
                       onRefresh: () async => _reload(),
                       child: ListView.separated(
@@ -97,8 +97,8 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
 
   Widget _tile(Listing x) {
     final note = switch (x.status) {
-      'reserved' when x.reservedUntil != null => 'Резерв до ${shortDate(x.reservedUntil!)}${x.reserveExtended ? tr(' (продлён)') : ''}',
-      'active' when x.expiresAt != null => 'Запрос активен до ${shortDate(x.expiresAt!)}',
+      'reserved' when x.reservedUntil != null => '${trf('Резерв до {date}', {'date': shortDate(x.reservedUntil!)})}${x.reserveExtended ? tr(' (продлён)') : ''}',
+      'active' when x.expiresAt != null => trf('Запрос активен до {date}', {'date': shortDate(x.expiresAt!)}),
       _ => ago(x.createdAt),
     };
     return Material(

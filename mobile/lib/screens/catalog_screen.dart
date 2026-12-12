@@ -190,7 +190,7 @@ class CatalogScreenState extends State<CatalogScreen> {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: Text('Найдено: ${items.length}', style: const TextStyle(color: AppColors.muted)),
+                    child: Text('${tr('Найдено:')} ${items.length}', style: const TextStyle(color: AppColors.muted)),
                   ),
                 ),
                 ListingGrid(items: items, padding: const EdgeInsets.fromLTRB(16, 10, 16, 32)),

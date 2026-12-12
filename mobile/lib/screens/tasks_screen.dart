@@ -40,7 +40,7 @@ class _TasksScreenState extends State<TasksScreen> {
                   leading: Icon(Icons.circle, size: 12,
                       color: t.active && !t.pausedNoAccess ? Colors.green : AppColors.muted),
                   title: Text(t.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  subtitle: Text('${t.results} совпад. · ${t.pausedNoAccess ? tr('нет доступа') : t.active ? tr('ищет') : tr('на паузе')}'),
+                  subtitle: Text('${t.results} ${tr('совпад.')} · ${t.pausedNoAccess ? tr('нет доступа') : t.active ? tr('ищет') : tr('на паузе')}'),
                   onTap: () async {
                     await Navigator.push(context, MaterialPageRoute(builder: (_) => TaskScreen(task: t)));
                     setState(() => _future = Api.instance.tasks());

@@ -287,7 +287,7 @@ class _WantTile extends StatelessWidget {
             child: const Icon(Icons.shopping_bag_outlined, color: AppColors.violet),
           ),
           title: Text(x.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: Text('${x.city} · бюджет до ${money(x.price)}${x.quantity > 1 ? ' · ${x.quantity} шт.' : ''}'),
+          subtitle: Text('${x.city} · ${trf('бюджет до {price}', {'price': money(x.price)})}${x.quantity > 1 ? ' · ${x.quantity} ${tr('шт.')}' : ''}'),
           onTap: () => openListing(context, x),
         ),
       ),

@@ -38,7 +38,7 @@ class CompareButton extends StatelessWidget {
             const SizedBox(width: 8),
             FilledButton(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompareScreen())),
-              child: Text('Открыть (${ids.length})'),
+              child: Text('${tr('Открыть')} (${ids.length})'),
             ),
           ],
         ]);
