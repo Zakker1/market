@@ -206,6 +206,9 @@ def resolve(case: ModerationCase, body: ResolveIn, moderator: Account) -> Modera
     listing = repo.listing_by_id(case.listing_id)
     if listing is None:
         raise HTTPException(404, "Объявление не найдено")
+    if case.kind == "appeal" and moderator.id in {c.resolver_id for c in repo.cases(listing_id=listing.id, status="resolved")
+                                                  if c.decision == "reject"}:
+        raise HTTPException(409, "Апелляцию рассматривает другой модератор, не тот, кто отклонил объявление")
     repo.audit(moderator.id, f"moderation.{body.decision}", "listing", listing.id,
                {"case": case.id, "kind": case.kind, "note": body.note})
     if body.decision == "dismiss":  # the report was unfounded: close just this case

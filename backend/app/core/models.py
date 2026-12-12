@@ -92,6 +92,12 @@ class Listing(BaseModel):
     expires_at: datetime | None = None  # buy and exchange requests: active for 72 hours
     archived_at: datetime | None = None
     copied_from: str | None = None
+    confirmed_at: datetime | None = None  # ADV-007: the seller confirmed it is still relevant
+    stale_stage: int = 0  # 30 and 45: reminded; 60: «Неактивный продавец», shown lower, not used by the bot
+
+    @property
+    def stale(self) -> bool:
+        return self.stale_stage >= 60
 
 
 class ListingEvent(BaseModel):
@@ -115,6 +121,8 @@ class Account(BaseModel):
     hide_sales: bool = False
     email_verified: bool = False
     deactivated: bool = False
+    blocked_at: datetime | None = None
+    business_verified: bool = False
     delete_after: datetime | None = None
     created_at: datetime
 

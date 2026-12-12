@@ -104,7 +104,11 @@ def verify(body: VerifyIn, request: Request):
         raise HTTPException(400, "Неверный или просроченный код")
     account = repo.get_or_create_account(body.phone)
     if account.blocked:
-        raise HTTPException(403, "Аккаунт заблокирован. Обратитесь в поддержку.")
+        from .trust import appeal_token  # PROF-004: the SMS check proves the number, so the person may appeal
+
+        token = appeal_token(account)
+        raise HTTPException(403, "Аккаунт заблокирован. Обратитесь в поддержку.",
+                            headers={"X-Appeal-Token": token} if token else None)
     if body.accept_terms:
         legal.accept(account.id, legal.missing(account.id))
     restored = privacy.reactivate(account.id)  # signing in cancels deactivation and a scheduled deletion

@@ -7,7 +7,7 @@
     <span class="seller__ava seller__ava--xl" style="--h:200">{{ p.name[:1] }}</span>
     <div>
       <h1>{{ p.name }}</h1>
-      <p class="muted">{{ _("Бизнес-продавец") if p.seller_type == "business" else _("Частное лицо") }} · {{ p.city }}{% if p.since %} {{ _("· на") }} {{ app_name }} {{ _("с") }} {{ p.since.strftime("%m.%Y") }}{% endif %}</p>
+      <p class="muted">{{ _("Бизнес-продавец") if p.seller_type == "business" else _("Частное лицо") }}{% if p.business_verified %} · <span class="verified">{{ icon("check") }} {{ _("Бизнес подтверждён") }}</span>{% endif %} · {{ p.city }}{% if p.since %} {{ _("· на") }} {{ app_name }} {{ _("с") }} {{ p.since.strftime("%m.%Y") }}{% endif %}</p>
       <div class="uprof__facts">
         {% if p.level %}<span class="pill">{{ icon("spark") }} {{ p.level }}</span>{% endif %}
         {% if p.sales is not none %}<span>{{ _("Продаж:") }} <b>{{ p.sales }}</b></span>{% endif %}

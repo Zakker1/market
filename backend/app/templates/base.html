@@ -16,7 +16,7 @@
   <link rel="preload" href="/static/fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/unbounded-cyrillic-800-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/fonts/fonts.css?v=1">
-  <link rel="stylesheet" href="/static/css/app.css?v=21">
+  <link rel="stylesheet" href="/static/css/app.css?v=27">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,12 +38,12 @@
       {{ icon("search") }}
       <input name="q" placeholder="{{ _("Поиск объявлений") }}" aria-label="{{ _("Поиск по объявлениям") }}" value="{{ filters.q if filters else '' }}">
     </form>
-    <nav class="top__nav{% if user %} top__nav--full{% endif %}" aria-label="{{ _("Основное меню") }}">
+    <nav class="top__nav{% if user %} top__nav--full{% endif %}{% if user and (can(user, Perm.moderate) or can(user, Perm.users_view) or can(user, Perm.audit_view)) %} top__nav--staff{% endif %}" aria-label="{{ _("Основное меню") }}">
       <a href="/catalog" title="{{ _("Каталог") }}" class="{% if request.url.path == '/catalog' %}is-on{% endif %}">{{ icon("grid") }} <span class="lbl">{{ _("Каталог") }}</span></a>
       <a href="/bot" title="{{ _("Умный поиск") }}" class="{% if request.url.path == '/bot' %}is-on{% endif %}">{{ icon("magic") }} <span class="lbl">{{ _("Умный поиск") }}</span></a>
       {% if user %}
-        {% if can(user, Perm.moderate) %}<a href="/moderation" class="{% if request.url.path == '/moderation' %}is-on{% endif %}">{{ _("Модерация") }}</a>{% endif %}
-        {% if can(user, Perm.users_view) or can(user, Perm.audit_view) or can(user, Perm.categories_manage) %}<a href="/admin" class="{% if request.url.path == '/admin' %}is-on{% endif %}">{{ _("Админка") }}</a>{% endif %}
+        {% if can(user, Perm.moderate) %}<a href="/moderation" title="{{ _("Модерация") }}" class="{% if request.url.path == '/moderation' %}is-on{% endif %}">{{ icon("shield") }} <span class="lbl">{{ _("Модерация") }}</span></a>{% endif %}
+        {% if can(user, Perm.users_view) or can(user, Perm.audit_view) or can(user, Perm.categories_manage) %}<a href="/admin" title="{{ _("Админка") }}" class="{% if request.url.path == '/admin' %}is-on{% endif %}">{{ icon("chart") }} <span class="lbl">{{ _("Админка") }}</span></a>{% endif %}
         <a href="/notifications" class="top__bell{% if request.url.path == '/notifications' %} is-on{% endif %}" aria-label="{{ _("Уведомления") }}{% if bell %}: {{ bell }} {{ _("новых") }}{% endif %}">{{ icon("bell") }}{% if bell %}<b class="count">{{ bell }}</b>{% endif %}</a>
         <a href="/favorites" class="{% if request.url.path == '/favorites' %}is-on{% endif %}" aria-label="{{ _("Избранное") }}">{{ icon("heart") }}</a>
         <a href="/chats" title="{{ _("Сообщения") }}" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }} <span class="lbl">{{ _("Сообщения") }}</span>{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</a>

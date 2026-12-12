@@ -74,6 +74,11 @@ class AccountRow(Base):
     # ТЗ 16: a deactivated account hides its listings and pauses its searches until the owner signs in again;
     # deletion is scheduled 30 days ahead and can be cancelled by signing in before then
     deactivated: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # PROF-004: when and by whom the account was restricted; an appeal is reviewed by someone else
+    blocked_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    blocked_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # ID-003: a staff member checked the business documents
+    business_verified: Mapped[bool] = mapped_column(default=False, server_default=false())
     delete_after: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
@@ -96,6 +101,36 @@ class ConsentRow(Base):
     doc: Mapped[str] = mapped_column(String(20))
     version: Mapped[str] = mapped_column(String(20))
     at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+
+
+class AccountAppealRow(Base):
+    """PROF-004: an appeal against an account restriction, filed within 14 days."""
+    __tablename__ = "account_appeals"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(10), default="open", index=True)
+    decision: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    note: Mapped[str] = mapped_column(Text, default="")
+    resolver_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+    resolved_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+
+
+class BusinessRequestRow(Base):
+    """ID-003: a seller asks for the «Бизнес подтверждён» mark; a staff member checks the documents."""
+    __tablename__ = "business_requests"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    company: Mapped[str] = mapped_column(String(200))
+    bin: Mapped[str] = mapped_column(String(12))
+    text: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(10), default="open", index=True)
+    decision: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    note: Mapped[str] = mapped_column(Text, default="")
+    resolver_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+    resolved_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
 
 
 class ConfirmCodeRow(Base):
@@ -155,6 +190,9 @@ class ListingRow(Base):
     expires_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True, index=True)
     archived_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     copied_from: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # ADV-007: when the seller last confirmed the listing is still relevant; reminders sent so far (0, 30, 45, 60)
+    confirmed_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    stale_stage: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     price_history: Mapped[list[PriceHistoryRow]] = relationship(
         back_populates="listing", order_by="PriceHistoryRow.id", cascade="all, delete-orphan", lazy="selectin")
     photos: Mapped[list[PhotoRow]] = relationship(
@@ -361,6 +399,21 @@ class ReviewRow(Base):
     reply: Mapped[str] = mapped_column(Text, default="", server_default="")
     replied_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     hidden: Mapped[bool] = mapped_column(default=False, server_default=false())  # removed by a moderator
+
+
+class ViewHistoryRow(Base):
+    """USER-002: what a signed-in person looked at, kept 90 days; one row per listing, latest view."""
+    __tablename__ = "view_history"
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True)
+    listing_id: Mapped[str] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), primary_key=True)
+    viewed_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow, index=True)
+
+
+class DailyActiveRow(Base):
+    """ADM-003: one row per person and day they used the service, for DAU/WAU/MAU."""
+    __tablename__ = "daily_active"
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)
+    account_id: Mapped[str] = mapped_column(String(36), primary_key=True)
 
 
 class ListingViewRow(Base):

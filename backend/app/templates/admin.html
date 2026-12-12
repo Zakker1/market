@@ -5,7 +5,7 @@
 <div class="wrap">
   <div class="section__head reveal"><h1>Администрирование</h1><span class="muted">{{ role_names[user.role] }}</span></div>
   <nav class="tabs" aria-label="Разделы">
-    {% for t in tabs %}<a class="tabs__item{% if tab == t %} is-on{% endif %}" href="/admin?tab={{ t }}">{{ {"users": "Пользователи", "categories": "Категории", "audit": "Журнал действий"}[t] }}</a>{% endfor %}
+    {% for t in tabs %}<a class="tabs__item{% if tab == t %} is-on{% endif %}" href="/admin?tab={{ t }}">{{ {"users": "Пользователи", "categories": "Категории", "audit": "Журнал действий", "analytics": "Аналитика"}[t] }}</a>{% endfor %}
   </nav>
   {% if request.query_params.get("done") %}<div class="toast toast--in">{{ icon("check") }} {{ request.query_params.get("done") }}</div>{% endif %}
   {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
@@ -96,6 +96,28 @@
       {% endfor %}
       </tbody>
     </table>
+  </div>
+  {% elif tab == "analytics" %}
+  {% macro kpi(label, value, hint="") %}<div class="kpi"><span>{{ label }}</span><b>{{ value if value is not none else "—" }}</b>{% if hint %}<small>{{ hint }}</small>{% endif %}</div>{% endmacro %}
+  <p class="muted">За последние {{ a.days }} дней. Только счётчики, без данных о конкретных людях.</p>
+  <div class="kpis">
+    {{ kpi("DAU", a.dau, "сегодня") }}{{ kpi("WAU", a.wau, "7 дней") }}{{ kpi("MAU", a.mau, "30 дней") }}
+    {{ kpi("DAU / MAU", (a.stickiness ~ " %") if a.stickiness is not none else none) }}
+    {{ kpi("Регистрации", a.signups) }}{{ kpi("Регистрация → объявление", (a.signup_to_listing ~ " %") if a.signup_to_listing is not none else none) }}
+    {{ kpi("Удержание 7 дней", (a.retention_7d ~ " %") if a.retention_7d is not none else none, "когорта " ~ a.cohort) }}
+    {{ kpi("Публикации", a.published, "активных " ~ a.active_listings) }}
+    {{ kpi("Задания бота", a.tasks_new, "активных " ~ a.tasks_active) }}
+    {{ kpi("Чаты → сделки", (a.chat_to_deal ~ " %") if a.chat_to_deal is not none else none, a.chats ~ " чатов, " ~ a.deals ~ " сделок") }}
+    {{ kpi("Оплаты доступа", a.payments, (a.revenue|money) if a.revenue else "") }}
+    {{ kpi("Обращения", a.support) }}
+  </div>
+  {% set peak = (a.activity|map(attribute=1)|max) or 1 %}
+  <section class="panel chartbox"><h2>Активные пользователи по дням</h2>
+    <div class="bars" role="img" aria-label="Активные пользователи за {{ a.days }} дней">{% for d, n in a.activity %}<span style="--v:{{ (100 * n / peak)|round(1) }}%" title="{{ d }}: {{ n }}"></span>{% endfor %}</div>
+  </section>
+  <div class="adm__two">
+    <section class="panel chartbox"><h2>Регионы: активные объявления</h2><ul class="rank">{% for c, n in a.cities %}<li><span>{{ c }}</span><b>{{ n }}</b></li>{% else %}<li class="muted">Нет данных</li>{% endfor %}</ul></section>
+    <section class="panel chartbox"><h2>Категории: активные объявления</h2><ul class="rank">{% for c, n in a.categories %}<li><span>{{ cat_names.get(c, c) }}</span><b>{{ n }}</b></li>{% else %}<li class="muted">Нет данных</li>{% endfor %}</ul></section>
   </div>
   {% endif %}
 </div>

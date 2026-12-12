@@ -16,15 +16,38 @@
         <label class="field"><span>{{ _("Город") }}</span>
           <select name="city">{% for c in cities %}<option {% if user.city == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
         </label>
+        <label class="field"><span>{{ _("Тип продавца") }}</span>
+          <select name="seller_type"><option value="private" {% if user.seller_type.value == "private" %}selected{% endif %}>{{ _("Частное лицо") }}</option>
+            <option value="business" {% if user.seller_type.value == "business" %}selected{% endif %}>{{ _("Бизнес") }}</option></select></label>
         <label class="check"><input type="checkbox" name="hide_since" {% if user.hide_since %}checked{% endif %}> {{ _("Скрыть дату регистрации") }}</label>
         <label class="check"><input type="checkbox" name="hide_sales" {% if user.hide_sales %}checked{% endif %}> {{ _("Скрыть число продаж") }}</label>
         <a class="small" href="/user/{{ user.id }}">{{ _("Как меня видят другие") }}</a>
         <button class="btn btn--primary btn--block">{{ _("Сохранить") }}</button>
       </form>
+      {% if user.seller_type.value == "business" %}
+      <details class="privacy" id="business"{% if request.query_params.get("berr") or request.query_params.get("bsent") %} open{% endif %}>
+        <summary>{{ icon("shield") }} {{ _("Подтверждение бизнеса") }}</summary>
+        {% set last = business_reqs[0] if business_reqs else None %}
+        {% if user.business_verified %}<p class="verified">{{ icon("check") }} {{ _("Бизнес подтверждён") }}</p>
+        {% elif last and last.status == "open" %}<p class="small muted">{{ _("Заявка на проверке. Сотрудник сравнит данные с документами и пришлёт решение.") }}</p>
+        {% else %}
+          {% if last and last.decision == "reject" %}<div class="alert">{{ _("Прошлая заявка отклонена.") }} {{ last.note }}</div>{% endif %}
+          {% if request.query_params.get("berr") %}<div class="alert">{{ request.query_params.get("berr")|t }}</div>{% endif %}
+          <p class="small muted">{{ _("Отметка «Бизнес подтверждён» появится в профиле и объявлениях после проверки документов.") }}</p>
+          <form method="post" action="/profile/business" class="form">
+            <label class="field"><span>{{ _("Название компании или ИП") }}</span><input name="company" maxlength="200" required></label>
+            <label class="field"><span>{{ _("БИН или ИИН") }}</span><input name="bin" inputmode="numeric" maxlength="14" required></label>
+            <label class="field"><span>{{ _("Комментарий для сотрудника") }}</span><input name="text" maxlength="1000"></label>
+            <button class="btn btn--soft btn--block">{{ _("Отправить на проверку") }}</button>
+          </form>
+        {% endif %}
+      </details>
+      {% endif %}
       <nav class="profile__links" aria-label="{{ _("Разделы профиля") }}">
         <a href="/chats">{{ icon("chat") }} {{ _("Сообщения") }}{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</a>
         <a href="/tasks">{{ icon("bot") }} {{ _("Мои поиски") }}</a>
         <a href="/favorites">{{ icon("heart") }} {{ _("Избранное") }}</a>
+        <a href="/history">{{ icon("eye") }} {{ _("История просмотров") }}</a>
         <a href="/notifications">{{ icon("bell") }} {{ _("Уведомления") }}{% if bell %} <b class="count">{{ bell }}</b>{% endif %}</a>
         <a href="/access">{{ icon("spark") }} {{ _("Доступ и платежи") }}</a>
         <a href="/security">{{ icon("shield") }} {{ _("Безопасность") }}</a>

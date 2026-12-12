@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import listing_card, icon with context %}
+{% block title %}{{ _("История просмотров") }} · {{ app_name }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="section__head reveal"><h1>{{ _("История просмотров") }}</h1>
+    {% if items %}<form method="post" action="/history/clear"><button class="btn btn--ghost-dark btn--sm">{{ icon("x") }} {{ _("Очистить всю историю") }}</button></form>{% endif %}</div>
+  <p class="muted">{{ _("Объявления, которые вы открывали за последние 90 дней. Историю видите только вы.") }}</p>
+  {% if items %}
+  <div class="grid">
+    {% for at, x in items %}
+    <div class="fav__item">
+      {{ listing_card(x) }}
+      <div class="fav__meta">
+        <span class="small muted">{{ at|local }}</span>
+        <form method="post" action="/history/{{ x.id }}/remove"><button class="btn btn--soft btn--sm">{{ _("Удалить из истории") }}</button></form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="panel empty">{{ icon("eye") }}<p>{{ _("Здесь появятся объявления, которые вы смотрели.") }}</p><a class="btn btn--primary" href="/catalog">{{ _("В каталог") }}</a></div>
+  {% endif %}
+</div>
+{% endblock %}

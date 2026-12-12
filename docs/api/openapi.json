@@ -38,10 +38,27 @@
             "title": "Blocked",
             "type": "boolean"
           },
+          "blocked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked At"
+          },
           "blocked_reason": {
             "default": "",
             "title": "Blocked Reason",
             "type": "string"
+          },
+          "business_verified": {
+            "default": false,
+            "title": "Business Verified",
+            "type": "boolean"
           },
           "city": {
             "default": "Алматы",
@@ -119,21 +136,6 @@
           "created_at"
         ],
         "title": "Account",
-        "type": "object"
-      },
-      "AppealIn": {
-        "properties": {
-          "text": {
-            "maxLength": 2000,
-            "minLength": 10,
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text"
-        ],
-        "title": "AppealIn",
         "type": "object"
       },
       "ArchiveIn": {
@@ -276,6 +278,32 @@
           "status"
         ],
         "title": "BulkStatusIn",
+        "type": "object"
+      },
+      "BusinessIn": {
+        "properties": {
+          "bin": {
+            "title": "Bin",
+            "type": "string"
+          },
+          "company": {
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Company",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company",
+          "bin"
+        ],
+        "title": "BusinessIn",
         "type": "object"
       },
       "Category": {
@@ -682,6 +710,29 @@
         "title": "CreateIn",
         "type": "object"
       },
+      "Decision": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "Decision",
+        "type": "object"
+      },
       "DeviceIn": {
         "properties": {
           "platform": {
@@ -977,6 +1028,18 @@
             "$ref": "#/components/schemas/Condition",
             "default": "used"
           },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
           "copied_from": {
             "anyOf": [
               {
@@ -1095,6 +1158,11 @@
           "seller_type": {
             "$ref": "#/components/schemas/SellerType",
             "default": "private"
+          },
+          "stale_stage": {
+            "default": 0,
+            "title": "Stale Stage",
+            "type": "integer"
           },
           "status": {
             "$ref": "#/components/schemas/ListingStatus",
@@ -1867,6 +1935,11 @@
             },
             "title": "Active",
             "type": "array"
+          },
+          "business_verified": {
+            "default": false,
+            "title": "Business Verified",
+            "type": "boolean"
           },
           "city": {
             "title": "City",
@@ -2827,6 +2900,43 @@
         ],
         "title": "StartIn",
         "type": "object"
+      },
+      "app__modules__moderation__AppealIn": {
+        "properties": {
+          "text": {
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "AppealIn",
+        "type": "object"
+      },
+      "app__modules__trust__AppealIn": {
+        "properties": {
+          "text": {
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Text",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 80,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "text"
+        ],
+        "title": "AppealIn",
+        "type": "object"
       }
     }
   },
@@ -3179,6 +3289,60 @@
         "summary": "End Session",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/api/v1/admin/analytics": {
+      "get": {
+        "description": "ADM-003: activity, sign-ups, listings, bot, support, regions, conversion, retention, payments.",
+        "operationId": "get_analytics_api_v1_admin_analytics_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 90,
+              "minimum": 7,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics",
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -5359,7 +5523,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AppealIn"
+                "$ref": "#/components/schemas/app__modules__moderation__AppealIn"
               }
             }
           },
@@ -5388,6 +5552,58 @@
           }
         },
         "summary": "Post Appeal",
+        "tags": [
+          "listings"
+        ]
+      }
+    },
+    "/api/v1/listings/{listing_id}/confirm": {
+      "post": {
+        "operationId": "post_confirm_api_v1_listings__listing_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "title": "Listing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Listing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Confirm",
         "tags": [
           "listings"
         ]
@@ -7166,6 +7382,127 @@
         ]
       }
     },
+    "/api/v1/profile/me/history": {
+      "delete": {
+        "operationId": "clear_history_api_v1_profile_me_history_delete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clear History",
+        "tags": [
+          "profile"
+        ]
+      },
+      "get": {
+        "description": "USER-002: listings I opened in the last 90 days, newest first.",
+        "operationId": "my_history_api_v1_profile_me_history_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My History",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/profile/me/history/{listing_id}": {
+      "delete": {
+        "operationId": "forget_one_api_v1_profile_me_history__listing_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "title": "Listing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forget One",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
     "/api/v1/profile/me/listings": {
       "get": {
         "description": "All of the user's listings in every status, newest first (for \"My listings\" in the app).",
@@ -7991,6 +8328,336 @@
         "summary": "Api Results",
         "tags": [
           "tasks"
+        ]
+      }
+    },
+    "/api/v1/trust/appeals": {
+      "get": {
+        "operationId": "list_appeals_api_v1_trust_appeals_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Appeals",
+        "tags": [
+          "trust"
+        ]
+      },
+      "post": {
+        "description": "File an appeal with the token returned (header X-Appeal-Token) when sign-in was refused.",
+        "operationId": "post_appeal_api_v1_trust_appeals_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__modules__trust__AppealIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Appeal",
+        "tags": [
+          "trust"
+        ]
+      }
+    },
+    "/api/v1/trust/appeals/{appeal_id}": {
+      "post": {
+        "operationId": "post_appeal_decision_api_v1_trust_appeals__appeal_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appeal_id",
+            "required": true,
+            "schema": {
+              "title": "Appeal Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Appeal Decision",
+        "tags": [
+          "trust"
+        ]
+      }
+    },
+    "/api/v1/trust/business": {
+      "get": {
+        "operationId": "list_business_api_v1_trust_business_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Business",
+        "tags": [
+          "trust"
+        ]
+      },
+      "post": {
+        "operationId": "post_business_api_v1_trust_business_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Business",
+        "tags": [
+          "trust"
+        ]
+      }
+    },
+    "/api/v1/trust/business/mine": {
+      "get": {
+        "operationId": "my_business_api_v1_trust_business_mine_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Business",
+        "tags": [
+          "trust"
+        ]
+      }
+    },
+    "/api/v1/trust/business/{request_id}": {
+      "post": {
+        "operationId": "post_business_decision_api_v1_trust_business__request_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Business Decision",
+        "tags": [
+          "trust"
         ]
       }
     },

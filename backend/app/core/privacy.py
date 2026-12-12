@@ -32,6 +32,7 @@ from .db import (
     SessionRow,
     SmsCodeRow,
     TaskResultRow,
+    ViewHistoryRow,
     utcnow,
 )
 
@@ -61,6 +62,7 @@ def export(account_id: str) -> dict:
             "favorites": [r.listing_id for r in s.scalars(select(FavoriteRow).where(FavoriteRow.account_id == account_id))],
             "messages_sent": [_plain(r) for r in s.scalars(select(MessageRow).where(MessageRow.sender_id == account_id))],
             "conversations": [c.id for c in convs],
+            "view_history": [_plain(r) for r in s.scalars(select(ViewHistoryRow).where(ViewHistoryRow.account_id == account_id))],
             "saved_searches": [_plain(r) for r in s.scalars(select(SearchTaskRow).where(SearchTaskRow.account_id == account_id))],
             "payments": [_plain(r) for r in s.scalars(select(PaymentRow).where(PaymentRow.account_id == account_id))],
             "push_devices": len(s.scalars(select(PushDeviceRow).where(PushDeviceRow.account_id == account_id)).all()),
@@ -84,7 +86,8 @@ def erase(account_id: str) -> None:
                 s.delete(p)
         tasks = select(SearchTaskRow.id).where(SearchTaskRow.account_id == account_id)
         s.execute(delete(TaskResultRow).where(TaskResultRow.task_id.in_(tasks)))
-        for model in (SearchTaskRow, SessionRow, PushDeviceRow, FavoriteRow, NotificationRow, HiddenListingRow):
+        for model in (SearchTaskRow, SessionRow, PushDeviceRow, FavoriteRow, NotificationRow, HiddenListingRow,
+                      ViewHistoryRow):
             s.execute(delete(model).where(model.account_id == account_id))
         acc.phone = ("del" + account_id.replace("-", ""))[:16]
         acc.name, acc.email, acc.notify_prefs = DELETED_NAME, "", None

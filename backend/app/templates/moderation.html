@@ -32,5 +32,50 @@
     </article>
     {% endfor %}
   </div>
+
+  <div class="section__head section__head--sub" id="appeal"><h2>Апелляции на ограничение аккаунта</h2><span class="muted">{{ appeals|length }}</span></div>
+  {% if not appeals %}<p class="muted">Новых апелляций нет.</p>{% endif %}
+  <div class="modq">
+    {% for a in appeals %}
+    <article class="panel modq__item">
+      <div class="modq__head"><span class="modq__kind modq__kind--appeal">Аккаунт</span>
+        <span class="muted small">№ {{ a.id }} · {{ a.created_at|local }}</span></div>
+      <a class="modq__title" href="/admin?q={{ a.account_id }}">{{ a.name or "Пользователь" }}</a>
+      <p class="muted small">Ограничен {{ a.blocked_at|local }}{% if a.reason %}: {{ a.reason }}{% endif %}</p>
+      <blockquote class="modq__text">{{ a.text }}</blockquote>
+      {% if a.blocked_by == user.id %}<p class="small muted">Вы ограничили этот аккаунт, поэтому решение принимает другой сотрудник.</p>
+      {% else %}
+      <form method="post" action="/moderation/appeal/{{ a.id }}" class="modq__form">
+        <input name="note" maxlength="1000" placeholder="Комментарий к решению">
+        <div class="owner__btns">
+          <button class="btn btn--accent" name="decision" value="approve">Снять ограничение</button>
+          <button class="btn btn--soft" name="decision" value="reject">Оставить</button>
+        </div>
+      </form>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+
+  <div class="section__head section__head--sub" id="business"><h2>Подтверждение бизнеса</h2><span class="muted">{{ business|length }}</span></div>
+  {% if not business %}<p class="muted">Новых заявок нет.</p>{% endif %}
+  <div class="modq">
+    {% for b in business %}
+    <article class="panel modq__item">
+      <div class="modq__head"><span class="modq__kind modq__kind--auto">Бизнес</span>
+        <span class="muted small">№ {{ b.id }} · {{ b.created_at|local }}</span></div>
+      <p class="modq__title">{{ b.company }}</p>
+      <p class="muted small">БИН {{ b.bin }} · <a href="/user/{{ b.account_id }}" target="_blank" rel="noopener">профиль продавца</a></p>
+      {% if b.text %}<blockquote class="modq__text">{{ b.text }}</blockquote>{% endif %}
+      <form method="post" action="/moderation/business/{{ b.id }}" class="modq__form">
+        <input name="note" maxlength="1000" placeholder="Комментарий для продавца">
+        <div class="owner__btns">
+          <button class="btn btn--accent" name="decision" value="approve">Подтвердить</button>
+          <button class="btn btn--soft" name="decision" value="reject">Отказать</button>
+        </div>
+      </form>
+    </article>
+    {% endfor %}
+  </div>
 </div>
 {% endblock %}

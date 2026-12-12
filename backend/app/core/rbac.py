@@ -22,6 +22,7 @@ class Perm(str, Enum):
     categories_manage = "categories_manage"
     roles_assign = "roles_assign"
     audit_view = "audit_view"
+    analytics_view = "analytics_view"  # product analytics (ADM-003): counts only, no personal data
 
 
 ROLES: dict[str, set[Perm]] = {

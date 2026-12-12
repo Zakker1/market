@@ -52,6 +52,9 @@
         <div class="detail__price">
           {% if listing.direction.value == "exchange" %}{{ _("Обмен") }}{% elif listing.direction.value == "buy" %}{{ _("Бюджет до") }} {{ listing.price|money }}{% else %}{{ listing.price|money }}{% endif %}
         </div>
+        {% if price_note %}
+        <p class="pricenote">{{ icon("chart") }} <span>{{ _("Цена заметно ниже, чем у похожих объявлений") if price_note.side == "lower" else _("Цена заметно выше, чем у похожих объявлений") }}: {{ _("в среднем") }} {{ price_note.median|money }} {{ _("по") }} {{ price_note.count }} {{ _("объявлениям.") }} {{ _("Это не повод считать продавца недобросовестным; просто уточните детали перед сделкой.") }}</span></p>
+        {% endif %}
         <h1 class="detail__title">{{ listing.title }}</h1>
         <div class="detail__meta">
           <span>{{ icon("pin") }} {{ listing.city }}</span>
@@ -90,6 +93,10 @@
         {% endif %}
         <form method="post" action="/listing/{{ listing.id }}/action" class="owner">
           <b class="owner__title">{{ _("Управление объявлением") }}</b>
+          {% if listing.status.value == "active" and listing.stale_stage %}
+          <div class="stalenote">{{ icon("bell") }} <span>{% if listing.stale %}{{ _("Объявление 60 дней без подтверждения: оно ниже в поиске и не попадает в подборки бота.") }}{% else %}{{ _("Объявление давно не подтверждалось. Оно ещё актуально?") }}{% endif %}</span>
+            <button class="btn btn--accent btn--sm" name="action" value="confirm">{{ _("Да, актуально") }}</button></div>
+          {% endif %}
           <div class="owner__btns">
           {% set st = listing.status.value %}
           {% if st == "draft" %}<button class="btn btn--accent" name="action" value="publish">{{ _("Опубликовать") }}</button>{% endif %}
@@ -159,7 +166,7 @@
       {% endif %}
       <a class="panel seller" {% if listing.owner_id %}href="/user/{{ listing.owner_id }}"{% endif %}>
         <span class="seller__ava" style="--h:{{ listing.hue|brand_hue }}">{{ listing.seller_name[:1] }}</span>
-        <div><b>{{ listing.seller_name }}</b><span>{{ _("Бизнес-продавец") if listing.seller_type.value == "business" else _("Частное лицо") }}{% if seller and seller.level %} · {{ seller.level }}{% endif %}</span>
+        <div><b>{{ listing.seller_name }}</b><span>{{ _("Бизнес-продавец") if listing.seller_type.value == "business" else _("Частное лицо") }}{% if seller and seller.business_verified %} · <span class="verified">{{ icon("check") }} {{ _("подтверждён") }}</span>{% endif %}{% if seller and seller.level %} · {{ seller.level }}{% endif %}{% if listing.stale %} · <em class="stale">{{ _("Неактивный продавец") }}</em>{% endif %}</span>
         {% if seller %}<span class="small">{% if seller.rating %}★ {{ seller.rating }} · {{ seller.ratings_count }} {{ _("отзыв.") }}{% else %}{{ _("Мало оценок для рейтинга") }}{% endif %}{% if seller.since %} {{ _("· с") }} {{ seller.since.strftime("%Y") }}{% endif %}</span>{% endif %}</div>
       </a>
       {% if stats %}

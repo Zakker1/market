@@ -64,6 +64,7 @@ class PublicProfile(BaseModel):
     name: str
     city: str
     seller_type: str
+    business_verified: bool = False  # ID-003: a staff member checked the documents
     since: datetime | None = None  # hidden by the person's choice
     level: str | None = None
     sales: int | None = None       # hidden by the person's choice
@@ -106,7 +107,7 @@ def profile(account_id: str) -> PublicProfile:
     listings = [x for x in repo.listings_of(acc.id)]
     out = PublicProfile(
         id=acc.id, name=acc.name or "Пользователь", city=acc.city, seller_type=acc.seller_type.value,
-        since=None if acc.hide_since else acc.created_at, level=level_for(sold_count),
+        business_verified=acc.business_verified, since=None if acc.hide_since else acc.created_at, level=level_for(sold_count),
         sales=None if acc.hide_sales else sold_count, confirmed_sales=confirmed, ratings_count=len(reviews),
         active=[x for x in listings if x.status in (ListingStatus.active, ListingStatus.reserved)][:40],
         sold=[x for x in listings if x.status == ListingStatus.sold][:20])
@@ -211,6 +212,8 @@ def _viewer(request: Request, account: Account | None) -> str:
 def record_view(listing: Listing, request: Request, account: Account | None) -> None:
     if account is not None and account.id == listing.owner_id:
         return
+    if account is not None:
+        repo.remember_view(account.id, listing.id)  # USER-002: the person's own history
     key = (listing.id, utcnow().date().isoformat(), _viewer(request, account))
     with SessionLocal.begin() as s:
         if s.get(ListingViewRow, key) is None:

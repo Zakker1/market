@@ -317,6 +317,20 @@ def post_extend(listing_id: str, account: Account = Depends(current_account)):
     return extend_reserve(owned(listing_id, account), account.id)
 
 
+def confirm_relevant(listing: Listing, actor_id: str) -> Listing:
+    """ADV-007: the seller says the listing is still relevant; reminders start counting again."""
+    if listing.status != S.active:
+        raise HTTPException(409, "Подтвердить можно только активное объявление")
+    repo.confirm_listing(listing.id)
+    repo.listing_event(listing.id, actor_id, "confirmed", {})
+    return repo.listing_by_id(listing.id)
+
+
+@router.post("/{listing_id}/confirm", response_model=Listing)
+def post_confirm(listing_id: str, account: Account = Depends(current_account)):
+    return confirm_relevant(owned(listing_id, account), account.id)
+
+
 @router.post("/{listing_id}/copy", response_model=Listing, status_code=201)
 def post_copy(listing_id: str, account: Account = Depends(current_account)):
     return copy_listing(owned(listing_id, account), account)

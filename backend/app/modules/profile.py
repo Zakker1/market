@@ -66,6 +66,22 @@ def deactivate_me(account: Account = Depends(current_account)):
     repo.audit(account.id, "account.deactivate", "account", account.id)
 
 
+@router.get("/me/history")
+def my_history(account: Account = Depends(current_account)):
+    """USER-002: listings I opened in the last 90 days, newest first."""
+    return [{"viewed_at": at, "listing": x} for at, x in repo.view_history(account.id)]
+
+
+@router.delete("/me/history", status_code=204)
+def clear_history(account: Account = Depends(current_account)):
+    repo.forget_views(account.id)
+
+
+@router.delete("/me/history/{listing_id}", status_code=204)
+def forget_one(listing_id: str, account: Account = Depends(current_account)):
+    repo.forget_views(account.id, listing_id)
+
+
 @router.get("/me/consents")
 def my_consents(account: Account = Depends(current_account)):
     """History of accepted documents and what still needs accepting."""

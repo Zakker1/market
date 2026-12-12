@@ -39,6 +39,7 @@ def _score(listing: Listing, keywords: list[str]) -> float:
 def find_matches(p: SearchTaskParams) -> list[Match]:
     pool = repo.find_listings(direction=Direction.sale, statuses=(ListingStatus.active,),
                               categories_in=repo.child_slugs(p.category) if p.category else None)
+    pool = [x for x in pool if not x.stale]  # ADV-007: the bot does not offer listings of inactive sellers
     if p.city:
         pool = [x for x in pool if x.city == p.city] or pool
     scored = sorted(((x, _score(x, p.keywords)) for x in pool), key=lambda t: -t[1])
@@ -112,3 +113,31 @@ def api_matches(params: SearchTaskParams, authorization: str = Header(default=""
     account = repo.account_for_token(authorization.removeprefix("Bearer ").strip())
     require_access(account, "умному поиску")
     return find_matches(params)
+
+
+# ---------- price check (BOT-007) ----------
+
+PRICE_SAMPLES = 5        # fewer similar listings: say nothing
+LOW, HIGH = Decimal("0.6"), Decimal("1.8")
+
+
+def price_note(listing: Listing) -> dict | None:
+    """A neutral note when the price is far from similar listings. Never a verdict about the seller (BOT-007)."""
+    if listing.direction != Direction.sale or listing.price <= 0:
+        return None
+    pool = [x for x in repo.find_listings(direction=Direction.sale, categories_in={listing.category})
+            if x.id != listing.id and x.price > 0]
+    words = set(nlp.keywords(nlp.normalize(listing.title)))
+    similar = [x for x in pool if words & set(nlp.keywords(nlp.normalize(x.title)))]
+    sample = similar if len(similar) >= PRICE_SAMPLES else pool
+    if len(sample) < PRICE_SAMPLES:
+        return None
+    prices = sorted(x.price for x in sample)
+    mid = prices[len(prices) // 2] if len(prices) % 2 else (prices[len(prices) // 2 - 1] + prices[len(prices) // 2]) / 2
+    if listing.price < mid * LOW:
+        side = "lower"
+    elif listing.price > mid * HIGH:
+        side = "higher"
+    else:
+        return None
+    return {"side": side, "median": mid, "count": len(sample)}

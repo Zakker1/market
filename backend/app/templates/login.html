@@ -15,6 +15,20 @@
       <label class="field"><span>{{ _("Номер телефона") }}</span>
         <input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __" value="{{ phone }}" required data-phone>
       </label>
+    {% elif step == "blocked" %}
+      <h1>{{ _("Аккаунт ограничен") }}</h1>
+      {% if reason %}<p class="muted">{{ _("Причина:") }} {{ reason|t }}</p>{% endif %}
+      {% if appeal_token %}
+      <p class="muted">{{ _("Если считаете решение ошибочным, обжалуйте его в течение 14 дней. Апелляцию рассмотрит другой сотрудник.") }}</p>
+      <input type="hidden" name="token" value="{{ appeal_token }}">
+      <label class="field"><span>{{ _("Что произошло") }}</span>
+        <textarea name="text" rows="4" minlength="10" maxlength="2000" required>{{ appeal_text or "" }}</textarea></label>
+      {% else %}
+      <p class="muted">{{ _("Срок обжалования прошёл или апелляция уже подана. Напишите в поддержку.") }}</p>
+      {% endif %}
+    {% elif step == "appealed" %}
+      <h1>{{ _("Апелляция отправлена") }}</h1>
+      <p class="muted">{{ _("Сотрудник рассмотрит её и пришлёт решение. Если ограничение снимут, вы сможете войти как обычно.") }}</p>
     {% else %}
       <h1>{{ _("Введите код") }}</h1>
       <p class="muted">{{ _("Код отправлен на") }} {{ phone }}. <a href="/login?next={{ next|urlencode }}">{{ _("Изменить номер") }}</a></p>
@@ -29,7 +43,12 @@
     <label class="check check--terms"><input type="checkbox" name="accept" required>
       <span>{{ _("Принимаю") }} <a href="/legal/terms" target="_blank" rel="noopener">{{ _("пользовательское соглашение") }}</a>, <a href="/legal/privacy" target="_blank" rel="noopener">{{ _("политику конфиденциальности") }}</a> {{ _("и") }} <a href="/legal/rules" target="_blank" rel="noopener">{{ _("правила") }}</a></span></label>
     {% endif %}
+    {% if step == "blocked" %}
+      {% if appeal_token %}<button class="btn btn--accent btn--lg btn--block" type="submit" formaction="/login/appeal">{{ _("Отправить апелляцию") }}</button>{% endif %}
+      <a class="btn btn--soft btn--block" href="/feedback">{{ _("Написать в поддержку") }}</a>
+    {% elif step != "appealed" %}
     <button class="btn btn--accent btn--lg btn--block" type="submit">{{ _("Получить код") if step == "phone" else _("Войти") }}</button>
+    {% endif %}
     {% if step == "phone" %}<p class="fine">{{ _("Перед входом мы попросим принять") }} <a href="/legal/terms">{{ _("соглашение") }}</a> {{ _("и") }} <a href="/legal/privacy">{{ _("политику конфиденциальности") }}</a>.</p>{% endif %}
   </form>
 </section>

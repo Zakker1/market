@@ -48,13 +48,14 @@ def search_listings(
     if q and q.strip():
         items = search_index.match(items, q)
         if sort == "relevant":
-            return items
+            return sorted(items, key=lambda x: x.stale)  # stable: relevance order, inactive sellers last
     if sort == "cheap":
         items.sort(key=lambda x: x.price)
     elif sort == "expensive":
         items.sort(key=lambda x: x.price, reverse=True)
     else:
         items.sort(key=lambda x: x.created_at, reverse=True)
+    items.sort(key=lambda x: x.stale)  # ADV-007: listings of inactive sellers go below the current ones
     return items
 
 

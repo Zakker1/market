@@ -226,13 +226,30 @@ def run_task(task_id: int, announce: bool = True) -> list[tuple[str, str]]:
     return changed if announce else []
 
 
+STALE_TEXT = {
+    30: "Объявлению «{t}» 30 дней. Если оно ещё актуально, подтвердите это на странице объявления.",
+    45: "Объявлению «{t}» 45 дней без подтверждения. Через 15 дней оно опустится ниже в поиске.",
+    60: "Объявление «{t}» не подтверждалось 60 дней: оно показывается ниже актуальных и не попадает в подборки "
+        "бота. Подтвердите актуальность, чтобы вернуть его на место.",
+}
+
+
+def housekeeping() -> None:
+    """Daily chores of the background loop: scheduled erasures, relevance reminders, old view history."""
+    privacy.erase_due()  # accounts whose 30 days to cancel deletion have passed
+    for owner, lid, title, days in repo.stale_due():  # ADV-007
+        notify.notify(owner, "listing", "Объявление ещё актуально?", STALE_TEXT[days].format(t=title),
+                      f"/listing/{lid}", dedup_key=f"stale:{lid}:{days}")
+    repo.purge_history()  # USER-002: 90 days
+
+
 def run_all() -> int:
     """One pass over all active tasks of people with access. Returns the number of notifications sent."""
     purge()
     try:
-        privacy.erase_due()  # accounts whose 30 days to cancel deletion have passed
+        housekeeping()
     except Exception:
-        log.exception("scheduled erase failed")
+        log.exception("housekeeping failed")
     with SessionLocal() as s:
         tasks = s.execute(select(SearchTaskRow.id, SearchTaskRow.account_id).where(SearchTaskRow.active)).all()
     per_person: dict[str, dict[str, list[str]]] = {}

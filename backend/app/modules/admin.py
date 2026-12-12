@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from ..core import repo
@@ -57,7 +57,7 @@ def block_user(target: Account, actor: Account, reason: str) -> Account:
         raise HTTPException(409, "Нельзя заблокировать себя")
     if ROLES.get(target.role) and actor.role != "admin":
         raise HTTPException(403, "Сотрудника может заблокировать только администратор")
-    result = repo.set_blocked(target.id, True, reason)
+    result = repo.set_blocked(target.id, True, reason, by=actor.id)
     repo.audit(actor.id, "user.block", "account", target.id, {"reason": reason})
     return result
 
@@ -145,6 +145,14 @@ def rename_category(slug: str, body: CategoryRename, actor: Account = Depends(re
     repo.audit(actor.id, "category.rename", "category", slug,
                {"from": [old.name, old.name_kk], "to": [body.name, body.name_kk]})
     return result
+
+
+@router.get("/analytics")
+def get_analytics(days: int = Query(30, ge=7, le=90), _: Account = Depends(require(Perm.analytics_view))):
+    """ADM-003: activity, sign-ups, listings, bot, support, regions, conversion, retention, payments."""
+    from ..core import analytics
+
+    return analytics.report(days)
 
 
 @router.get("/audit", response_model=list[AuditEntry])

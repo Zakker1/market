@@ -9,7 +9,7 @@ import hashlib
 import secrets
 import time
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -22,6 +22,7 @@ from .db import (
     CategoryRow,
     ConfirmCodeRow,
     ConversationRow,
+    DailyActiveRow,
     FavoriteRow,
     ListingEventRow,
     ListingRow,
@@ -33,6 +34,7 @@ from .db import (
     SessionRow,
     SmsCodeRow,
     UserBlockRow,
+    ViewHistoryRow,
     engine,
     utcnow,
 )
@@ -171,6 +173,7 @@ def _to_model(r: ListingRow) -> Listing:
         price_history=[PricePoint(price=p.price, changed_at=p.changed_at) for p in r.price_history],
         updated_at=r.updated_at, reserved_until=r.reserved_until, reserve_extended=r.reserve_extended,
         expires_at=r.expires_at, archived_at=r.archived_at, copied_from=r.copied_from,
+        confirmed_at=r.confirmed_at, stale_stage=r.stale_stage or 0,
         photos=[Photo(id=p.id, url=media.storage.url(p.key), thumb_url=media.storage.url(p.thumb_key))
                 for p in r.photos],
     )
@@ -339,6 +342,7 @@ def _account(r: AccountRow) -> Account:
                    blocked=r.blocked, blocked_reason=r.blocked_reason, email=r.email or "",
                    hide_since=bool(r.hide_since), hide_sales=bool(r.hide_sales),
                    email_verified=bool(r.email_verified and r.email), deactivated=bool(r.deactivated),
+                   blocked_at=r.blocked_at, business_verified=bool(r.business_verified),
                    delete_after=r.delete_after, created_at=r.created_at)
 
 
@@ -357,6 +361,8 @@ def update_account(account_id: str, **fields) -> Account:
         r = s.get(AccountRow, account_id)
         for k, v in fields.items():
             setattr(r, k, v.value if hasattr(v, "value") else v)
+        if r.seller_type != "business":
+            r.business_verified = False  # ID-003: the mark belongs to a business seller only
         s.flush()
         return _account(r)
 
@@ -365,11 +371,18 @@ SESSION_IDLE = timedelta(days=90)  # AUTH-005: a session unused this long ends b
 SEEN_STEP = timedelta(hours=1)  # last_seen is written at most hourly, not on every request
 
 
+def _mark_login(s, account_id: str) -> None:
+    day = _kz_day(utcnow()).isoformat()
+    if s.get(DailyActiveRow, (day, account_id)) is None:
+        s.add(DailyActiveRow(day=day, account_id=account_id))
+
+
 def create_session(account_id: str, device: str = "") -> str:
     """New session. Returns the token; the caller learns from `is_new_device` whether to warn by email."""
     token = secrets.token_urlsafe(32)
     with SessionLocal.begin() as s:
         s.add(SessionRow(token_hash=_hash(token), account_id=account_id, device=device[:120], last_seen=utcnow()))
+        _mark_login(s, account_id)
     return token
 
 
@@ -392,8 +405,11 @@ def account_for_token(token: str) -> Account | None:
         if sess.last_seen and now - sess.last_seen > SESSION_IDLE:
             s.delete(sess)
             return None
-        if not sess.last_seen or now - sess.last_seen > SEEN_STEP:
+        if not sess.last_seen or now - sess.last_seen > SEEN_STEP or _kz_day(sess.last_seen) != _kz_day(now):
             sess.last_seen = now
+            day = _kz_day(now).isoformat()  # ADM-003: one activity row per person and day
+            if s.get(DailyActiveRow, (day, sess.account_id)) is None:
+                s.add(DailyActiveRow(day=day, account_id=sess.account_id))
         r = s.get(AccountRow, sess.account_id)
         return _account(r) if r and not r.blocked else None  # a blocked account is signed out everywhere
 
@@ -586,10 +602,11 @@ def find_accounts(text: str = "", limit: int = 50) -> list[Account]:
         return [_account(r) for r in s.scalars(q)]
 
 
-def set_blocked(account_id: str, blocked: bool, reason: str = "") -> Account:
+def set_blocked(account_id: str, blocked: bool, reason: str = "", by: str | None = None) -> Account:
     with SessionLocal.begin() as s:
         r = s.get(AccountRow, account_id)
         r.blocked, r.blocked_reason = blocked, reason if blocked else ""
+        r.blocked_at, r.blocked_by = (utcnow(), by) if blocked else (None, None)
         if blocked:
             s.execute(SessionRow.__table__.delete().where(SessionRow.account_id == account_id))
         s.flush()
@@ -870,3 +887,74 @@ def favorites_count(listing_id: str) -> int:
     with SessionLocal() as s:
         return s.scalar(select(func.count()).select_from(FavoriteRow)
                         .where(FavoriteRow.listing_id == listing_id)) or 0
+
+
+# ---------- relevance of listings (ADV-007) ----------
+
+STALE_STEPS = (30, 45, 60)  # calendar days without confirmation: reminder, reminder, «Неактивный продавец»
+
+
+def _kz_day(dt: datetime):
+    from zoneinfo import ZoneInfo
+
+    return dt.astimezone(ZoneInfo("Asia/Almaty")).date()
+
+
+def stale_due(now: datetime | None = None) -> list[tuple[str, str, str, int]]:
+    """Move active listings to their next stage; returns (owner, listing id, title, days) to remind."""
+    now = now or utcnow()
+    out = []
+    with SessionLocal.begin() as s:
+        rows = s.scalars(select(ListingRow).where(ListingRow.status == ListingStatus.active.value,
+                                                  ListingRow.owner_id.is_not(None), ListingRow.stale_stage < 60))
+        for r in rows:
+            days = (_kz_day(now) - _kz_day(r.confirmed_at or r.created_at)).days
+            reached = max((d for d in STALE_STEPS if days >= d), default=0)
+            if reached > (r.stale_stage or 0):
+                r.stale_stage = reached
+                out.append((r.owner_id, r.id, r.title, reached))
+    return out
+
+
+def confirm_listing(listing_id: str) -> None:
+    with SessionLocal.begin() as s:
+        r = s.get(ListingRow, listing_id)
+        r.confirmed_at, r.stale_stage = utcnow(), 0
+
+
+# ---------- view history (USER-002) and daily activity (ADM-003) ----------
+
+HISTORY_KEEP = timedelta(days=90)
+
+
+def remember_view(account_id: str, listing_id: str) -> None:
+    with SessionLocal.begin() as s:
+        row = s.get(ViewHistoryRow, (account_id, listing_id))
+        if row:
+            row.viewed_at = utcnow()
+        else:
+            s.add(ViewHistoryRow(account_id=account_id, listing_id=listing_id))
+
+
+def view_history(account_id: str) -> list[tuple[datetime, Listing]]:
+    cutoff = utcnow() - HISTORY_KEEP
+    with SessionLocal() as s:
+        rows = s.execute(select(ViewHistoryRow.viewed_at, ListingRow).join(
+            ListingRow, ListingRow.id == ViewHistoryRow.listing_id).where(
+            ViewHistoryRow.account_id == account_id, ViewHistoryRow.viewed_at >= cutoff)
+            .order_by(ViewHistoryRow.viewed_at.desc()).limit(200)).all()
+        return [(at, _to_model(r)) for at, r in rows]
+
+
+def forget_views(account_id: str, listing_id: str | None = None) -> None:
+    with SessionLocal.begin() as s:
+        q = delete(ViewHistoryRow).where(ViewHistoryRow.account_id == account_id)
+        if listing_id:
+            q = q.where(ViewHistoryRow.listing_id == listing_id)
+        s.execute(q)
+
+
+def purge_history() -> None:
+    with SessionLocal.begin() as s:
+        s.execute(delete(ViewHistoryRow).where(ViewHistoryRow.viewed_at < utcnow() - HISTORY_KEEP))
+

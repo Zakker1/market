@@ -20,7 +20,7 @@ from ..core.models import Account, Condition, Direction, ListingStatus, MatchTyp
 from ..core.rbac import ROLE_NAMES, Perm, can
 from ..modules import account as acct
 from ..modules import admin as adm
-from ..modules import auth, bot
+from ..modules import auth, bot, trust
 from ..modules import chat as ch
 from ..modules import compare as cmp
 from ..modules import favorites as fav_mod
@@ -78,7 +78,7 @@ def local_time(dt: datetime | None, fmt: str = "%d.%m.%Y %H:%M") -> str:
 
 
 EVENT_NAMES = {
-    "created": "Создано", "published": "Опубликовано", "copied": "Создано копированием", "status": "Статус", "price": "Цена",
+    "created": "Создано", "published": "Опубликовано", "confirmed": "Актуальность подтверждена", "copied": "Создано копированием", "status": "Статус", "price": "Цена",
     "edit": "Изменено", "reserve_extended": "Резерв продлён", "reserve_expired": "Резерв истёк",
     "expired": "Срок запроса истёк", "photo_added": "Добавлено фото", "photo_removed": "Удалено фото",
 }
@@ -205,11 +205,12 @@ def listing_page(request: Request, listing_id: str):
     can_report = bool(user and not is_owner and listing.status.value in ("active", "reserved"))
     watching = bool(user and repo.favorite_state(user.id, listing.id)[1])
     rep.record_view(listing, request, user)
+    price_note = None if is_owner or listing.status.value not in ("active", "reserved") else bot.price_note(listing)
     seller = rep.profile(listing.owner_id) if listing.owner_id else None
     deal_id, reviewed = rep.deal_for(listing.id, user.id) if user and not is_owner else (None, False)
     can_confirm = bool(user and not is_owner and not deal_id and listing.status.value in ("reserved", "sold")
                        and ch.has_dialog(listing.id, user.id))
-    return render(request, "listing.html", listing=listing, similar=similar, is_owner=is_owner,
+    return render(request, "listing.html", listing=listing, similar=similar, is_owner=is_owner, price_note=price_note,
                   history=repo.events_of(listing.id)[-12:][::-1] if is_owner else [],
                   moderation=moderation_info, can_report=can_report, report_reasons=mod.REPORT_REASONS,
                   category=repo.category_by_slug(listing.category), watching=watching,
@@ -271,7 +272,22 @@ def moderation_page(request: Request):
     if not can(user, Perm.moderate):
         raise HTTPException(404)
     items = [(c, repo.listing_by_id(c.listing_id)) for c in repo.cases(status="open")]
-    return render(request, "moderation.html", items=[(c, x) for c, x in items if x], kinds=CASE_KINDS)
+    return render(request, "moderation.html", items=[(c, x) for c, x in items if x], kinds=CASE_KINDS,
+                  appeals=trust.appeals(), business=trust.business_requests())
+
+
+@router.post("/moderation/{kind}/{item_id}")
+def trust_resolve(request: Request, kind: str, item_id: int, decision: str = Form(...), note: str = Form("")):
+    """Account appeals (PROF-004) and business checks (ID-003) from the moderation page."""
+    user = user_of(request)
+    if not can(user, Perm.moderate) or kind not in ("appeal", "business") or decision not in ("approve", "reject"):
+        raise HTTPException(404)
+    body = trust.Decision(decision=decision, note=note[:1000])
+    try:
+        (trust.decide_appeal if kind == "appeal" else trust.decide_business)(item_id, body, user)
+    except HTTPException as exc:
+        return RedirectResponse(f"/moderation?err={quote(str(exc.detail))}#{kind}", status_code=303)
+    return RedirectResponse(f"/moderation?done=1#{kind}", status_code=303)
 
 
 @router.post("/moderation/{case_id}")
@@ -293,7 +309,7 @@ def moderation_resolve(request: Request, case_id: int, decision: str = Form(...)
 OWNER_ACTIONS = {
     "publish": ListingStatus.active, "activate": ListingStatus.active, "restore": ListingStatus.active,
     "reserve": ListingStatus.reserved, "sold": ListingStatus.sold, "archive": ListingStatus.archived,
-    "extend": None, "copy": None,
+    "extend": None, "copy": None, "confirm": None,
 }
 
 
@@ -311,6 +327,8 @@ def listing_action(request: Request, listing_id: str, action: str = Form(...)):
             return RedirectResponse(f"/listing/{copy.id}?copied=1", status_code=303)
         if action == "extend":
             lst.extend_reserve(listing, user.id)
+        elif action == "confirm":
+            lst.confirm_relevant(listing, user.id)
         else:
             lst.change_status(listing, OWNER_ACTIONS[action], user.id)
     except HTTPException as exc:
@@ -420,12 +438,30 @@ def login_submit(request: Request, phone: str = Form(""), code: str = Form(""), 
         return render(request, "login.html", step="phone", phone=phone, next=nxt,
                       error="Введите номер в формате +7 7XX XXX XX XX")
     except HTTPException as exc:
+        if exc.status_code == 403:  # restricted: explain and offer an appeal (PROF-004)
+            acc = repo.account_by_phone(auth.StartIn(phone=phone).phone)
+            return render(request, "login.html", step="blocked", phone=phone, next=nxt, error="",
+                          reason=acc.blocked_reason if acc else "",
+                          appeal_token=(exc.headers or {}).get("X-Appeal-Token", ""))
         return render(request, "login.html", step="code", phone=phone, next=nxt, error=exc.detail,
                       terms=_needs_terms(phone), dev_code=settings.dev_sms_code)
     resp = RedirectResponse("/profile?restored=1" if result.restored else nxt, status_code=303)
     resp.set_cookie(COOKIE, result.token, httponly=True, samesite="lax", max_age=60 * 60 * 24 * 30,
                     secure=settings.environment != "development")
     return resp
+
+
+@router.post("/login/appeal", response_class=HTMLResponse)
+def login_appeal(request: Request, token: str = Form(""), text: str = Form("")):
+    try:
+        trust.file_appeal(trust.AppealIn(token=token, text=text))
+    except ValidationError:
+        return render(request, "login.html", step="blocked", phone="", next="/profile", reason="", appeal_token=token,
+                      error="Опишите ситуацию подробнее: от 10 символов", appeal_text=text)
+    except HTTPException as exc:
+        return render(request, "login.html", step="blocked", phone="", next="/profile", reason="", appeal_token="",
+                      error=exc.detail)
+    return render(request, "login.html", step="appealed", phone="", next="/profile", error="")
 
 
 @router.get("/lang/{code}")
@@ -654,7 +690,8 @@ def profile_page(request: Request):
     if tab not in counts:
         tab = "active"
     shown = [x for x in mine if x.status.value == tab]
-    return render(request, "profile.html", mine=shown, counts=counts, tab=tab)
+    return render(request, "profile.html", mine=shown, counts=counts, tab=tab,
+                  business_reqs=trust.business_requests(account_id=user.id))
 
 
 @router.post("/profile/bulk")
@@ -682,13 +719,31 @@ async def profile_bulk(request: Request):
 
 @router.post("/profile", response_class=HTMLResponse)
 def profile_save(request: Request, name: str = Form(""), city: str = Form(""), hide_since: str = Form(""),
-                 hide_sales: str = Form("")):
+                 hide_sales: str = Form(""), seller_type: str = Form("")):
     user = user_of(request)
     if not user:
         return RedirectResponse("/login?next=/profile", status_code=303)
+    extra = {"city": city} if city in repo.CITIES else {}
+    if seller_type in ("private", "business"):
+        extra["seller_type"] = seller_type
     repo.update_account(user.id, name=name.strip()[:60], hide_since=hide_since == "on", hide_sales=hide_sales == "on",
-                        **({"city": city} if city in repo.CITIES else {}))
+                        **extra)
     return RedirectResponse("/profile?saved=1", status_code=303)
+
+
+@router.post("/profile/business")
+def profile_business(request: Request, company: str = Form(""), bin: str = Form(""), text: str = Form("")):
+    """ID-003: ask a staff member to confirm the business."""
+    user = user_of(request)
+    if not user:
+        return RedirectResponse("/login?next=/profile", status_code=303)
+    try:
+        trust.request_business(user, trust.BusinessIn(company=company, bin=bin, text=text))
+    except ValidationError:
+        return RedirectResponse(f"/profile?berr={quote('Проверьте название и БИН: 12 цифр')}#business", status_code=303)
+    except HTTPException as exc:
+        return RedirectResponse(f"/profile?berr={quote(str(exc.detail))}#business", status_code=303)
+    return RedirectResponse("/profile?bsent=1#business", status_code=303)
 
 
 # ---------- admin panel ----------
@@ -715,7 +770,7 @@ def admin_page(request: Request, tab: str = "users", q: str = ""):
     if not user:
         return RedirectResponse("/login?next=/admin", status_code=303)
     tabs = [t for t, p in (("users", Perm.users_view), ("categories", Perm.categories_manage),
-                           ("audit", Perm.audit_view)) if can(user, p)]
+                           ("audit", Perm.audit_view), ("analytics", Perm.analytics_view)) if can(user, p)]
     if not tabs:
         raise HTTPException(404)
     tab = tab if tab in tabs else tabs[0]
@@ -728,6 +783,11 @@ def admin_page(request: Request, tab: str = "users", q: str = ""):
         ctx["entries"] = entries
         ctx["actors"] = {a: repo.account_by_id(a) for a in actors}
         ctx["audit_names"] = AUDIT_NAMES
+    elif tab == "analytics":
+        from ..core import analytics
+
+        ctx["a"] = analytics.report()
+        ctx["cat_names"] = {c.slug: c.name for c in repo.categories()}
     return render(request, "admin.html", **ctx)
 
 
@@ -936,6 +996,32 @@ def favorites_page(request: Request):
     if isinstance(user, RedirectResponse):
         return user
     return render(request, "favorites.html", favorites=repo.favorites_of(user.id))
+
+
+@router.get("/history", response_class=HTMLResponse)
+def history_page(request: Request):
+    user = _need_user(request, "/history")
+    if isinstance(user, RedirectResponse):
+        return user
+    return render(request, "history.html", items=repo.view_history(user.id))
+
+
+@router.post("/history/clear")
+def history_clear(request: Request):
+    user = _need_user(request, "/history")
+    if isinstance(user, RedirectResponse):
+        return user
+    repo.forget_views(user.id)
+    return RedirectResponse("/history", status_code=303)
+
+
+@router.post("/history/{listing_id}/remove")
+def history_remove(request: Request, listing_id: str):
+    user = _need_user(request, "/history")
+    if isinstance(user, RedirectResponse):
+        return user
+    repo.forget_views(user.id, listing_id)
+    return RedirectResponse("/history", status_code=303)
 
 
 @router.post("/listing/{listing_id}/price")
