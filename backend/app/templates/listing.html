@@ -7,7 +7,8 @@
   <meta property="og:description" content="{{ listing.price|money }} · {{ listing.city }}">
   <meta property="og:url" content="{{ public_url }}/listing/{{ listing.id }}">
   {% if listing.photos %}<meta property="og:image" content="{{ listing.photos[0].url if listing.photos[0].url.startswith('http') else public_url ~ listing.photos[0].url }}">{% endif %}
-  <script type="application/ld+json">{{ listing_jsonld(listing)|tojson }}</script>{% endblock %}
+  <script type="application/ld+json">{{ listing_jsonld(listing)|tojson }}</script>
+  <script type="application/ld+json">{{ breadcrumbs_jsonld(listing)|tojson }}</script>{% endblock %}
 {% block robots %}{% if listing.status.value not in ("active", "reserved") %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
 {% block content %}
 <div class="wrap">

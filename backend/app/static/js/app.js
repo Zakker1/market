@@ -232,6 +232,8 @@
   }
 
   /* Forms that apply on change (the region switch in the catalog) */
+  /* a select that sends its form on change (inline handlers are blocked by the CSP) */
+  $$("select[data-submit]").forEach((el) => el.addEventListener("change", () => el.form.submit()));
   $$("form[data-autosubmit]").forEach((f) => f.addEventListener("change", () => f.requestSubmit ? f.requestSubmit() : f.submit()));
 
   /* Logo: a full turn on click, then go home (on the home page it only spins) */
@@ -677,7 +679,19 @@
 
   /* Phone input: keep +7 prefix */
   $$("[data-phone]").forEach((inp) => {
-    inp.addEventListener("focus", () => { if (!inp.value) inp.value = "+7 "; });
+    inp.addEventListener("focus", () => {
+      if (inp.value) return;
+      inp.value = "+7 ";
+      // the caret goes after "+7 ", otherwise typed digits land in front of it and the number comes out scrambled
+      requestAnimationFrame(() => inp.setSelectionRange(inp.value.length, inp.value.length));
+    });
+    inp.addEventListener("input", () => {
+      const i = inp.value.indexOf("+7 ");
+      if (i > 0) {  // the click put the caret before the prefix: move the typed digits after it
+        inp.value = "+7 " + inp.value.slice(0, i) + inp.value.slice(i + 3);
+        inp.setSelectionRange(inp.value.length, inp.value.length);
+      }
+    });
   });
 
   /* Chat: send without reload and fetch new messages every 4 s while the page is visible */

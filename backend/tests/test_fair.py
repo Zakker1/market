@@ -297,3 +297,12 @@ def test_listing_translation_is_cached_and_marked(monkeypatch):
     client.cookies.clear()
     monkeypatch.setattr(settings, "translate_url", "")
     assert client.get(f"{API}/listings/{x['id']}/translation", params={"lang": "kk"}).status_code == 503
+
+
+def test_seo_languages_sitemap_and_markup():
+    x = _post(login_as(_phone()), title=f"Велосипед {uuid.uuid4().hex[:4]}", price=60000)
+    page = client.get(f"/listing/{x['id']}?hl=kk").text
+    assert 'hreflang="kk"' in page and 'hreflang="x-default"' in page and "BreadcrumbList" in page
+    assert 'lang="kk"' in page or "Қазақ" in page
+    sm = client.get("/sitemap.xml").text
+    assert f"/listing/{x['id']}</loc>" in sm and f"/listing/{x['id']}?hl=kk</loc>" in sm

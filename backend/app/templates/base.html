@@ -6,9 +6,11 @@
   <meta name="theme-color" content="{{ '#0a1122' if theme == 'dark' else '#0b1530' }}">
   <title>{% block title %}{{ app_name }}{{ _(": покупка, продажа и обмен в Казахстане") }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ _("Маркетплейс объявлений с умным поиском: продавайте, покупайте и меняйте товары по всему Казахстану.") }}{% endblock %}">
-  <link rel="canonical" href="{{ public_url }}{% block canonical %}{{ request.url.path }}{% endblock %}">
-  {% for code in langs %}<link rel="alternate" hreflang="{{ code }}" href="{{ public_url }}/lang/{{ code }}?next={{ request.url.path|urlencode }}">
-  {% endfor %}<meta property="og:site_name" content="{{ app_name }}">
+  {% set hl = request.query_params.get("hl") %}
+  <link rel="canonical" href="{{ public_url }}{% block canonical %}{{ request.url.path }}{% endblock %}{% if hl in langs and hl != "ru" %}?hl={{ hl }}{% endif %}">
+  {% for code in langs %}<link rel="alternate" hreflang="{{ code }}" href="{{ public_url }}{{ request.url.path }}{% if code != "ru" %}?hl={{ code }}{% endif %}">
+  {% endfor %}<link rel="alternate" hreflang="x-default" href="{{ public_url }}{{ request.url.path }}">
+  <meta property="og:site_name" content="{{ app_name }}">
   <meta property="og:locale" content="{{ 'kk_KZ' if lang == 'kk' else 'ru_RU' }}">
   {% block og %}<meta property="og:type" content="website">
   <meta property="og:title" content="{{ app_name }}">{% endblock %}
@@ -104,6 +106,6 @@
 </nav>
 
 <button class="totop" type="button" data-totop aria-label="{{ _("Наверх") }}" hidden>{{ icon("arrow") }}</button>
-<script src="/static/js/app.js?v=19" defer></script>
+<script src="/static/js/app.js?v=21" defer></script>
 </body>
 </html>

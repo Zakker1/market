@@ -110,7 +110,28 @@ def listing_jsonld(x) -> dict:
     }
     if x.photos:
         data["image"] = [p.url if p.url.startswith("http") else base + p.url for p in x.photos[:5]]
+    data["sku"] = x.id
+    data["category"] = x.category
+    brand = (x.attributes or {}).get("Бренд")
+    if brand:
+        data["brand"] = {"@type": "Brand", "name": str(brand)[:80]}
+    if x.seller_name:
+        data["offers"]["seller"] = {"@type": "Organization" if x.seller_type.value == "business" else "Person",
+                                    "name": x.seller_name}
     return data
+
+
+def breadcrumbs_jsonld(x) -> dict:
+    """BreadcrumbList: Главная > category > listing, shown by search engines above the title."""
+    base = settings.public_url.rstrip("/")
+    cat = next((c for c in repo.categories() if c.slug == x.category), None)
+    items = [("Sauda", f"{base}/"), (cat.name if cat else x.category, f"{base}/catalog?category={x.category}"),
+             (x.title, f"{base}/listing/{x.id}")]
+    return {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i + 1, "name": n, "item": u} for i, (n, u) in enumerate(items)]}
+
+
+templates.env.globals["breadcrumbs_jsonld"] = breadcrumbs_jsonld
 
 
 templates.env.globals["listing_jsonld"] = listing_jsonld
@@ -138,7 +159,9 @@ def user_of(request: Request) -> Account | None:
 
 
 def render(request: Request, name: str, **ctx) -> HTMLResponse:
-    lang = i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language"))
+    # ?hl=kk gives every page its own address per language, so search engines index both versions (hreflang)
+    hl = request.query_params.get("hl")
+    lang = hl if hl in i18n.LANGS else i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language"))
     i18n.set_lang(lang)
     cats = repo.categories()
     user = user_of(request)
@@ -1530,7 +1553,11 @@ def sitemap():
     pairs = sorted({(x.category, x.city) for x in items})
     urls += [(f"{base}/catalog?category={c.slug}", None) for c in repo.categories()]
     urls += [(f"{base}/catalog?category={cat}&city={quote(city)}", None) for cat, city in pairs]
-    urls += [(f"{base}/listing/{x.id}", x.created_at.date().isoformat()) for x in items if x.status.value == "active"]
+    active = [x for x in items if x.status.value == "active"]
+    urls += [(f"{base}/listing/{x.id}", x.created_at.date().isoformat()) for x in active]
+    # shop pages of business sellers with something on sale
+    urls += [(f"{base}/user/{o}", None) for o in sorted({x.owner_id for x in active if x.seller_type.value == "business"})]
+    urls += [(f"{u}{'&' if '?' in u else '?'}hl=kk", d) for u, d in list(urls)]  # the Kazakh version of each page
     body = "".join(f"<url><loc>{escape(u)}</loc>{f'<lastmod>{d}</lastmod>' if d else ''}</url>" for u, d in urls)
     xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>'
     return Response(xml, media_type="application/xml")

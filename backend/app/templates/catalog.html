@@ -96,7 +96,7 @@
         {% for k, v in filters.items() if k != "sort" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
         {% for k, v in chosen.items() %}<input type="hidden" name="attr" value="{{ k }}:{{ v }}">{% endfor %}
         <label><span class="sr">{{ _("Сортировка") }}</span>
-          <select name="sort" onchange="this.form.submit()">
+          <select name="sort" data-submit>
             {% for k, v in sorts.items() %}<option value="{{ k }}" {% if filters.sort == k %}selected{% endif %}>{{ v|t }}</option>{% endfor %}
           </select>
         </label>
