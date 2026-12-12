@@ -1361,3 +1361,19 @@ main > .wrap > .section__head:first-child { margin-top: 24px; }
   box-shadow: inset 0 0 0 1px var(--line); font: inherit; font-size: 14px; outline: none;
 }
 .adm__search input:focus, .adm__inline input:focus, .adm__inline select:focus, .bulk__bar select:focus { box-shadow: inset 0 0 0 2px var(--sky-2); }
+/* Bot parameters on a phone: a long option in a select stretched the whole page */
+.params--edit label { min-width: 0; }
+.params--edit input, .params--edit select { min-width: 0; max-width: 100%; }
+.modq__form input, .modq__form select, .modq__form textarea {
+  min-height: 40px; padding: 6px 12px; border: 0; border-radius: 12px; background: var(--card); color: inherit;
+  box-shadow: inset 0 0 0 1px var(--line); font: inherit; font-size: 14px; outline: none;
+}
+.botres { grid-template-columns: minmax(0, 1fr); }
+/* On a phone a long button label wraps instead of pushing the page sideways (Kazakh labels are often longer) */
+@media (max-width: 639px) {
+  .btn { white-space: normal; max-width: 100%; padding-top: 8px; padding-bottom: 8px; line-height: 1.2; text-align: center; }
+  .btn .ic { flex: none; }
+}
+/* Price comparison: a label at the very edge stays inside the card */
+.market b.is-left span { left: -2px; transform: none; }
+.market b.is-right span { left: auto; right: -2px; transform: none; }

@@ -10,7 +10,7 @@
       {% for n in items %}
       <a class="notif__item{% if n.id in fresh %} is-new{% endif %}" href="{{ n.link or '#' }}">
         <span class="notif__icon notif__icon--{{ n.kind }}">{{ icon({"chat": "chat", "moderation": "shield", "listing": "tag", "price": "heart", "search": "search"}.get(n.kind, "bell")) }}</span>
-        <span class="notif__text"><b>{{ n.title }}</b>{% if n.body %}<span class="muted">{{ n.body }}</span>{% endif %}</span>
+        <span class="notif__text"><b>{{ n.title|t }}</b>{% if n.body %}<span class="muted">{{ n.body }}</span>{% endif %}</span>
         <time class="muted small">{{ n.created_at|ago }}</time>
       </a>
       {% else %}
@@ -23,10 +23,10 @@
       {% if request.query_params.get("done") %}<div class="toast toast--in">{{ icon("check") }} {{ _("Настройки сохранены") }}</div>{% endif %}
       {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
       <table class="notif__table">
-        <thead><tr><th></th>{% for c, name in channels.items() %}<th>{{ name }}</th>{% endfor %}</tr></thead>
+        <thead><tr><th></th>{% for c, name in channels.items() %}<th>{{ name|t }}</th>{% endfor %}</tr></thead>
         <tbody>
         {% for k, name in kinds.items() %}
-          <tr><td>{{ name }}</td>{% for c in channels %}<td><input type="checkbox" name="{{ k }}.{{ c }}" aria-label="{{ name }}: {{ channels[c] }}" {% if prefs[k][c] %}checked{% endif %}></td>{% endfor %}</tr>
+          <tr><td>{{ name|t }}</td>{% for c in channels %}<td><input type="checkbox" name="{{ k }}.{{ c }}" aria-label="{{ name|t }}: {{ channels[c]|t }}" {% if prefs[k][c] %}checked{% endif %}></td>{% endfor %}</tr>
         {% endfor %}
         </tbody>
       </table>

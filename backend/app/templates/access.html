@@ -14,7 +14,7 @@
     <p class="muted">{{ _("Умный поиск, «Покупка» и «Обмен» открыты всем на время пилота. Оплата ниже работает в тестовом режиме.") }}</p>
     {% elif active %}
     <h2>{{ icon("check") }} {{ _("Доступ открыт") }}</h2>
-    <p class="muted">{{ _("До") }} {{ until|local }}{{ _(". Новый период начнётся после окончания текущего.") }}</p>
+    <p class="muted">{{ _("До {date}. Новый период начнётся после окончания текущего.").format(date=until|local) }}</p>
     {% else %}
     <h2>{{ _("Доступ не оплачен") }}</h2>
     <p class="muted">{{ _("Нужен для умного поиска, запросов «Покупка» и «Обмен». Продажа и просмотр объявлений бесплатны.") }}</p>
@@ -24,7 +24,7 @@
   <div class="access__plans">
     {% for p in plans %}
     <form class="panel access__plan reveal" method="post" action="/access">
-      <h3>{{ p.name }}</h3>
+      <h3>{{ p.name|t }}</h3>
       <p class="access__price">{{ p.price }} ₸</p>
       <input type="hidden" name="plan" value="{{ p.id }}">
       <input type="hidden" name="key" value="{{ range(10**15, 10**16)|random }}{{ user.id[:8] }}{{ p.id }}">
@@ -41,7 +41,7 @@
       <tbody>
       {% for p in payments %}
         <tr>
-          <td>{{ p.created_at|local }}</td><td>{{ p.name }}{% if p.period_end %}<br><span class="muted small">{{ _("до") }} {{ p.period_end|local }}</span>{% endif %}</td>
+          <td>{{ p.created_at|local }}</td><td>{{ p.name|t }}{% if p.period_end %}<br><span class="muted small">{{ _("до") }} {{ p.period_end|local }}</span>{% endif %}</td>
           <td>{{ p.amount }} ₸</td>
           <td>{{ {"pending": _("ожидает оплаты"), "paid": _("оплачен"), "failed": _("не прошёл"), "refunded": _("возвращён")}[p.status] }}{% if p.status == "pending" and p.checkout_url %} · <a href="{{ p.checkout_url }}">{{ _("оплатить") }}</a>{% endif %}</td>
         </tr>

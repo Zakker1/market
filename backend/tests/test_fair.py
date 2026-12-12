@@ -306,3 +306,26 @@ def test_seo_languages_sitemap_and_markup():
     assert 'lang="kk"' in page or "Қазақ" in page
     sm = client.get("/sitemap.xml").text
     assert f"/listing/{x['id']}</loc>" in sm and f"/listing/{x['id']}?hl=kk</loc>" in sm
+
+
+def test_erase_removes_identity_check_and_kazakh_pages_have_no_russian_labels():
+    from app.core import privacy, repo
+    from app.modules import identity
+
+    phone = _phone()
+    token = login_as(phone)
+    c = client.post(f"{API}/identity", headers={"Authorization": f"Bearer {token}"}, json={"method": "test"}).json()
+    identity.decide(c["id"], True, "ok", "provider:test")
+    acc = repo.account_by_phone(phone).id
+    assert identity.verified_at(acc)
+    _post(token, title=f"Самокат {uuid.uuid4().hex[:4]}", price=0)
+    privacy.erase(acc)
+    assert identity.verified_at(acc) is None
+    assert "identity_checks" in privacy.export(acc) and privacy.export(acc)["identity_checks"] == []
+
+    page = client.get("/catalog?hl=kk").text
+    assert "Тегін" in page and "Бесплатно" not in page  # a free item, in Kazakh
+    assert "назад<" not in page and "Продажа" not in page
+    assert 'id="js-i18n"' in page and "js-i18n" not in client.get("/catalog?hl=ru").text
+    assert client.get("/favicon.ico").headers["content-type"] == "image/png"
+    client.cookies.clear()

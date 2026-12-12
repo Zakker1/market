@@ -11,7 +11,7 @@
       {{ icon("pin") }}<label for="region">{{ _("Регион") }}</label>
       <select id="region" name="city">
         <option value="">{{ _("Весь Казахстан") }}</option>
-        {% for c in cities %}<option {% if filters.city == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        {% for c in cities %}<option value="{{ c }}" {% if filters.city == c %}selected{% endif %}>{{ c|t }}</option>{% endfor %}
       </select>
       {% for k in ("q", "category", "direction", "price_min", "price_max", "condition", "sort") %}{% if filters.get(k) %}<input type="hidden" name="{{ k }}" value="{{ filters[k] }}">{% endif %}{% endfor %}
       {% for name, v in chosen.items() %}<input type="hidden" name="attr" value="{{ name }}:{{ v }}">{% endfor %}
@@ -21,7 +21,7 @@
       {% set base = "&q=" ~ filters.q ~ "&category=" ~ filters.category ~ "&city=" ~ filters.city %}
       <a href="/catalog?direction={{ base }}" class="{% if not filters.direction %}is-on{% endif %}">{{ _("Все") }}</a>
       {% for d, names in directions.items() %}
-      <a href="/catalog?direction={{ d.value }}{{ base }}" class="{% if filters.direction == d.value %}is-on{% endif %}">{{ names[0] }}</a>
+      <a href="/catalog?direction={{ d.value }}{{ base }}" class="{% if filters.direction == d.value %}is-on{% endif %}">{{ names[0]|t }}</a>
       {% endfor %}
     </div>
   </div>
@@ -51,7 +51,7 @@
       <label class="field"><span>{{ _("Город") }}</span>
         <select name="city">
           <option value="">{{ _("Весь Казахстан") }}</option>
-          {% for c in cities %}<option {% if filters.city == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          {% for c in cities %}<option value="{{ c }}" {% if filters.city == c %}selected{% endif %}>{{ c|t }}</option>{% endfor %}
         </select>
       </label>
       <div class="field"><span>{{ _("Цена, ₸") }}</span>

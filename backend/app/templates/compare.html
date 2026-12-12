@@ -6,7 +6,7 @@
 <div class="wrap">
   <div class="section__head"><h1>{{ _("Сравнение") }}</h1>{% if data %}<button class="btn btn--soft btn--sm" type="button" data-compare-clear>{{ _("Очистить") }}</button>{% endif %}</div>
   {% if not data %}
-  <div class="empty"><span class="empty__ic">{{ icon("search") }}</span><h2>{{ error }}</h2><p>{{ _("Нажмите «Сравнить» на странице объявления. Можно выбрать до пяти.") }}</p></div>
+  <div class="empty"><span class="empty__ic">{{ icon("search") }}</span><h2>{{ error|t }}</h2><p>{{ _("Нажмите «Сравнить» на странице объявления. Можно выбрать до пяти.") }}</p></div>
   {% else %}
   <p class="muted small">{{ _("Показано только то, что указали продавцы. Система не выбирает лучший вариант за вас.") }}</p>
   <div class="cmp" style="--n:{{ data.columns|length }}">

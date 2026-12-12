@@ -9,12 +9,12 @@
       <span class="seller__ava seller__ava--xl" style="--h:200">{{ (user.name or _("П"))[:1] }}</span>
       <h1>{{ user.name or _("Новый пользователь") }}</h1>
       <p class="muted">{{ user.phone[:5] }} ••• •• {{ user.phone[-2:] }} · {{ user.city }}</p>
-      <p class="muted">{{ _("На") }} {{ app_name }} {{ _("с") }} {{ user.created_at|local("%d.%m.%Y") }}</p>
+      <p class="muted">{{ _("На {app} с {date}").format(app=app_name, date=user.created_at|local("%d.%m.%Y")) }}</p>
       {% if request.query_params.get("saved") %}<div class="toast toast--in">{{ icon("check") }} {{ _("Сохранено") }}</div>{% endif %}
       <form method="post" class="form">
         <label class="field"><span>{{ _("Имя") }}</span><input name="name" value="{{ user.name }}" maxlength="60" placeholder="{{ _("Как к вам обращаться") }}"></label>
         <label class="field"><span>{{ _("Город") }}</span>
-          <select name="city">{% for c in cities %}<option {% if user.city == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+          <select name="city">{% for c in cities %}<option value="{{ c }}" {% if user.city == c %}selected{% endif %}>{{ c|t }}</option>{% endfor %}</select>
         </label>
         <label class="field"><span>{{ _("Тип продавца") }}</span>
           <select name="seller_type"><option value="private" {% if user.seller_type.value == "private" %}selected{% endif %}>{{ _("Частное лицо") }}</option>
@@ -117,7 +117,7 @@
       <div class="section__head reveal"><h2>{{ _("Мои объявления") }}</h2><a class="btn btn--accent" href="/post">{{ icon("plus") }} {{ _("Подать") }}</a></div>
       <nav class="tabs reveal" aria-label="{{ _("Статусы") }}">
         {% for key in ("active", "reserved", "sold", "pending", "rejected", "draft", "archived") %}
-        <a class="tabs__item{% if tab == key %} is-on{% endif %}" href="/profile?tab={{ key }}">{{ status_names[key] }} <span>{{ counts[key] }}</span></a>
+        <a class="tabs__item{% if tab == key %} is-on{% endif %}" href="/profile?tab={{ key }}">{{ status_names[key]|t }} <span>{{ counts[key] }}</span></a>
         {% endfor %}
       </nav>
       {% if request.query_params.get("bulk") %}
@@ -130,7 +130,7 @@
             <label class="bulk__all"><input type="checkbox" data-bulk-all> {{ _("Выбрать все") }}</label>
             <select name="status" required>
               <option value="">{{ _("Сменить статус…") }}</option>
-              {% for key in ("active", "reserved", "sold", "archived") %}{% if key != tab %}<option value="{{ key }}">{{ status_names[key] }}</option>{% endif %}{% endfor %}
+              {% for key in ("active", "reserved", "sold", "archived") %}{% if key != tab %}<option value="{{ key }}">{{ status_names[key]|t }}</option>{% endif %}{% endfor %}
             </select>
             <button class="btn btn--primary" type="submit">{{ _("Применить") }}</button>
           </div>

@@ -5,6 +5,9 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  /* Texts shown by this file: Russian is the key, the page brings the translation (base.html, #js-i18n) */
+  const I18N = (() => { try { return JSON.parse($("#js-i18n").textContent); } catch (e) { return {}; } })();
+  const tr = (s) => I18N[s] || s;
 
   /* Weak device or slow / metered connection: the page keeps its look but drops the costly extras */
   const conn = navigator.connection || {};
@@ -461,7 +464,7 @@
     if (e.target.closest("[data-picker-close]")) $("[data-picker]")?.close();
     if (e.target.closest("[data-compare-clear]")) { saveCompare([]); location.href = "/"; }
     const soon = e.target.closest("[data-soon]");
-    if (soon) { e.preventDefault(); toast("Эта функция появится на следующем этапе"); }
+    if (soon) { e.preventDefault(); toast(tr("Эта функция появится на следующем этапе")); }
   });
 
   /* Comparison: up to five listings kept in this browser */
@@ -476,7 +479,7 @@
   function toggleCompare(id) {
     let ids = loadCompare();
     if (ids.includes(id)) ids = ids.filter((x) => x !== id);
-    else if (ids.length >= 5) { toast("Сравнить можно до пяти объявлений"); return; }
+    else if (ids.length >= 5) { toast(tr("Сравнить можно до пяти объявлений")); return; }
     else ids.push(id);
     saveCompare(ids);
   }
@@ -487,7 +490,7 @@
       b.classList.toggle("is-on", on);
       b.setAttribute("aria-pressed", on ? "true" : "false");
       const label = b.querySelector("span");
-      if (label) label.textContent = on ? "В сравнении" : "Сравнить";
+      if (label) label.textContent = on ? tr("В сравнении") : tr("Сравнить");
     });
     let bar = $(".cmpbar");
     if (ids.length < 1 || location.pathname === "/compare") { if (bar) bar.remove(); return; }
@@ -497,7 +500,7 @@
       document.body.append(bar);
     }
     bar.href = "/compare?ids=" + encodeURIComponent(ids.join(","));
-    bar.textContent = ids.length < 2 ? "В сравнении 1, добавьте ещё" : `Сравнить (${ids.length})`;
+    bar.textContent = ids.length < 2 ? tr("В сравнении 1, добавьте ещё") : tr("Сравнить") + ` (${ids.length})`;
   }
   renderCompare();
 
@@ -546,7 +549,7 @@
     const sync = () => {
       const dir = $('input[name="direction"]:checked', pf)?.value;
       $("[data-exchange-field]", pf).hidden = dir !== "exchange";
-      $("[data-price-label]", pf).textContent = dir === "buy" ? "Бюджет до, ₸" : dir === "exchange" ? "Доплата, ₸" : "Цена, ₸";
+      $("[data-price-label]", pf).textContent = dir === "buy" ? tr("Бюджет до, ₸") : dir === "exchange" ? tr("Доплата, ₸") : tr("Цена, ₸");
     };
     pf.addEventListener("change", sync);
 
@@ -582,13 +585,13 @@
 
     /* Preview (ADV-001): the listing as buyers will see it, built from the form without sending it */
     const dlg = $("[data-preview-dlg]");
-    const fmt = (v) => (v ? Number(v).toLocaleString("ru-RU").replace(/,/g, " ") + " ₸" : "Бесплатно");
+    const fmt = (v) => (v ? Number(v).toLocaleString("ru-RU").replace(/,/g, " ") + " ₸" : tr("Бесплатно"));
     $("[data-preview]", pf)?.addEventListener("click", () => {
       if (!dlg || !pf.reportValidity()) return;
       const val = (n) => ($(`[name="${n}"]`, pf)?.value || "").trim();
       const dir = $('input[name="direction"]:checked', pf)?.value;
       $("[data-pv-title]", dlg).textContent = val("title");
-      $("[data-pv-price]", dlg).textContent = (dir === "buy" ? "до " : "") + fmt(val("price"));
+      $("[data-pv-price]", dlg).textContent = (dir === "buy" ? tr("до") + " " : "") + fmt(val("price"));
       const catSel = $("[data-category]", pf);
       $("[data-pv-meta]", dlg).textContent = [val("city"), catSel?.selectedOptions[0]?.textContent.trim()].filter(Boolean).join(" · ");
       const specs = $("[data-pv-specs]", dlg);
@@ -601,7 +604,7 @@
       img.replaceChildren();
       const file = $('input[type="file"]', pf)?.files?.[0];
       if (file) img.append(Object.assign(document.createElement("img"), { src: URL.createObjectURL(file), alt: "" }));
-      else img.textContent = "Без фото";
+      else img.textContent = tr("Без фото");
       dlg.showModal();
     });
     dlg?.addEventListener("click", (e) => {
@@ -673,7 +676,7 @@
       $$("input[name=ids]", form).forEach((box) => { box.checked = all.checked; });
     });
     form.addEventListener("submit", (e) => {
-      if (!$$("input[name=ids]:checked", form).length) { e.preventDefault(); alert("Отметьте объявления"); }
+      if (!$$("input[name=ids]:checked", form).length) { e.preventDefault(); alert(tr("Отметьте объявления")); }
     });
   });
 
@@ -710,7 +713,7 @@
       if (m.warning) {
         const w = document.createElement("span");
         w.className = "msg__warn";
-        w.textContent = m.warning_text || "Похоже на просьбу о предоплате. Будьте осторожны.";
+        w.textContent = m.warning_text || tr("Похоже на просьбу о предоплате. Будьте осторожны.");
         el.append(w);
       }
       const t = document.createElement("time");
@@ -764,12 +767,12 @@
       });
       const data = await r.json();
       if (r.status === 401) { location.href = data.login; return; }
-      if (!r.ok) { toast(data.error || "Не получилось"); return; }
-      $$(`[data-fav="${id}"]`).forEach((b) => setFav(b, data.fav, "В избранном", "В избранное"));
-      $$(`[data-watch="${id}"]`).forEach((b) => setFav(b, data.watch, "Слежу за ценой", "Следить за ценой"));
-      if (watch) toast(data.watch ? "Сообщим, когда цена снизится" : "Больше не следим за ценой");
+      if (!r.ok) { toast(data.error || tr("Не получилось")); return; }
+      $$(`[data-fav="${id}"]`).forEach((b) => setFav(b, data.fav, tr("В избранном"), tr("В избранное")));
+      $$(`[data-watch="${id}"]`).forEach((b) => setFav(b, data.watch, tr("Слежу за ценой"), tr("Следить за ценой")));
+      if (watch) toast(data.watch ? tr("Сообщим, когда цена снизится") : tr("Больше не следим за ценой"));
     } catch (_) {
-      toast("Нет связи с сервером");
+      toast(tr("Нет связи с сервером"));
     } finally {
       btn.disabled = false;
     }

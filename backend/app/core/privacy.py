@@ -21,6 +21,7 @@ from .db import (
     ConversationRow,
     FavoriteRow,
     HiddenListingRow,
+    IdentityCheckRow,
     ListingRow,
     MessageRow,
     NotificationRow,
@@ -69,6 +70,7 @@ def export(account_id: str) -> dict:
             "view_history": [_plain(r) for r in s.scalars(select(ViewHistoryRow).where(ViewHistoryRow.account_id == account_id))],
             "saved_searches": [_plain(r) for r in s.scalars(select(SearchTaskRow).where(SearchTaskRow.account_id == account_id))],
             "payments": [_plain(r) for r in s.scalars(select(PaymentRow).where(PaymentRow.account_id == account_id))],
+            "identity_checks": [_plain(r) for r in s.scalars(select(IdentityCheckRow).where(IdentityCheckRow.account_id == account_id))],
             "push_devices": len(s.scalars(select(PushDeviceRow).where(PushDeviceRow.account_id == account_id)).all()),
         }
 
@@ -92,7 +94,7 @@ def erase(account_id: str) -> None:
         tasks = select(SearchTaskRow.id).where(SearchTaskRow.account_id == account_id)
         s.execute(delete(TaskResultRow).where(TaskResultRow.task_id.in_(tasks)))
         for model in (SearchTaskRow, SessionRow, PushDeviceRow, WebPushRow, FavoriteRow, NotificationRow, HiddenListingRow,
-                      ViewHistoryRow):
+                      ViewHistoryRow, IdentityCheckRow):
             s.execute(delete(model).where(model.account_id == account_id))
         s.execute(delete(ShopFollowRow).where((ShopFollowRow.account_id == account_id) | (ShopFollowRow.shop_id == account_id)))
         s.execute(delete(ShopRow).where(ShopRow.account_id == account_id))
@@ -100,6 +102,7 @@ def erase(account_id: str) -> None:
         acc.name, acc.email, acc.notify_prefs = DELETED_NAME, "", None
         acc.blocked, acc.blocked_reason = True, "Аккаунт удалён по просьбе владельца"
         acc.access_until = None
+        acc.identity_verified_at = None
     for key in keys:  # files go after the commit, so a failed transaction never loses photos
         try:
             media.storage.delete(key)

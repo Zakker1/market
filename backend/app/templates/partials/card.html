@@ -17,8 +17,8 @@
 {% macro listing_card(item) -%}
 <a class="card reveal" href="/listing/{{ item.id }}">
   {{ thumb(item) }}
-  <span class="badge badge--{{ item.direction.value }}">{{ directions[item.direction][0] }}</span>
-  {% if item.status.value != "active" %}<span class="card__status status--{{ item.status.value }}">{{ status_names[item.status.value] }}</span>{% endif %}
+  <span class="badge badge--{{ item.direction.value }}">{{ directions[item.direction][0]|t }}</span>
+  {% if item.status.value != "active" %}<span class="card__status status--{{ item.status.value }}">{{ status_names[item.status.value]|t }}</span>{% endif %}
   <button class="card__fav{% if fav_ids and item.id in fav_ids %} is-on{% endif %}" type="button" aria-label="{{ _("В избранное") }}" aria-pressed="{{ 'true' if fav_ids and item.id in fav_ids else 'false' }}" data-fav="{{ item.id }}">{{ icon("heart") }}</button>
   <div class="card__body">
     <div class="card__price">
@@ -27,7 +27,7 @@
     </div>
     <div class="card__title">{{ item.title }}</div>
     <div class="card__meta">
-      <span>{{ icon("pin") }}{{ item.city }}</span>
+      <span>{{ icon("pin") }}{{ item.city|t }}</span>
       <span>{{ item.created_at|ago }}</span>
       {% if why and why.get(item.id) %}<span class="card__why" title="{{ _("Почему здесь") }}: {{ why[item.id]|join("; ") }}">i<span class="sr">{{ _("Почему здесь") }}: {{ why[item.id]|join("; ") }}</span></span>{% endif %}
     </div>

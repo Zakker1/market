@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% from "partials/card.html" import icon, thumb, listing_card with context %}
 {% block title %}{{ listing.title }} · {{ app_name }}{% endblock %}
-{% block description %}{{ listing.price|money }} · {{ listing.city }} · {{ listing.description[:150] }}{% endblock %}
+{% block description %}{{ listing.price|money }} · {{ listing.city|t }} · {{ listing.description[:150] }}{% endblock %}
 {% block og %}<meta property="og:type" content="product">
   <meta property="og:title" content="{{ listing.title }}">
-  <meta property="og:description" content="{{ listing.price|money }} · {{ listing.city }}">
+  <meta property="og:description" content="{{ listing.price|money }} · {{ listing.city|t }}">
   <meta property="og:url" content="{{ public_url }}/listing/{{ listing.id }}">
   {% if listing.photos %}<meta property="og:image" content="{{ listing.photos[0].url if listing.photos[0].url.startswith('http') else public_url ~ listing.photos[0].url }}">{% endif %}
   <script type="application/ld+json">{{ listing_jsonld(listing)|tojson }}</script>
@@ -15,7 +15,7 @@
   {% if request.query_params.get("err") %}
   <div class="toast toast--err reveal">{{ request.query_params.get("err") }}</div>
   {% elif request.query_params.get("done") %}
-  <div class="toast reveal">{{ icon("check") }} {{ _("Готово. Статус:") }} {{ status_names[listing.status.value] }}.</div>
+  <div class="toast reveal">{{ icon("check") }} {{ _("Готово. Статус:") }} {{ status_names[listing.status.value]|t }}.</div>
   {% elif request.query_params.get("reported") %}
   <div class="toast reveal">{{ icon("check") }} {{ _("Спасибо, жалоба отправлена модератору.") }}</div>
   {% elif request.query_params.get("appealed") %}
@@ -40,7 +40,7 @@
   <div class="detail">
     <div class="detail__media reveal">
       {{ thumb(listing, big=True) }}
-      <span class="badge badge--{{ listing.direction.value }}">{{ directions[listing.direction][0] }}</span>
+      <span class="badge badge--{{ listing.direction.value }}">{{ directions[listing.direction][0]|t }}</span>
       {% if listing.photos|length > 1 %}
       <div class="detail__strip" data-gallery>
         {% for p in listing.photos %}<button type="button" class="{% if loop.first %}is-on{% endif %}" data-src="{{ p.url }}" aria-label="{{ _("Фото") }} {{ loop.index }}"><img src="{{ p.thumb_url }}" alt="" loading="lazy"></button>{% endfor %}
@@ -61,11 +61,11 @@
           data-t-original="{{ _("Показать оригинал") }}" data-t-done="{{ _("Переведено автоматически, возможны неточности.") }}" data-t-fail="{{ _("Перевод сейчас недоступен") }}">{{ _("Перевести на казахский") if translate_to == "kk" else _("Перевести на русский") }}</button>
           <span class="small muted" data-tr-note></span></p>{% endif %}
         <div class="detail__meta">
-          <span>{{ icon("pin") }} {{ listing.city }}{% if listing.district %}, {{ listing.district }}{% endif %}</span>
+          <span>{{ icon("pin") }} {{ listing.city|t }}{% if listing.district %}, {{ listing.district }}{% endif %}</span>
           <span>{{ listing.created_at|ago }}</span>
           <span>№ {{ listing.id }}</span>
         </div>
-        <div class="detail__status status--{{ listing.status.value }}">{{ status_names[listing.status.value] }}{% if listing.status.value == "reserved" and listing.reserved_until %} {{ _("до") }} {{ listing.reserved_until|local }}{% endif %}</div>
+        <div class="detail__status status--{{ listing.status.value }}">{{ status_names[listing.status.value]|t }}{% if listing.status.value == "reserved" and listing.reserved_until %} {{ _("до") }} {{ listing.reserved_until|local }}{% endif %}</div>
         {% if listing.expires_at and listing.status.value == "active" and listing.direction.value != "sale" %}<p class="muted small">{{ _("Запрос активен до") }} {{ listing.expires_at|local }}</p>{% endif %}
         {% if moderation %}
         <div class="modinfo modinfo--{{ listing.status.value }}">
@@ -170,7 +170,7 @@
       {% endif %}
       <a class="panel seller" {% if listing.owner_id %}href="/user/{{ listing.owner_id }}"{% endif %}>
         <span class="seller__ava" style="--h:{{ listing.hue|brand_hue }}">{{ listing.seller_name[:1] }}</span>
-        <div><b>{{ listing.seller_name }}</b><span>{{ _("Бизнес-продавец") if listing.seller_type.value == "business" else _("Частное лицо") }}{% if seller and seller.business_verified %} · <span class="verified">{{ icon("check") }} {{ _("подтверждён") }}</span>{% endif %}{% if seller and seller.level %} · {{ seller.level }}{% endif %}{% if listing.stale %} · <em class="stale">{{ _("Неактивный продавец") }}</em>{% endif %}</span>
+        <div><b>{{ listing.seller_name|t }}</b><span>{{ _("Бизнес-продавец") if listing.seller_type.value == "business" else _("Частное лицо") }}{% if seller and seller.business_verified %} · <span class="verified">{{ icon("check") }} {{ _("подтверждён") }}</span>{% endif %}{% if seller and seller.level %} · {{ seller.level }}{% endif %}{% if listing.stale %} · <em class="stale">{{ _("Неактивный продавец") }}</em>{% endif %}</span>
         {% if seller %}<span class="small">{% if seller.rating %}★ {{ seller.rating }} · {{ seller.ratings_count }} {{ _("отзыв.") }}{% else %}{{ _("Мало оценок для рейтинга") }}{% endif %}{% if seller.since %} {{ _("· с") }} {{ seller.since.strftime("%Y") }}{% endif %}</span>{% endif %}</div>
       </a>
       {% if stats %}
@@ -236,7 +236,7 @@
         <p class="muted small">{{ _("Видна только вам.") }}</p>
         <ol class="history">
           {% for e in history %}
-          <li><span>{{ e.at|local }}</span><b>{{ event_names.get(e.kind, e.kind) }}{% if e.kind == "status" %}: {{ status_names[e.data.get("from")] }} → {{ status_names[e.data.get("to")] }}{% elif e.kind == "price" %}: {{ e.data.get("from")|money }} → {{ e.data.get("to")|money }}{% elif e.kind == "edit" %}: {{ e.data.get("fields", {})|length }} {{ _("пол.") }}{% endif %}</b>{% if not e.actor_id %}<em>{{ _("система") }}</em>{% endif %}</li>
+          <li><span>{{ e.at|local }}</span><b>{{ event_names.get(e.kind, e.kind)|t }}{% if e.kind == "status" %}: {{ status_names[e.data.get("from")]|t }} → {{ status_names[e.data.get("to")]|t }}{% elif e.kind == "price" %}: {{ e.data.get("from")|money }} → {{ e.data.get("to")|money }}{% elif e.kind == "edit" %}: {{ e.data.get("fields", {})|length }} {{ _("пол.") }}{% endif %}</b>{% if not e.actor_id %}<em>{{ _("система") }}</em>{% endif %}</li>
           {% endfor %}
         </ol>
       </section>
@@ -246,8 +246,8 @@
         <h2>{{ _("Цены на похожие товары") }}</h2>
         <div class="market" role="img" aria-label="{{ _("Цены похожих объявлений от") }} {{ market.min|money }} {{ _("до") }} {{ market.max|money }}, {{ _("в среднем") }} {{ market.median|money }}">
           {% for d in market.dots %}<i style="left:{{ d }}%"></i>{% endfor %}
-          <b class="market__mid" style="left:{{ market.mid }}%"><span>{{ _("в среднем") }}</span></b>
-          <b class="market__me" style="left:{{ market.me }}%"><span>{{ _("это объявление") }}</span></b>
+          <b class="market__mid{% if market.mid < 10 %} is-left{% elif market.mid > 90 %} is-right{% endif %}" style="left:{{ market.mid }}%"><span>{{ _("в среднем") }}</span></b>
+          <b class="market__me{% if market.me < 14 %} is-left{% elif market.me > 86 %} is-right{% endif %}" style="left:{{ market.me }}%"><span>{{ _("это объявление") }}</span></b>
         </div>
         <div class="market__scale"><span>{{ market.min|money }}</span><span>{{ market.median|money }}</span><span>{{ market.max|money }}</span></div>
         <p class="small muted">{{ market.count }} {{ _("похожих объявлений") }}{% if market.in_city %}, {{ market.in_city }} {{ _("в этом городе") }}{% endif %}. {{ _("Дешевле этого") }}: {{ market.cheaper }}%. {{ _("Это справка, а не оценка продавца.") }}</p>
@@ -283,13 +283,13 @@
     <label class="picker__search">{{ icon("search") }}<input type="search" data-picker-q placeholder="{{ _("Найти среди похожих") }}" aria-label="{{ _("Найти среди похожих") }}"></label>
     <label class="picker__region">{{ icon("pin") }}<select data-picker-city aria-label="{{ _("Регион") }}">
       <option value="">{{ _("Весь Казахстан") }}</option>
-      {% for c in cities if cmp_candidates|selectattr("city", "equalto", c)|list %}<option>{{ c }}</option>{% endfor %}
+      {% for c in cities if cmp_candidates|selectattr("city", "equalto", c)|list %}<option value="{{ c }}">{{ c|t }}</option>{% endfor %}
     </select></label>
   </div>
   <ul class="picker__list" data-picker-list>
     {% for x in cmp_candidates %}
     <li data-city="{{ x.city }}"><button type="button" data-cmp-with="{{ x.id }}" data-text="{{ (x.title ~ ' ' ~ x.city ~ ' ' ~ x.attributes.values()|join(' '))|lower }}">
-      {{ thumb(x) }}<span class="picker__txt"><b>{{ x.title }}</b><small>{{ icon("pin") }}{{ x.city }}{% if x.category != listing.category %} · {{ (categories|selectattr("slug", "equalto", x.category)|first).name|t }}{% endif %}</small>
+      {{ thumb(x) }}<span class="picker__txt"><b>{{ x.title }}</b><small>{{ icon("pin") }}{{ x.city|t }}{% if x.category != listing.category %} · {{ (categories|selectattr("slug", "equalto", x.category)|first).name|t }}{% endif %}</small>
         <span class="picker__specs"><i>{{ _("Новое") if x.condition.value == "new" else _("Б/у") }}</i>{% for k, v in x.attributes.items() %}{% if v and loop.index <= 5 %}<i title="{{ k|t }}">{{ v|t }}</i>{% endif %}{% endfor %}</span></span>
       <span class="picker__price">{{ x.price|money }}</span></button></li>
     {% endfor %}

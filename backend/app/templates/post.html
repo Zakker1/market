@@ -37,7 +37,7 @@
       </label>
       <label class="field"><span>{{ _("Город") }}</span>
         <select name="city" required>
-          {% for c in cities %}<option {% if form.get('city', user.city if user else '') == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          {% for c in cities %}<option value="{{ c }}" {% if form.get('city', user.city if user else '') == c %}selected{% endif %}>{{ c|t }}</option>{% endfor %}
         </select>
       </label>
     </div>
@@ -86,7 +86,7 @@
 
     <label class="upload" data-upload>
       <input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple hidden>
-      {{ icon("plus") }}<b>{{ _("Добавить фото") }}</b><span>{{ _("До") }} {{ max_photos }} {{ _("фото, JPEG, PNG или WebP, до") }} {{ max_photo_mb }} {{ _("МБ каждое") }}</span>
+      {{ icon("plus") }}<b>{{ _("Добавить фото") }}</b><span>{{ _("До {n} фото, JPEG, PNG или WebP, до {mb} МБ каждое").format(n=max_photos, mb=max_photo_mb) }}</span>
       <div class="upload__previews" data-previews></div>
     </label>
 

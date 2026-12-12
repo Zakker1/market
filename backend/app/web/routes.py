@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -9,7 +10,7 @@ from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile  # request.form() returns the Starlette class
@@ -56,17 +57,17 @@ def money(value) -> str:
         return ""
     value = Decimal(value)
     if value == 0:
-        return "Бесплатно"
+        return i18n.gettext("Бесплатно")
     return f"{value:,.0f}".replace(",", " ") + " ₸"
 
 
 def ago(dt: datetime) -> str:
     minutes = int((datetime.now(UTC) - dt).total_seconds() // 60)
     if minutes < 60:
-        return f"{max(minutes, 1)} мин назад"
+        return f"{max(minutes, 1)} {i18n.gettext('мин назад')}"
     if minutes < 60 * 24:
-        return f"{minutes // 60} ч назад"
-    return f"{minutes // (60 * 24)} дн назад"
+        return f"{minutes // 60} {i18n.gettext('ч назад')}"
+    return f"{minutes // (60 * 24)} {i18n.gettext('дн назад')}"
 
 
 KZ_TIME = ZoneInfo("Asia/Almaty")
@@ -87,6 +88,35 @@ templates.env.add_extension("jinja2.ext.i18n")
 templates.env.install_gettext_callables(i18n.gettext, i18n.ngettext, newstyle=True)
 templates.env.filters["t"] = i18n.gettext  # for labels that come from data: categories, statuses
 templates.env.filters["money"] = money
+
+
+_REASON_PARTS = (
+    (re.compile(r"^Партия собрана из (\d+) объявлений$"), "Партия собрана из {0} объявлений"),
+    (re.compile(r"^в наличии (\d+) из (\d+)$"), "в наличии {0} из {1}"),
+    (re.compile(r"^дороже бюджета на ([\d ]+) ₸$"), "дороже бюджета на {0} ₸"),
+)
+
+
+def reason_t(text: str) -> str:
+    """The bot explains a match in Russian with numbers inside; other languages get the same sentence from the catalog."""
+    if not text or i18n.current() == i18n.DEFAULT:
+        return text
+    head, sep, tail = text.partition("Отклонения: ")
+    parts = tail.split(", ") if sep and not head else [text]
+    out = []
+    for part in parts:
+        for rx, key in _REASON_PARTS:
+            m = rx.match(part)
+            if m:
+                part = i18n.gettext(key).format(*m.groups())
+                break
+        else:
+            part = i18n.gettext(part)
+        out.append(part)
+    return (i18n.gettext("Отклонения:") + " " if sep and not head else "") + ", ".join(out)
+
+
+templates.env.filters["reason_t"] = reason_t
 # Card and avatar colours come from a hash of the title; they stay inside the brand's sky, sea and teal band
 # (no purple or pink), with an occasional warm sun tone.
 BRAND_HUES = (190, 196, 202, 208, 214, 182, 176, 220, 198, 38)
@@ -158,6 +188,16 @@ def user_of(request: Request) -> Account | None:
     return repo.account_for_token(request.cookies.get(COOKIE, ""))
 
 
+# Texts that app.js shows itself (toasts, switching labels); the page passes their translation in #js-i18n.
+JS_STRINGS = (
+    "Эта функция появится на следующем этапе", "Сравнить можно до пяти объявлений", "В сравнении", "Сравнить",
+    "В сравнении 1, добавьте ещё", "Бюджет до, ₸", "Доплата, ₸", "Цена, ₸", "Бесплатно", "Без фото",
+    "Отметьте объявления", "Похоже на просьбу о предоплате. Будьте осторожны.", "Не получилось", "В избранном",
+    "В избранное", "Слежу за ценой", "Следить за ценой", "Сообщим, когда цена снизится", "Больше не следим за ценой",
+    "Нет связи с сервером", "до",
+)
+
+
 def render(request: Request, name: str, **ctx) -> HTMLResponse:
     # ?hl=kk gives every page its own address per language, so search engines index both versions (hreflang)
     hl = request.query_params.get("hl")
@@ -170,7 +210,8 @@ def render(request: Request, name: str, **ctx) -> HTMLResponse:
               "fav_ids": repo.favorite_ids(user.id) if user else set(),
               "top_categories": [c for c in cats if c.parent is None and c.slug != "other"],
               "sections": [(c, [x for x in cats if x.parent == c.slug]) for c in cats if c.parent is None],
-              "lang": lang, "langs": i18n.LANGS, "consent_docs": legal.missing(user.id) if user else [],
+              "lang": lang, "langs": i18n.LANGS,
+              "js_i18n": {x: i18n.gettext(x) for x in JS_STRINGS} if lang != i18n.DEFAULT else None, "consent_docs": legal.missing(user.id) if user else [],
               "legal_docs": legal.DOCS,
               # light or dark, chosen with the toggle in the header and kept in a cookie (no inline script under the CSP)
               "theme": "dark" if request.cookies.get("theme") == "dark" else "light"}
@@ -1608,6 +1649,13 @@ def feedback_submit(request: Request, kind: str = Form("other"), text: str = For
 
 
 # ---------- installable web app (PWA) ----------
+
+@router.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    """Pages have their own icon link; this answers browsers that ask for the default address (text pages, downloads)."""
+    return FileResponse(Path(__file__).resolve().parent.parent / "static" / "icons" / "icon-192.png", media_type="image/png",
+                        headers={"Cache-Control": "public, max-age=604800"})
+
 
 @router.get("/manifest.webmanifest")
 def manifest(request: Request):

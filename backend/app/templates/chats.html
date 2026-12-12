@@ -10,7 +10,7 @@
     <a class="chat__item{% if current and c.id == current.id %} is-on{% endif %}" href="/chats/{{ c.id }}">
       <span class="chat__avatar">{{ (c.other_name or "?")[:1] }}</span>
       <span class="chat__meta">
-        <b>{{ c.other_name }}</b>
+        <b>{{ c.other_name|t }}</b>
         <span class="chat__listing">{{ c.listing_title }}</span>
         <span class="muted small chat__last">{{ c.last_message or _("Нет сообщений") }}</span>
       </span>
@@ -26,7 +26,7 @@
     <header class="chat__head">
       <a class="chat__back" href="/chats" aria-label="{{ _("К списку диалогов") }}">←</a>
       <div>
-        <b>{{ current.other_name }}</b>
+        <b>{{ current.other_name|t }}</b>
         <a class="small" href="/listing/{{ current.listing_id }}">{{ current.listing_title }}{% if current.listing_price is not none %} · {{ current.listing_price|money }}{% endif %}</a>
       </div>
       {% if not (current.blocked_by_me or current.blocked_me or current.closed) %}

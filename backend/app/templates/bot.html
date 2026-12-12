@@ -32,7 +32,7 @@
         <label><small>{{ _("Категория") }}</small><select name="category"><option value="">{{ _("не определена") }}</option>{% for c in categories %}<option value="{{ c.slug }}" {% if P.category == c.slug %}selected{% endif %}>{{ c.name|t }}</option>{% endfor %}</select></label>
         <label><small>{{ _("Количество") }}</small><input name="quantity" inputmode="numeric" value="{{ P.quantity }}"></label>
         <label><small>{{ _("Бюджет, ₸") }}</small><input name="budget" inputmode="numeric" value="{{ P.budget_max|int if P.budget_max else '' }}" placeholder="{{ _("не указан") }}"></label>
-        <label><small>{{ _("Город") }}</small><select name="city"><option value="">{{ _("весь Казахстан") }}</option>{% for c in cities %}<option {% if P.city == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+        <label><small>{{ _("Город") }}</small><select name="city"><option value="">{{ _("весь Казахстан") }}</option>{% for c in cities %}<option value="{{ c }}" {% if P.city == c %}selected{% endif %}>{{ c|t }}</option>{% endfor %}</select></label>
         <label class="params__wide"><small>{{ _("Ключевые слова") }}</small><input name="keywords" value="{{ P.keywords|join(' ') }}"></label>
       </div>
       <button class="btn btn--soft">{{ icon("bell") }} {{ _("Следить и уведомлять о новых") }}</button>
@@ -55,15 +55,15 @@
     {% for m in matches %}
     <article class="match match--{{ m.type.value }} reveal" style="--i:{{ loop.index0 }}">
       <header class="match__head">
-        <span class="match__type">{{ match_labels[m.type] }}</span>
+        <span class="match__type">{{ match_labels[m.type]|t }}</span>
         <span class="match__conf" title="{{ _("Уверенность бота") }}"><i style="--w:{{ (m.confidence * 100)|int }}%"></i>{{ (m.confidence * 100)|int }}%</span>
       </header>
-      <p class="match__reason">{{ m.reason }}</p>
+      <p class="match__reason">{{ m.reason|reason_t }}</p>
       <div class="match__items">
         {% for x in m.listings %}
         <a href="/listing/{{ x.id }}" class="mitem">
           {{ thumb(x) }}
-          <div><b>{{ x.title }}</b><span>{{ x.city }} · {{ x.quantity }} {{ _("шт. ·") }} {{ x.price|money }}{% if x.quantity > 1 %} {{ _("за шт.") }}{% endif %}</span></div>
+          <div><b>{{ x.title }}</b><span>{{ x.city|t }} · {{ x.quantity }} {{ _("шт. ·") }} {{ x.price|money }}{% if x.quantity > 1 %} {{ _("за шт.") }}{% endif %}</span></div>
         </a>
         {% endfor %}
       </div>
