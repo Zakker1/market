@@ -30,7 +30,7 @@
         <a class="small" href="/listing/{{ current.listing_id }}">{{ current.listing_title }}{% if current.listing_price is not none %} · {{ current.listing_price|money }}{% endif %}</a>
       </div>
       {% if not (current.blocked_by_me or current.blocked_me or current.closed) %}
-      <button class="iconbtn chat__call" type="button" data-call="{{ current.id }}" aria-label="{{ _("Позвонить без номера") }}" title="{{ _("Позвонить без номера") }}">{{ icon("phone") }}</button>
+      <button class="iconbtn chat__call" type="button" data-call="{{ current.id }}" aria-label="{{ _("Позвонить без номера") }}" title="{{ _("Позвонить без номера") }}">{{ icon("call") }}</button>
       {% endif %}
       <details class="chat__menu">
         <summary class="iconbtn" aria-label="{{ _("Настройки чата") }}">{{ icon("bell") }}</summary>

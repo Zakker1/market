@@ -15,7 +15,7 @@ from pydantic import BaseModel, EmailStr
 from ..core import channels, repo
 from ..core.config import settings
 from ..core.models import Account
-from ..core.ratelimit import client_ip, sms_limiter
+from ..core.ratelimit import client_ip, ip_limiter, sms_limiter
 from .auth import StartIn, current_account
 
 router = APIRouter(prefix="/account", tags=["account"])
@@ -70,7 +70,7 @@ def _mail(to: str, subject: str, text: str) -> None:
 
 def _limit(request: Request, account: Account) -> None:
     sms_limiter.hit(f"acc:{account.id}")
-    sms_limiter.hit(f"ip:{client_ip(request)}")
+    ip_limiter.hit(f"ip:{client_ip(request)}")
 
 
 # ---------- email (AUTH-004) ----------

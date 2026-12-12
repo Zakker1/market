@@ -271,7 +271,7 @@ p { margin: 0; }
 .reveal { opacity: 0; transform: translateY(28px); transition: opacity .8s var(--ease), transform .8s var(--ease); transition-delay: calc(var(--i, 0) * 60ms); }
 .reveal.is-in { opacity: 1; transform: none; }
 
-.stats { position: relative; z-index: 2; margin-top: -36px; }
+.page-home .stats { position: relative; z-index: 2; margin-top: -36px; }
 .stats__in { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; overflow: hidden; border-radius: 22px; background: var(--line); box-shadow: var(--shadow); }
 .stat { padding: 20px 18px; background: var(--card); }
 .stat b { display: block; font-family: var(--display); font-size: clamp(26px, 5vw, 40px); font-weight: 800; background: linear-gradient(90deg, var(--sky), var(--violet)); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -1023,7 +1023,8 @@ main { animation: page-in .3s ease-out; outline: none; }
 .hero--3d .stage { background: linear-gradient(160deg, rgba(28, 46, 92, .82), rgba(14, 26, 58, .78)); }
 .hero--3d .btn--ghost, .hero--3d .pill--glass { background: rgba(255, 255, 255, .14); }
 /* sections below the first screen are laid out and painted only when they come near the viewport */
-.page-home main > section:nth-of-type(n+3), .foot { content-visibility: auto; contain-intrinsic-size: auto 720px; }
+.page-home main > section:nth-of-type(n+3) { content-visibility: auto; contain-intrinsic-size: auto 720px; }
+.foot { content-visibility: auto; contain-intrinsic-size: auto 340px; }
 /* weak device or slow connection (set by app.js): same design, without the costly effects */
 .is-lite *, .is-lite *::before, .is-lite *::after { backdrop-filter: none !important; }
 .is-lite .top { background: rgba(255, 255, 255, .97); }
@@ -1298,7 +1299,7 @@ main { animation: page-in .3s ease-out; outline: none; }
 .shopsearch input { flex: 1; min-width: 0; height: 42px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
 .multipos summary { cursor: pointer; font-weight: 700; }
 .multipos textarea { width: 100%; margin-top: 8px; }
-.positions { display: grid; gap: 6px; margin: 10px 0; }
+.positions { display: grid; gap: 6px; margin: 10px 0; padding: 0; list-style: none; }
 .pos { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--bg); }
 .pos__t { flex: 1; min-width: 0; }
 .pos em { font-style: normal; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(22, 163, 74, .12); color: #15803d; }
@@ -1311,3 +1312,52 @@ main { animation: page-in .3s ease-out; outline: none; }
 .callbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 8px; padding: 10px 14px; border-radius: 14px; background: rgba(0, 150, 184, .1); }
 .callbar__state { font-weight: 800; }
 .trbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: -4px 0 8px; }
+
+/* The hidden attribute always wins: classes with their own display (.btn, .callbar, .field) used to show hidden elements */
+[hidden] { display: none !important; }
+.chat__form textarea { min-height: 48px; padding: 12px 14px; border: 0; border-radius: var(--radius-sm); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); outline: none; font: inherit; font-size: 16px; color: inherit; }
+.chat__form textarea:focus { background: var(--card); box-shadow: inset 0 0 0 2px var(--sky-2); }
+:root[data-theme="dark"] .chat__form textarea { background: #0f1830; color: var(--text); }
+/* Visually hidden radios keep a 1px box: inside .field they inherited width: 100% and stretched the page sideways */
+.seg input, .choice input { width: 1px; min-height: 0; height: 1px; padding: 0; }
+.seg label, .choice label { position: relative; }
+/* One-column grids must not grow to the widest child (the status tabs made the profile twice the phone width) */
+.profile { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .profile { grid-template-columns: 320px minmax(0, 1fr); } }
+/* summary with an icon inside the profile card */
+.privacy > summary .ic { width: 18px; height: 18px; vertical-align: -3px; margin-right: 4px; display: inline-block; }
+/* Notifications on a phone: the settings table had one more channel than fits */
+
+@media (max-width: 860px) { .notif__grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 479px) {
+  .notif__table th, .notif__table td { padding-left: 3px; padding-right: 3px; }
+  .notif__table th { font-size: 11px; }
+}
+/* Catalog bar on a phone: with «ближе ко мне» the locate link did not fit in one row */
+@media (max-width: 639px) {
+  .results__bar { flex-wrap: wrap; }
+  .sort { flex: 1; min-width: 0; }
+  .sort select { width: 100%; max-width: none; }
+  .results__bar .locate { margin-left: 0; flex-basis: 100%; }
+}
+/* Catalog on a phone: sections as compact tiles, otherwise five screens of rubrics stood before the first listing */
+@media (max-width: 639px) {
+  .catgroups { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .catgroup { padding: 12px; border-radius: 14px; }
+  .catgroup h2 { margin: 0; font-size: 14px; }
+  .catgroup h2 a { overflow-wrap: anywhere; }
+  .catgroup ul { display: none; }
+}
+/* Cards never grow wider than their grid column (a long meta row pushed the text out of the card on phones) */
+.card { min-width: 0; }
+.card__body { min-width: 0; }
+.card__meta span:first-child { flex: 0 1 auto; }
+/* Pages that start with a heading: space under the top bar, and the heading row may wrap on a phone */
+main > .wrap > .section__head:first-child { margin-top: 24px; }
+@media (max-width: 639px) { .section__head { flex-wrap: wrap; } }
+/* Admin and bulk-action fields had the browser's default look */
+.adm__search input, .adm__inline input, .adm__inline select, .bulk__bar select {
+  min-height: 40px; padding: 6px 12px; border: 0; border-radius: 12px; background: var(--card); color: inherit;
+  box-shadow: inset 0 0 0 1px var(--line); font: inherit; font-size: 14px; outline: none;
+}
+.adm__search input:focus, .adm__inline input:focus, .adm__inline select:focus, .bulk__bar select:focus { box-shadow: inset 0 0 0 2px var(--sky-2); }

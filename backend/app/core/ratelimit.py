@@ -40,3 +40,6 @@ def client_ip(request: Request) -> str:
 
 
 sms_limiter = RateLimiter(limit=10, window_seconds=15 * 60)
+# One address can be a whole mobile network or an office (carrier NAT), so its limit is wider than the limit
+# of one phone number; scripted requests are slowed down earlier by the proof of work (core/pow.py).
+ip_limiter = RateLimiter(limit=60, window_seconds=15 * 60)

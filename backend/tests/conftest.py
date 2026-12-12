@@ -43,7 +43,7 @@ if search_index.index is not None:  # the demo rows above were written before th
 
 import pytest
 
-from app.core.ratelimit import sms_limiter
+from app.core.ratelimit import ip_limiter, sms_limiter
 from app.modules.chat import message_limiter
 
 
@@ -51,5 +51,6 @@ from app.modules.chat import message_limiter
 def _fresh_rate_limits():
     """Tests sign in many times from one address; each test starts with clean counters."""
     sms_limiter.reset()
+    ip_limiter.reset()
     message_limiter.reset()
     yield

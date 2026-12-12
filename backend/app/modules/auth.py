@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field, field_validator
 from ..core import channels, legal, otp, pow, privacy, repo
 from ..core.config import settings
 from ..core.models import Account
-from ..core.ratelimit import client_ip, sms_limiter
+from ..core.ratelimit import client_ip, ip_limiter, sms_limiter
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 log = logging.getLogger("sauda.auth")
@@ -59,11 +59,11 @@ class TokenOut(BaseModel):
 @router.post("/start")
 def start(body: StartIn, request: Request):
     # Limit by number and by address: stops SMS flooding of one phone and scanning from one place.
-    sms_limiter.hit(f"phone:{body.phone}")
-    sms_limiter.hit(f"ip:{client_ip(request)}")
+    ip_limiter.hit(f"ip:{client_ip(request)}")
     if pow.needed(client_ip(request)) and not pow.check(body.pow):  # ADR-0006: a small cost for scripted requests
         raise HTTPException(428, {"message": "Подтвердите, что вы не робот: страница решит задачу сама.",
                                   "challenge": pow.challenge()})
+    sms_limiter.hit(f"phone:{body.phone}")  # after the task: the retry with the answer must not count twice
     ready = otp.configured()
     dev = settings.environment == "development" and not ready
     code = settings.dev_sms_code if dev else f"{secrets.randbelow(10**6):06d}"
