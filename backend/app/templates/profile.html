@@ -24,6 +24,24 @@
         <a class="small" href="/user/{{ user.id }}">{{ _("Как меня видят другие") }}</a>
         <button class="btn btn--primary btn--block">{{ _("Сохранить") }}</button>
       </form>
+      <details class="privacy" id="identity"{% if request.query_params.get("ierr") or request.query_params.get("isent") %} open{% endif %}>
+        <summary>{{ icon("shield") }} {{ _("Проверка личности") }}</summary>
+        {% if identity_at %}<p class="verified">{{ icon("check") }} {{ _("Личность подтверждена") }} {{ identity_at|local("%d.%m.%Y") }}</p>
+        <p class="small muted">{{ _("В профиле видна только отметка. ИИН, ФИО по документам и адрес мы не храним и не показываем.") }}</p>
+        {% else %}
+          {% if request.query_params.get("ierr") %}<div class="alert">{{ request.query_params.get("ierr")|t }}</div>{% endif %}
+          {% set pending = identity_checks|selectattr("status", "equalto", "pending")|list %}
+          {% if pending %}<p class="small muted">{{ _("Заявка на проверке. Мы пришлём уведомление с результатом.") }}</p>
+          {% else %}
+          <p class="small muted">{{ _("Покупатели увидят отметку «Личность подтверждена». Сохраняются только способ, дата и результат проверки.") }}</p>
+          <form method="post" action="/profile/identity" class="form">
+            <button class="btn btn--soft btn--block" name="method" value="egov">{{ _("Через eGov или банк") }}</button>
+            <button class="btn btn--ghost-dark btn--block" name="method" value="manual">{{ _("Запросить ручную проверку") }}</button>
+            {% if identity_dev %}<button class="btn btn--ghost-dark btn--block" name="method" value="test">{{ _("Тестовая проверка (только в разработке)") }}</button>{% endif %}
+          </form>
+          {% endif %}
+        {% endif %}
+      </details>
       {% if user.seller_type.value == "business" %}
       <details class="privacy" id="business"{% if request.query_params.get("berr") or request.query_params.get("bsent") %} open{% endif %}>
         <summary>{{ icon("shield") }} {{ _("Подтверждение бизнеса") }}</summary>

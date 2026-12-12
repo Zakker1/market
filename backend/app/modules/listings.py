@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 
 from ..core import geo, legal, media, photohash, repo
@@ -160,6 +160,10 @@ def create_listing(data: ListingIn, seller_name: str, owner_id: str | None = Non
         require_access(account, "«Покупке» и «Обмену»")
     if not data.draft and owner_id:
         check_publication_limit(owner_id)
+        if account is not None:
+            from .identity import require_identity
+
+            require_identity(account)
         if legal.needs_reconsent(owner_id):
             raise HTTPException(409, "Обновились правила площадки. Примите новую редакцию, чтобы публиковать объявления.")
     now = datetime.now(UTC)
@@ -293,6 +297,27 @@ def visible_listing(listing_id: str, account: Account | None) -> Listing:
         if not allowed:
             raise HTTPException(404, "Объявление не найдено")
     return found
+
+
+class TranslationOut(BaseModel):
+    title: str
+    description: str
+    source: str
+    target: str
+    automatic: bool = True
+
+
+@router.get("/{listing_id}/translation", response_model=TranslationOut)
+def get_translation(listing_id: str, lang: str = Query(pattern="^(ru|kk)$"),
+                    account: Account | None = Depends(optional_account)):
+    """Automatic translation of the title and description; 503 when no translation service is set up."""
+    from ..core import translate
+
+    x = visible_listing(listing_id, account)
+    try:
+        return TranslationOut(**translate.listing(x.id, x.title, x.description, lang))
+    except translate.NotAvailable as exc:
+        raise HTTPException(503, "Перевод сейчас недоступен") from exc
 
 
 @router.get("/{listing_id}", response_model=Listing)

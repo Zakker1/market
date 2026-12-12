@@ -24,6 +24,7 @@ from .modules import (
     compare,
     favorites,
     feedback,
+    identity,
     listings,
     moderation,
     notifications,
@@ -89,7 +90,7 @@ if settings.environment == "development":
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 for module in (auth, profile, catalog, listings, search, bot, moderation, admin, chat, notifications, favorites, payments,
-               reputation, tasks, compare, feedback, account, trust, shops):
+               reputation, tasks, compare, feedback, account, trust, shops, identity):
     app.include_router(module.router, prefix=settings.api_prefix)
 
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
@@ -103,7 +104,8 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "geolocation=(), camera=(), microphone=()",
+    # geolocation: «Ближе ко мне»; microphone: voice search and calls in the chat. Only our own pages.
+    "Permissions-Policy": "geolocation=(self), camera=(), microphone=(self)",
 }
 # Templates use inline style="--h: ..." for card colours, hence 'unsafe-inline' for styles only; scripts stay 'self'.
 # Fonts are served from /static/fonts, so no third-party origin is allowed anywhere.

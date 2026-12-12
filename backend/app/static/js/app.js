@@ -162,6 +162,38 @@
     });
   }
 
+  /* Automatic translation of a listing, shown in place with a note; one click returns the original */
+  const trBtn = $("[data-translate]");
+  if (trBtn) {
+    const title = $("[data-tr-title]"), desc = $("[data-tr-desc]"), note = $("[data-tr-note]");
+    const original = { title: title.textContent, desc: desc ? desc.textContent : "", label: trBtn.textContent };
+    let shown = false;
+    trBtn.addEventListener("click", async () => {
+      if (shown) {
+        title.textContent = original.title;
+        if (desc) desc.textContent = original.desc;
+        trBtn.textContent = original.label;
+        note.textContent = "";
+        shown = false;
+        return;
+      }
+      trBtn.disabled = true;
+      try {
+        const r = await fetch(`/api/v1/listings/${trBtn.dataset.translate}/translation?lang=${trBtn.dataset.lang}`);
+        if (!r.ok) throw new Error(String(r.status));
+        const t = await r.json();
+        title.textContent = t.title;
+        if (desc) desc.textContent = t.description;
+        note.textContent = trBtn.dataset.tDone;
+        trBtn.textContent = trBtn.dataset.tOriginal;
+        shown = true;
+      } catch (e) {
+        note.textContent = trBtn.dataset.tFail;
+      }
+      trBtn.disabled = false;
+    });
+  }
+
   /* «+N похожих» on a card opens the group (the card itself is a link to the listing) */
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-go]");

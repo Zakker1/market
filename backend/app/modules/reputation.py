@@ -33,6 +33,7 @@ from ..core.db import (
 )
 from ..core.models import Account, Listing, ListingStatus
 from ..core.rbac import Perm, can, require
+from . import identity
 from .auth import current_account
 from .listings import optional_account
 
@@ -65,6 +66,7 @@ class PublicProfile(BaseModel):
     city: str
     seller_type: str
     business_verified: bool = False  # ID-003: a staff member checked the documents
+    identity_verified: bool = False  # ID-001: only the fact, never the data
     since: datetime | None = None  # hidden by the person's choice
     level: str | None = None
     sales: int | None = None       # hidden by the person's choice
@@ -107,7 +109,8 @@ def profile(account_id: str) -> PublicProfile:
     listings = [x for x in repo.listings_of(acc.id)]
     out = PublicProfile(
         id=acc.id, name=acc.name or "Пользователь", city=acc.city, seller_type=acc.seller_type.value,
-        business_verified=acc.business_verified, since=None if acc.hide_since else acc.created_at, level=level_for(sold_count),
+        business_verified=acc.business_verified, identity_verified=identity.verified_at(acc.id) is not None,
+        since=None if acc.hide_since else acc.created_at, level=level_for(sold_count),
         sales=None if acc.hide_sales else sold_count, confirmed_sales=confirmed, ratings_count=len(reviews),
         active=[x for x in listings if x.status in (ListingStatus.active, ListingStatus.reserved)][:40],
         sold=[x for x in listings if x.status == ListingStatus.sold][:20])

@@ -1307,3 +1307,7 @@ main { animation: page-in .3s ease-out; outline: none; }
 .pos--sold .pos__t { text-decoration: line-through; }
 .pos--sold em { background: var(--line); color: var(--muted); }
 .positions__bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chat__call { margin-left: auto; }
+.callbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 8px; padding: 10px 14px; border-radius: 14px; background: rgba(0, 150, 184, .1); }
+.callbar__state { font-weight: 800; }
+.trbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: -4px 0 8px; }

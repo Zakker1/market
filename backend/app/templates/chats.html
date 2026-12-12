@@ -29,6 +29,9 @@
         <b>{{ current.other_name }}</b>
         <a class="small" href="/listing/{{ current.listing_id }}">{{ current.listing_title }}{% if current.listing_price is not none %} · {{ current.listing_price|money }}{% endif %}</a>
       </div>
+      {% if not (current.blocked_by_me or current.blocked_me or current.closed) %}
+      <button class="iconbtn chat__call" type="button" data-call="{{ current.id }}" aria-label="{{ _("Позвонить без номера") }}" title="{{ _("Позвонить без номера") }}">{{ icon("phone") }}</button>
+      {% endif %}
       <details class="chat__menu">
         <summary class="iconbtn" aria-label="{{ _("Настройки чата") }}">{{ icon("bell") }}</summary>
         <div class="chat__menu-pop">
@@ -93,6 +96,17 @@
     {% elif current.blocked_me %}
     <p class="muted chat__closed">{{ _("Собеседник ограничил переписку.") }}</p>
     {% else %}
+    {% if not (current.blocked_by_me or current.blocked_me or current.closed) %}
+    <div class="callbar" data-callbar hidden
+         data-t-calling="{{ _("Звоним…") }}" data-t-incoming="{{ _("Входящий звонок") }}" data-t-talk="{{ _("Разговор") }}"
+         data-t-ended="{{ _("Звонок завершён") }}" data-t-nomic="{{ _("Нет доступа к микрофону") }}" data-t-busy="{{ _("Собеседник занят") }}">
+      <span class="callbar__state" data-call-state></span>
+      <span class="small muted">{{ _("Номера телефонов не видны никому. Разговор не записывается.") }}</span>
+      <button class="btn btn--accent btn--sm" type="button" data-call-accept hidden>{{ _("Ответить") }}</button>
+      <button class="btn btn--danger btn--sm" type="button" data-call-hangup>{{ _("Завершить") }}</button>
+      <audio data-call-audio autoplay></audio>
+    </div>
+    {% endif %}
     <form class="chat__form" method="post" action="/chats/{{ current.id }}" data-chat-form>
       <textarea name="text" rows="1" maxlength="2000" required placeholder="{{ _("Сообщение") }}" aria-label="{{ _("Сообщение") }}"></textarea>
       <button class="btn btn--accent" aria-label="{{ _("Отправить") }}">{{ icon("arrow") }}</button>
@@ -103,4 +117,5 @@
     {% endif %}
   </section>
 </div>
+<script src="/static/js/call.js?v=1" defer></script>
 {% endblock %}

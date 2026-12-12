@@ -55,7 +55,10 @@
         {% if price_note %}
         <p class="pricenote">{{ icon("chart") }} <span>{{ _("Цена заметно ниже, чем у похожих объявлений") if price_note.side == "lower" else _("Цена заметно выше, чем у похожих объявлений") }}: {{ _("в среднем") }} {{ price_note.median|money }} {{ _("по") }} {{ price_note.count }} {{ _("объявлениям.") }} {{ _("Это не повод считать продавца недобросовестным; просто уточните детали перед сделкой.") }}</span></p>
         {% endif %}
-        <h1 class="detail__title">{{ listing.title }}</h1>
+        <h1 class="detail__title" data-tr-title>{{ listing.title }}</h1>
+        {% if translate_to %}<p class="trbar"><button class="linkbtn" type="button" data-translate="{{ listing.id }}" data-lang="{{ translate_to }}"
+          data-t-original="{{ _("Показать оригинал") }}" data-t-done="{{ _("Переведено автоматически, возможны неточности.") }}" data-t-fail="{{ _("Перевод сейчас недоступен") }}">{{ _("Перевести на казахский") if translate_to == "kk" else _("Перевести на русский") }}</button>
+          <span class="small muted" data-tr-note></span></p>{% endif %}
         <div class="detail__meta">
           <span>{{ icon("pin") }} {{ listing.city }}{% if listing.district %}, {{ listing.district }}{% endif %}</span>
           <span>{{ listing.created_at|ago }}</span>
@@ -224,7 +227,7 @@
       </section>
       <section class="panel reveal">
         <h2>{{ _("Описание") }}</h2>
-        <p class="detail__desc">{{ listing.description }}</p>
+        <p class="detail__desc" data-tr-desc>{{ listing.description }}</p>
       </section>
       {% if history %}
       <section class="panel reveal">

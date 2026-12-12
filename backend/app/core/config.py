@@ -71,6 +71,14 @@ class Settings(BaseSettings):
     hero_3d: bool = True  # live 3D background on the home hero; false keeps the plain CSS background
     vapid_private_key: str = ""  # Web Push key (PEM); made automatically in development
     vapid_subject: str = "mailto:support@sauda.kz"
+    identity_required: bool = False  # ID-001: require a confirmed identity to publish (rules not approved yet)
+    identity_webhook_secret: str = ""
+    webrtc_stun: str = "stun:stun.l.google.com:19302"  # comma-separated; calls in the chat (modules/calls.py)
+    webrtc_turn_url: str = ""  # with a TURN relay the two sides never see each other's IP address
+    webrtc_turn_user: str = ""
+    webrtc_turn_password: str = ""
+    translate_url: str = ""  # LibreTranslate-compatible server with Kazakh, e.g. self-hosted in Kazakhstan
+    translate_key: str = ""
     pow_after: int = 3  # sign-in codes from one address in 15 minutes before a proof of work is asked (0: never)
     metrics_token: str = ""  # bearer token for /metrics; empty = only in development
     search_backend: str = "sql"  # sql | opensearch (ADR-0003)

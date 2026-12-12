@@ -248,11 +248,17 @@ def listing_page(request: Request, listing_id: str):
     rep.record_view(listing, request, user)
     price_note = None if is_owner or listing.status.value not in ("active", "reserved") else bot.price_note(listing)
     market = bot.price_market(listing)
+    from ..core import translate
+
+    ui = i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language"))
+    translate_to = (ui if translate.language_of(f"{listing.title} {listing.description}") != ui else None) \
+        if translate.configured() else None
     seller = rep.profile(listing.owner_id) if listing.owner_id else None
     deal_id, reviewed = rep.deal_for(listing.id, user.id) if user and not is_owner else (None, False)
     can_confirm = bool(user and not is_owner and not deal_id and listing.status.value in ("reserved", "sold")
                        and ch.has_dialog(listing.id, user.id))
     return render(request, "listing.html", listing=listing, similar=similar, is_owner=is_owner, price_note=price_note, market=market,
+                  translate_to=translate_to,
                   history=repo.events_of(listing.id)[-12:][::-1] if is_owner else [],
                   moderation=moderation_info, can_report=can_report, report_reasons=mod.REPORT_REASONS,
                   category=repo.category_by_slug(listing.category), watching=watching,
@@ -806,12 +812,13 @@ def profile_page(request: Request):
     if tab not in counts:
         tab = "active"
     shown = [x for x in mine if x.status.value == tab]
-    from ..modules import shops
+    from ..modules import identity, shops
 
     return render(request, "profile.html", mine=shown, counts=counts, tab=tab,
                   business_reqs=trust.business_requests(account_id=user.id), shop=shops.shop(user.id),
                   shop_limit=settings.shop_daily_publications, base_limit=settings.daily_publications,
-                  shop_price=settings.price_shop_month)
+                  shop_price=settings.price_shop_month, identity_at=identity.verified_at(user.id),
+                  identity_checks=identity.checks(user.id), identity_dev=settings.environment == "development")
 
 
 @router.post("/profile/bulk")
@@ -1003,6 +1010,30 @@ def chat_page(request: Request, conversation_id: int):
     t = ch.thread(conversation_id, user)
     return render(request, "chats.html", conversations=repo.conversations_of(user.id), current=t.conversation,
                   messages=t.messages, risky_note=any(m.warning for m in t.messages))
+
+
+@router.post("/chats/{conversation_id}/call")
+async def call_signal_send(request: Request, conversation_id: int):
+    from ..modules import calls
+
+    user = user_of(request)
+    if not user:
+        raise HTTPException(401)
+    try:
+        body = calls.SignalIn.model_validate(await request.json())
+    except (ValueError, ValidationError) as exc:
+        raise HTTPException(422, "Неверный сигнал") from exc
+    return JSONResponse({"id": calls.send(conversation_id, user, body)})
+
+
+@router.get("/chats/{conversation_id}/call")
+def call_signal_poll(request: Request, conversation_id: int, after: int = 0):
+    from ..modules import calls
+
+    user = user_of(request)
+    if not user:
+        raise HTTPException(401)
+    return JSONResponse({"signals": calls.receive(conversation_id, user, after), "ice": calls.ice_servers()})
 
 
 @router.get("/chats/{conversation_id}/poll")
@@ -1222,6 +1253,49 @@ def access_buy(request: Request, plan: str = Form(...), key: str = Form(...)):
     except HTTPException as exc:
         return RedirectResponse(f"/access?err={quote(str(exc.detail))}", status_code=303)
     return RedirectResponse(out.checkout_url or "/access", status_code=303)
+
+
+@router.post("/profile/identity")
+def profile_identity(request: Request, method: str = Form("manual")):
+    from ..modules import identity
+
+    user = _need_user(request, "/profile")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        check = identity.start(user, method if method in identity.METHODS else "manual")
+    except HTTPException as exc:
+        return RedirectResponse(f"/profile?ierr={quote(str(exc.detail))}#identity", status_code=303)
+    return RedirectResponse(check.url or "/profile?isent=1#identity", status_code=303)
+
+
+@router.get("/identity/test/{check_id}", response_class=HTMLResponse)
+def identity_test_page(request: Request, check_id: str):
+    """Development only: stands in for the provider's page."""
+    from ..modules import identity
+
+    user = _need_user(request, "/profile")
+    if isinstance(user, RedirectResponse):
+        return user
+    if settings.environment != "development":
+        raise HTTPException(404)
+    mine = {c.id: c for c in identity.checks(user.id)}
+    if check_id not in mine:
+        raise HTTPException(404)
+    return render(request, "identity_test.html", check=mine[check_id])
+
+
+@router.post("/identity/test/{check_id}")
+def identity_test_submit(request: Request, check_id: str, ok: str = Form("0")):
+    from ..modules import identity
+
+    user = _need_user(request, "/profile")
+    if isinstance(user, RedirectResponse):
+        return user
+    if settings.environment != "development" or check_id not in {c.id for c in identity.checks(user.id)}:
+        raise HTTPException(404)
+    identity.decide(check_id, ok == "1", "Тестовая проверка", "provider:test")
+    return RedirectResponse("/profile#identity", status_code=303)
 
 
 @router.get("/pay/test/{payment_id}", response_class=HTMLResponse)

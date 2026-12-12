@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Тестовая проверка личности") }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="wrap wrap--narrow">
+  <section class="panel form">
+    <h1>{{ _("Тестовая проверка личности") }}</h1>
+    <p class="muted">{{ _("Эта страница есть только в разработке и заменяет страницу провайдера. Никакие документы здесь не вводятся.") }}</p>
+    <form method="post" action="/identity/test/{{ check.id }}" class="form">
+      <button class="btn btn--accent" name="ok" value="1">{{ _("Подтвердить") }}</button>
+      <button class="btn btn--ghost-dark" name="ok" value="0">{{ _("Отказ") }}</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

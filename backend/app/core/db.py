@@ -80,6 +80,7 @@ class AccountRow(Base):
     blocked_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     # ID-003: a staff member checked the business documents
     business_verified: Mapped[bool] = mapped_column(default=False, server_default=false())
+    identity_verified_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)  # ID-001
     delete_after: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
@@ -357,6 +358,33 @@ class NotificationRow(Base):
     dedup_key: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow, index=True)
     read_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+
+
+class IdentityCheckRow(Base):
+    """ID-001: an identity check; only the method, the result and the dates are kept (no IIN, no names)."""
+
+    __tablename__ = "identity_checks"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    method: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    started_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+    decided_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    decided_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    note: Mapped[str] = mapped_column(String(300), default="")
+
+
+class TranslationRow(Base):
+    """Cached automatic translation of a listing (core/translate.py)."""
+
+    __tablename__ = "translations"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    listing_id: Mapped[str] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), index=True)
+    lang: Mapped[str] = mapped_column(String(2))
+    digest: Mapped[str] = mapped_column(String(32))
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
 
 class ShopRow(Base):

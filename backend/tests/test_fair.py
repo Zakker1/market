@@ -249,3 +249,51 @@ def test_multi_listing_positions_have_their_own_status():
 
     from app.web.routes import parse_positions
     assert parse_positions("Кресло — 25 000 ₸\n- Стол\n") == [{"title": "Кресло", "price": 25000}, {"title": "Стол", "price": None}]
+
+
+def test_identity_check_and_call_signals_without_numbers():
+    from app.core import repo
+    from app.modules import identity
+
+    sp, bp = _phone(), _phone()
+    seller, buyer = login_as(sp), login_as(bp)
+    hs, hb = {"Authorization": f"Bearer {seller}"}, {"Authorization": f"Bearer {buyer}"}
+    assert client.post(f"{API}/identity", headers=hs, json={"method": "egov"}).status_code == 503
+    c = client.post(f"{API}/identity", headers=hs, json={"method": "test"}).json()
+    assert c["status"] == "pending" and c["url"]
+    identity.decide(c["id"], True, "ok", "provider:test")
+    sid = repo.account_by_phone(sp).id
+    assert identity.verified_at(sid) and client.get(f"{API}/users/{sid}").json()["identity_verified"] is True
+
+    item = _post(seller, title=f"Стол {uuid.uuid4().hex[:4]}", price=20000)
+    conv = client.post(f"{API}/chats", headers=hb, json={"listing_id": item["id"], "text": "Здравствуйте"}).json()
+    url = f"/chats/{conv['id']}/call"
+    r = client.post(url, json={"kind": "offer", "data": {"type": "offer", "sdp": "v=0"}}, cookies={"sauda_session": buyer})
+    assert r.status_code == 200
+    got = client.get(url, cookies={"sauda_session": seller}).json()
+    assert got["signals"][0]["kind"] == "offer" and "iceServers" in got["ice"]
+    assert client.get(url, cookies={"sauda_session": buyer}).json()["signals"] == []  # not your own
+    stranger = login_as(_phone())
+    assert client.get(url, cookies={"sauda_session": stranger}).status_code in (403, 404)
+    assert sp not in str(got) and bp not in str(got)
+    client.cookies.clear()
+
+
+def test_listing_translation_is_cached_and_marked(monkeypatch):
+    from app.core import translate
+    from app.core.config import settings
+
+    calls = []
+    monkeypatch.setattr(settings, "translate_url", "http://translate.test")
+    monkeypatch.setattr(translate, "_call", lambda text, s, t: calls.append((s, t)) or f"[{t}] {text}")
+    x = _post(login_as(_phone()), title=f"Детская коляска {uuid.uuid4().hex[:4]}", description="Почти новая", price=30000)
+    r = client.get(f"{API}/listings/{x['id']}/translation", params={"lang": "kk"})
+    assert r.status_code == 200 and r.json()["title"].startswith("[kk]") and r.json()["automatic"]
+    client.get(f"{API}/listings/{x['id']}/translation", params={"lang": "kk"})
+    assert len(calls) == 2  # title and description once; the second request came from the cache
+    assert translate.language_of("Балалар арбасы, жаңадай, қолданылған") == "kk"
+    client.cookies.set("lang", "kk")
+    assert "data-translate=" in client.get(f"/listing/{x['id']}").text
+    client.cookies.clear()
+    monkeypatch.setattr(settings, "translate_url", "")
+    assert client.get(f"{API}/listings/{x['id']}/translation", params={"lang": "kk"}).status_code == 503
