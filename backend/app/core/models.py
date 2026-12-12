@@ -76,6 +76,7 @@ class Listing(BaseModel):
     quantity: int = 1
     condition: Condition = Condition.used
     city: str
+    district: str | None = None  # «Ближе ко мне»: only the district, never the exact address
     seller_name: str
     owner_id: str | None = None
     seller_type: SellerType = SellerType.private

@@ -1289,3 +1289,6 @@ main { animation: page-in .3s ease-out; outline: none; }
 .photosearch { display: grid; gap: 12px; max-width: 520px; margin: 16px 0 24px; }
 .photosearch__h { margin: 8px 0 12px; font-size: 20px; }
 .bothero .linkbtn { display: inline-flex; gap: 6px; align-items: center; margin-bottom: 10px; color: #fff; }
+.locate { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; }
+.notif__links { display: grid; gap: 8px; margin: 12px 0; }
+.notif__links p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

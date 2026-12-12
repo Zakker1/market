@@ -9,13 +9,14 @@ from decimal import Decimal
 
 from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
 
-from ..core import photohash, repo, search_index
+from ..core import geo, photohash, repo, search_index
 from ..core.models import Condition, Direction, Listing
 from . import ranking
 
 router = APIRouter(prefix="/search", tags=["search"])
 
-SORTS = {"relevant": "По совпадению", "new": "Сначала новые", "cheap": "Сначала дешёвые", "expensive": "Сначала дорогие"}
+SORTS = {"relevant": "По совпадению", "new": "Сначала новые", "near": "Ближе ко мне", "cheap": "Сначала дешёвые",
+         "expensive": "Сначала дорогие"}
 
 
 def parse_attrs(raw: list[str]) -> dict[str, str]:
@@ -38,6 +39,7 @@ def search_listings(
     condition: Condition | None = None,
     sort: str = "new",
     attrs: dict[str, str] | None = None,
+    near: tuple[float, float] | None = None,
 ) -> list[Listing]:
     items = repo.find_listings(
         direction=direction, categories_in=repo.child_slugs(category) if category else None, city=city,
@@ -50,7 +52,10 @@ def search_listings(
         items = search_index.match(items, q)
         if sort == "relevant":
             return sorted(items, key=lambda x: x.stale)  # stable: relevance order, inactive sellers last
-    if sort == "cheap":
+    if sort == "near" and near:  # by district or city centre; equal distance: newer first
+        items.sort(key=lambda x: x.created_at, reverse=True)
+        items.sort(key=lambda x: round(ranking.distance(x, near)))
+    elif sort == "cheap":
         items.sort(key=lambda x: x.price)
     elif sort == "expensive":
         items.sort(key=lambda x: x.price, reverse=True)
@@ -73,6 +78,7 @@ def api_search(
     sort: str = "new",
     attr: list[str] = Query(default_factory=list, max_length=10,
                             description="Характеристика «Название:значение», например `Бренд:Apple`"),
+    near: str | None = Query(None, description="Для sort=near: «широта,долгота», округляется до 0,01°"),
     limit: int = Query(100, ge=1, le=200),
     offset: int = Query(0, ge=0),
     response: Response = None,
@@ -80,7 +86,9 @@ def api_search(
     """The total count is in the `X-Total-Count` header; pages are `offset`/`limit`."""
     if sort not in SORTS:
         raise HTTPException(422, "Unknown sort")
-    items = search_listings(q, direction, category, city, price_min, price_max, condition, sort, parse_attrs(attr))
+    point = geo.parse(near) or geo.point(city or "")
+    items = search_listings(q, direction, category, city, price_min, price_max, condition, sort, parse_attrs(attr),
+                            near=point)
     if response is not None:
         response.headers["X-Total-Count"] = str(len(items))
     return items[offset:offset + limit]

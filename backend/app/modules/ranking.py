@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from ..core import nlp, repo
+from ..core import geo, nlp, repo
 from ..core.i18n import gettext as _
 from ..core.models import Listing
 
@@ -48,14 +48,25 @@ def fresh_dates(items: list[Listing]) -> dict[str, datetime]:
     return out
 
 
-def explain(x: Listing, *, q: str | None, city: str | None, sort: str, fresh: datetime | None) -> list[str]:
+def distance(x: Listing, near: tuple[float, float]) -> float:
+    p = geo.point(x.city, x.district)
+    return geo.km(p, near) if p else 9999.0
+
+
+def explain(x: Listing, *, q: str | None, city: str | None, sort: str, fresh: datetime | None,
+            near: tuple[float, float] | None = None) -> list[str]:
     """Plain reasons for the place of a listing in the results."""
     why = []
     if q and q.strip():
         why.append(_("совпадает с запросом") + f" «{q.strip()[:40]}»")
     if city and x.city == city:
         why.append(_("в выбранном городе"))
-    if sort == "cheap":
+    if sort == "near" and near:
+        d = distance(x, near)
+        if d < 9999:
+            where = _("по району") if x.district else _("по центру города")
+            why.append(_("примерно") + f" {max(1, round(d))} " + _("км от вас") + f" ({where})")
+    elif sort == "cheap":
         why.append(_("сортировка: сначала дешёвые"))
     elif sort == "expensive":
         why.append(_("сортировка: сначала дорогие"))

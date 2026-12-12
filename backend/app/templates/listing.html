@@ -57,7 +57,7 @@
         {% endif %}
         <h1 class="detail__title">{{ listing.title }}</h1>
         <div class="detail__meta">
-          <span>{{ icon("pin") }} {{ listing.city }}</span>
+          <span>{{ icon("pin") }} {{ listing.city }}{% if listing.district %}, {{ listing.district }}{% endif %}</span>
           <span>{{ listing.created_at|ago }}</span>
           <span>№ {{ listing.id }}</span>
         </div>

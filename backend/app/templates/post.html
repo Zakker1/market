@@ -41,6 +41,12 @@
         </select>
       </label>
     </div>
+    <label class="field" data-district><span>{{ _("Район") }} <small class="muted">{{ _("необязательно; точный адрес не показываем никому") }}</small></span>
+      <select name="district">
+        <option value="">{{ _("Не указывать") }}</option>
+        {% for city, ds in districts.items() %}<optgroup label="{{ city }}" data-city="{{ city }}">{% for d in ds %}<option value="{{ d }}" {% if form.get('district') == d %}selected{% endif %}>{{ d }}</option>{% endfor %}</optgroup>{% endfor %}
+      </select>
+    </label>
 
     <div class="form__two">
       <label class="field"><span data-price-label>{{ _("Цена, ₸") }}</span>

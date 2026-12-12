@@ -30,8 +30,14 @@
         {% endfor %}
         </tbody>
       </table>
+      <div class="notif__links">
+        {% if tg_linked %}<p>{{ icon("check") }} {{ _("Telegram подключён: уведомления придут в чат с ботом.") }}</p>
+        {% elif tg_bot %}<p><a class="btn btn--ghost-dark" href="https://t.me/{{ tg_bot }}" target="_blank" rel="noopener">{{ _("Подключить Telegram") }}</a> <span class="muted small">{{ _("Откройте бота и поделитесь номером: это бесплатно.") }}</span></p>{% endif %}
+        {% if vapid_key %}<p data-webpush="{{ vapid_key }}" hidden><button class="btn btn--ghost-dark" type="button" data-webpush-on>{{ icon("bell") }} {{ _("Включить уведомления в браузере") }}</button>
+          <span class="muted small" data-webpush-state data-on="{{ _("Уведомления в этом браузере включены.") }}" data-denied="{{ _("Браузер запретил уведомления: разрешите их в настройках сайта.") }}"></span></p>{% endif %}
+      </div>
       <label class="field"><span>{{ _("Email для писем") }}</span><input type="email" name="email" value="{{ email }}" maxlength="120" placeholder="name@example.com"></label>
-      <p class="muted small">{{ _("Push приходит в приложение на телефоне. SMS отправляем только по выбранным событиям.") }}</p>
+      <p class="muted small">{{ _("Push приходит в приложение на телефоне и в браузер, если вы их включили. SMS отправляем только по выбранным событиям.") }}</p>
       <button class="btn btn--primary">{{ _("Сохранить") }}</button>
     </form>
   </div>

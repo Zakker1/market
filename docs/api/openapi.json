@@ -1094,6 +1094,17 @@
           "direction": {
             "$ref": "#/components/schemas/Direction"
           },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
           "exchange_for": {
             "anyOf": [
               {
@@ -1286,6 +1297,18 @@
             ],
             "title": "Description"
           },
+          "district": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
           "exchange_for": {
             "anyOf": [
               {
@@ -1395,6 +1418,19 @@
           "direction": {
             "$ref": "#/components/schemas/Direction",
             "default": "sale"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Район города (Алматы, Астана, Шымкент)",
+            "title": "District"
           },
           "draft": {
             "default": false,
@@ -7932,6 +7968,24 @@
               "maxItems": 10,
               "title": "Attr",
               "type": "array"
+            }
+          },
+          {
+            "description": "Для sort=near: «широта,долгота», округляется до 0,01°",
+            "in": "query",
+            "name": "near",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Для sort=near: «широта,долгота», округляется до 0,01°",
+              "title": "Near"
             }
           },
           {

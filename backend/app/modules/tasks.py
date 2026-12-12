@@ -234,6 +234,37 @@ STALE_TEXT = {
 }
 
 
+def weekly_digest(force: bool = False) -> int:
+    """On Mondays (Kazakhstan time): one summary per person of favourites that are now cheaper than when saved.
+    Returns how many summaries were sent. `force` skips the weekday check (tests, manual runs)."""
+    from ..core.db import FavoriteRow, ListingRow, NotificationRow
+    from ..core.repo import _kz_day
+
+    today = _kz_day(utcnow())
+    if not force and today.weekday() != 0:
+        return 0
+    year, week, _ = today.isocalendar()
+    key = f"digest:{year}-W{week:02d}"
+    with SessionLocal() as s:
+        rows = s.execute(select(FavoriteRow.account_id, ListingRow.id, ListingRow.title, ListingRow.price,
+                                FavoriteRow.price_at_add)
+                         .join(ListingRow, ListingRow.id == FavoriteRow.listing_id)
+                         .where(ListingRow.status.in_(("active", "reserved")), FavoriteRow.price_at_add.is_not(None),
+                                ListingRow.price < FavoriteRow.price_at_add)).all()
+        done = set(s.scalars(select(NotificationRow.account_id).where(NotificationRow.dedup_key == key)))
+    cheaper: dict[str, list[tuple]] = {}
+    for account_id, lid, title, price, was in rows:
+        if account_id not in done:
+            cheaper.setdefault(account_id, []).append((lid, title, price, was))
+    for account_id, items in cheaper.items():
+        items.sort(key=lambda x: x[2] / x[3])  # the biggest drop first
+        lines = [f"{t}: {int(was):,} → {int(p):,} ₸".replace(",", " ") for _, t, p, was in items[:3]]
+        more = f" и ещё {len(items) - 3}" if len(items) > 3 else ""
+        notify.notify(account_id, "digest", f"Подешевело в избранном: {len(items)}", "; ".join(lines) + more,
+                      "/favorites", dedup_key=key)
+    return len(cheaper)
+
+
 def housekeeping() -> None:
     """Daily chores of the background loop: scheduled erasures, relevance reminders, old view history."""
     privacy.erase_due()  # accounts whose 30 days to cancel deletion have passed
@@ -241,6 +272,7 @@ def housekeeping() -> None:
         notify.notify(owner, "listing", "Объявление ещё актуально?", STALE_TEXT[days].format(t=title),
                       f"/listing/{lid}", dedup_key=f"stale:{lid}:{days}")
     repo.purge_history()  # USER-002: 90 days
+    weekly_digest()
 
 
 def run_all() -> int:

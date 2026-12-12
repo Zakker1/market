@@ -14,7 +14,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 
-from ..core import legal, media, photohash, repo
+from ..core import geo, legal, media, photohash, repo
 from ..core.config import settings
 from ..core.models import (
     Account,
@@ -47,7 +47,8 @@ TRANSITIONS: dict[ListingStatus, set[ListingStatus]] = {
 STATUS_NAMES = {S.draft: "Черновик", S.active: "Активно", S.reserved: "Зарезервировано", S.sold: "Продано",
                 S.archived: "В архиве", S.pending: "На проверке", S.rejected: "Отклонено"}
 PRIVATE = (S.draft, S.pending, S.rejected)  # seen only by the owner and moderators
-EDITABLE = ("title", "description", "category", "quantity", "condition", "city", "exchange_for", "attributes")
+EDITABLE = ("title", "description", "category", "quantity", "condition", "city", "district", "exchange_for",
+            "attributes")
 Attrs = dict[str, str]
 
 
@@ -60,6 +61,7 @@ class ListingIn(BaseModel):
     quantity: int = Field(default=1, ge=1, le=10000)
     condition: Condition = Condition.used
     city: str
+    district: str | None = Field(default=None, max_length=40, description="Район города (Алматы, Астана, Шымкент)")
     exchange_for: str | None = Field(default=None, max_length=200)
     attributes: Attrs = Field(default_factory=dict, max_length=16)
     draft: bool = False  # ADV-002: save without publishing; it is published later from "My listings"
@@ -72,6 +74,7 @@ class ListingEdit(BaseModel):
     quantity: int | None = Field(default=None, ge=1, le=10000)
     condition: Condition | None = None
     city: str | None = None
+    district: str | None = Field(default=None, max_length=40)
     exchange_for: str | None = Field(default=None, max_length=200)
     attributes: Attrs | None = Field(default=None, max_length=16)
 
@@ -118,16 +121,19 @@ def clean_attributes(category: str, attrs: dict[str, str] | None) -> dict[str, s
     return out
 
 
-def _check_refs(category: str | None, city: str | None) -> None:
+def _check_refs(category: str | None, city: str | None, district: str | None = None) -> None:
     if category is not None and not repo.category_by_slug(category):
         raise HTTPException(422, "Неизвестная категория")
     if city is not None and city not in repo.CITIES:
         raise HTTPException(422, "Неизвестный город")
+    if district and district not in geo.DISTRICTS.get(city or "", {}):
+        raise HTTPException(422, "Такого района нет в этом городе")
 
 
 def create_listing(data: ListingIn, seller_name: str, owner_id: str | None = None,
                    account: Account | None = None) -> Listing:
-    _check_refs(data.category, data.city)
+    _check_refs(data.category, data.city, data.district or None)
+    data = data.model_copy(update={"district": data.district or None})
     data = data.model_copy(update={"attributes": clean_attributes(data.category, data.attributes)})
     if data.direction != Direction.sale and account is not None:
         from .payments import require_access  # payments does not import listings
@@ -208,7 +214,15 @@ def edit_listing(listing: Listing, body: ListingEdit, actor_id: str) -> Listing:
     if listing.status == S.archived:
         raise HTTPException(409, "Архивное объявление сначала нужно восстановить")
     data = body.model_dump(exclude_unset=True)
-    _check_refs(data.get("category"), data.get("city"))
+    _check_refs(data.get("category"), data.get("city"), None)
+    if "city" in data or "district" in data:
+        city = data.get("city") or listing.city
+        if "district" in data:
+            district = data["district"]
+        else:  # another city drops the old district
+            district = listing.district if city == listing.city else None
+        _check_refs(None, city, district or None)
+        data["district"] = district or None
     if "attributes" in data:
         data["attributes"] = clean_attributes(data.get("category") or listing.category, data["attributes"])
     old = listing.model_dump(include=set(EDITABLE), mode="json")

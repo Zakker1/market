@@ -92,6 +92,76 @@
     })();
   }
 
+  /* Search quality: tell the server once that a result of this search was opened (no personal data) */
+  const slog = $("[data-search-log]");
+  if (slog && navigator.sendBeacon) {
+    slog.addEventListener("click", (e) => {
+      if (e.target.closest("a.card") && !slog.dataset.sent) {
+        slog.dataset.sent = "1";
+        navigator.sendBeacon("/search/click/" + slog.dataset.searchLog);
+      }
+    });
+  }
+
+  /* Post form: only the districts of the chosen city */
+  const distField = $("[data-district]");
+  if (distField) {
+    const citySel = distField.closest("form").querySelector("[name=city]");
+    const distSel = distField.querySelector("select");
+    const sync = () => {
+      let any = false;
+      distSel.querySelectorAll("optgroup").forEach((g) => {
+        const on = g.dataset.city === citySel.value;
+        g.hidden = !on;
+        g.disabled = !on;
+        any = any || on;
+      });
+      const cur = distSel.selectedOptions[0];
+      if (cur && cur.parentElement.disabled) distSel.value = "";
+      distField.hidden = !any;
+    };
+    citySel.addEventListener("change", sync);
+    sync();
+  }
+
+  /* «Ближе ко мне»: the position is rounded to about 1 km here and kept only in this browser's cookie */
+  $$("[data-locate]").forEach((b) => b.addEventListener("click", () => {
+    if (!navigator.geolocation) return;
+    b.disabled = true;
+    navigator.geolocation.getCurrentPosition((p) => {
+      const v = p.coords.latitude.toFixed(2) + "," + p.coords.longitude.toFixed(2);
+      document.cookie = "near=" + v + "; path=/; max-age=" + 60 * 60 * 24 * 30 + "; samesite=lax";
+      const u = new URL(location.href);
+      u.searchParams.set("sort", "near");
+      location.href = u.toString();
+    }, () => { b.disabled = false; b.textContent = b.dataset.fail || b.textContent; }, { maximumAge: 600000, timeout: 10000 });
+  }));
+
+  /* Web Push in this browser (the key comes from the server; nothing third-party is loaded) */
+  const wp = $("[data-webpush]");
+  if (wp && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window) {
+    wp.hidden = false;
+    const state = $("[data-webpush-state]", wp);
+    const btn = $("[data-webpush-on]", wp);
+    const show = (on) => {
+      btn.hidden = on;
+      state.textContent = on ? state.dataset.on : Notification.permission === "denied" ? state.dataset.denied : "";
+    };
+    const keyBytes = () => {
+      const s = wp.dataset.webpush.replace(/-/g, "+").replace(/_/g, "/");
+      const raw = atob(s + "=".repeat((4 - (s.length % 4)) % 4));
+      return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+    };
+    navigator.serviceWorker.ready.then((reg) => reg.pushManager.getSubscription()).then((sub) => show(!!sub));
+    btn.addEventListener("click", async () => {
+      if ((await Notification.requestPermission()) !== "granted") { show(false); return; }
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes() });
+      const r = await fetch("/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub) });
+      show(r.ok);
+    });
+  }
+
   /* «+N похожих» on a card opens the group (the card itself is a link to the listing) */
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-go]");

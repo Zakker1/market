@@ -184,6 +184,7 @@ class ListingRow(Base):
     quantity: Mapped[int] = mapped_column(Integer, default=1)
     condition: Mapped[str] = mapped_column(String(8), default="used")
     city: Mapped[str] = mapped_column(String(60), index=True)
+    district: Mapped[str | None] = mapped_column(String(40), nullable=True)  # core/geo.py; never the address
     seller_name: Mapped[str] = mapped_column(String(80))
     owner_id: Mapped[str | None] = mapped_column(ForeignKey("accounts.id"), nullable=True, index=True)
     seller_type: Mapped[str] = mapped_column(String(16), default="private")
@@ -230,6 +231,19 @@ class PhotoRow(Base):
     position: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
     phash: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # core/photohash.py
+
+
+class SearchLogRow(Base):
+    """One text search, for search quality (concept: share of searches with no results, time to the first
+    relevant match). No person is stored: only the normalized query, the count and when a result was opened."""
+
+    __tablename__ = "search_log"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow, index=True)
+    q: Mapped[str] = mapped_column(String(80))
+    source: Mapped[str] = mapped_column(String(10), default="catalog")
+    results: Mapped[int] = mapped_column(Integer, default=0)
+    clicked_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
 
 
 class ListingEventRow(Base):
@@ -329,6 +343,17 @@ class NotificationRow(Base):
     dedup_key: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow, index=True)
     read_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+
+
+class WebPushRow(Base):
+    """A browser subscribed to Web Push (core/webpush.py)."""
+
+    __tablename__ = "web_push"
+    endpoint: Mapped[str] = mapped_column(String(500), primary_key=True)
+    p256dh: Mapped[str] = mapped_column(String(120))
+    auth: Mapped[str] = mapped_column(String(40))
+    account_id: Mapped[str] = mapped_column(String(36), index=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
 
 class PushDeviceRow(Base):

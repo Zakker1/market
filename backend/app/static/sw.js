@@ -19,6 +19,25 @@ self.addEventListener("activate", (event) => {
     .then(() => self.clients.claim()));
 });
 
+// Web Push: show the notification and open its page on a click (only our own pages).
+self.addEventListener("push", (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = { body: event.data && event.data.text() }; }
+  event.waitUntil(self.registration.showNotification(d.title || "Sauda", {
+    body: d.body || "", icon: "/static/icons/icon-192.png", badge: "/static/icons/icon-192.png",
+    data: { link: typeof d.link === "string" && d.link.startsWith("/") ? d.link : "/notifications" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data.link, location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: "window" }).then((list) => {
+    const open = list.find((c) => c.url === url);
+    return open ? open.focus() : self.clients.openWindow(url);
+  }));
+});
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);

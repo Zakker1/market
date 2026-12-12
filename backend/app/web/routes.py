@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile  # request.form() returns the Starlette class
 
-from ..core import channels, i18n, legal, notify, otp, privacy, repo
+from ..core import analytics, channels, geo, i18n, legal, notify, otp, privacy, repo
 from ..core.config import settings
 from ..core.models import Account, Condition, Direction, ListingStatus, MatchType
 from ..core.rbac import ROLE_NAMES, Perm, can
@@ -93,6 +93,7 @@ BRAND_HUES = (190, 196, 202, 208, 214, 182, 176, 220, 198, 38)
 templates.env.filters["brand_hue"] = lambda h: BRAND_HUES[int(h or 0) % len(BRAND_HUES)]
 templates.env.globals["public_url"] = settings.public_url.rstrip("/")
 templates.env.globals["hero_3d"] = settings.hero_3d
+templates.env.globals["districts"] = geo.DISTRICTS
 
 
 def listing_jsonld(x) -> dict:
@@ -182,14 +183,19 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
     current = repo.category_by_slug(category)
     names, options = lst.category_attributes(current.slug) if current else ([], {})
     chosen = {k: v for k, v in parse_attrs(attr).items() if k in options}
+    sort = sort if sort in SORTS else "new"
+    user = user_of(request)
+    here = geo.parse(request.cookies.get("near"))  # rounded in the browser, kept only in its cookie
+    near = here or geo.point(city or (user.city if user else "") or "")
     items = search_listings(q or None, d, category or None, city or None, _dec(price_min), _dec(price_max),
-                            c, sort if sort in SORTS else "new", chosen)
+                            c, sort, chosen, near=near)
     filters = dict(q=q, direction=direction, category=category, city=city, price_min=price_min,
                    price_max=price_max, condition=condition, sort=sort)
     path = repo.category_path(category)
     section = path[0] if path else None
     fresh = ranking.fresh_dates(items)
-    why = {x.id: ranking.explain(x, q=q, city=city or None, sort=sort, fresh=fresh.get(x.id)) for x in items}
+    why = {x.id: ranking.explain(x, q=q, city=city or None, sort=sort, fresh=fresh.get(x.id), near=near) for x in items}
+    search_id = analytics.log_search(q, len(items)) if q.strip() and not group else None
     ungrouped = set(filter(None, request.cookies.get("ungroup", "").split(".")))
     total = len(items)
     groups: dict = {}
@@ -199,9 +205,17 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
         if group and group in groups:  # «ещё N похожих»: the group opened on its own
             lead = next((x for x in items if x.id == group), None)
     return render(request, "catalog.html", items=items, filters=filters, sorts=SORTS, current_category=current, why=why,
-                  groups=groups, group_lead=lead, total=total, nogroup=bool(nogroup),
+                  groups=groups, group_lead=lead, total=total, nogroup=bool(nogroup), search_id=search_id,
+                  located=bool(here),
                   path=path, subcategories=[x for x in repo.categories() if section and x.parent == section.slug],
                   attr_filters=[(n, options[n]) for n in names if n in options], chosen=chosen)
+
+
+@router.post("/search/click/{log_id}", status_code=204)
+def search_click(log_id: int):
+    """A result of a text search was opened (sent by the catalog page with sendBeacon)."""
+    analytics.search_clicked(log_id)
+    return Response(status_code=204)
 
 
 @router.post("/catalog/ungroup")
@@ -401,7 +415,7 @@ async def post_submit(request: Request):
             description=form.get("description", ""), category=form.get("category", ""),
             price=_dec(form.get("price")) or 0, quantity=int(form.get("quantity") or 1),
             condition=form.get("condition", "used"), city=form.get("city", ""),
-            exchange_for=form.get("exchange_for") or None, attributes=attrs, draft=form.get("draft") == "1",
+            district=form.get("district") or None, exchange_for=form.get("exchange_for") or None, attributes=attrs, draft=form.get("draft") == "1",
         )
         listing = create_listing(data, user.name or "Пользователь", user.id, user)
     except (ValidationError, ValueError) as exc:
@@ -1012,8 +1026,47 @@ def notifications_page(request: Request):
     unread_ids = {n.id for n in items if n.read_at is None}
     notify.mark_read(user.id)  # opening the page reads them; the list still highlights what was new
     prefs, email = notify.get_settings(user.id)
+    from ..core import webpush
+
     return render(request, "notifications.html", items=items, fresh=unread_ids, prefs=prefs, email=email,
-                  kinds={k: v[0] for k, v in notify.KINDS.items()}, channels=notify.CHANNELS, bell=0)
+                  kinds={k: v[0] for k, v in notify.KINDS.items()}, channels=notify.CHANNELS, bell=0,
+                  tg_linked=bool(otp.telegram_chat(user.phone)), tg_bot=settings.telegram_bot_username,
+                  vapid_key=webpush.public_key() or "")
+
+
+@router.post("/push/subscribe", status_code=204)
+async def push_subscribe(request: Request):
+    """The browser's Web Push subscription (JSON from PushManager.subscribe)."""
+    from ..core import webpush
+
+    user = user_of(request)
+    if not user:
+        raise HTTPException(401)
+    try:
+        sub = await request.json()
+        endpoint, keys = str(sub["endpoint"]), sub["keys"]
+        p256dh, auth_key = str(keys["p256dh"]), str(keys["auth"])
+    except (ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(422, "Неверная подписка") from exc
+    if not endpoint.startswith("https://") or len(endpoint) > 500 or len(p256dh) > 120 or len(auth_key) > 40:
+        raise HTTPException(422, "Неверная подписка")
+    webpush.subscribe(user.id, endpoint, p256dh, auth_key)
+    return Response(status_code=204)
+
+
+@router.post("/push/unsubscribe", status_code=204)
+async def push_unsubscribe(request: Request):
+    from ..core import webpush
+
+    user = user_of(request)
+    if not user:
+        raise HTTPException(401)
+    try:
+        endpoint = str((await request.json())["endpoint"])
+    except (ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(422) from exc
+    webpush.unsubscribe(endpoint, user.id)
+    return Response(status_code=204)
 
 
 @router.post("/notifications/settings")

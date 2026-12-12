@@ -168,7 +168,7 @@ def _to_model(r: ListingRow) -> Listing:
     return Listing(
         id=r.id, direction=r.direction, title=r.title, description=r.description, category=r.category,
         price=r.price, currency=r.currency, quantity=r.quantity, condition=r.condition, city=r.city,
-        seller_name=r.seller_name, owner_id=r.owner_id, seller_type=r.seller_type, status=r.status,
+        district=r.district, seller_name=r.seller_name, owner_id=r.owner_id, seller_type=r.seller_type, status=r.status,
         attributes=dict(r.attributes or {}), hue=r.hue, created_at=r.created_at, exchange_for=r.exchange_for,
         price_history=[PricePoint(price=p.price, changed_at=p.changed_at) for p in r.price_history],
         updated_at=r.updated_at, reserved_until=r.reserved_until, reserve_extended=r.reserve_extended,

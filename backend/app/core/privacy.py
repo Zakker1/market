@@ -34,6 +34,7 @@ from .db import (
     TaskResultRow,
     TelegramLinkRow,
     ViewHistoryRow,
+    WebPushRow,
     utcnow,
 )
 
@@ -88,7 +89,7 @@ def erase(account_id: str) -> None:
                 s.delete(p)
         tasks = select(SearchTaskRow.id).where(SearchTaskRow.account_id == account_id)
         s.execute(delete(TaskResultRow).where(TaskResultRow.task_id.in_(tasks)))
-        for model in (SearchTaskRow, SessionRow, PushDeviceRow, FavoriteRow, NotificationRow, HiddenListingRow,
+        for model in (SearchTaskRow, SessionRow, PushDeviceRow, WebPushRow, FavoriteRow, NotificationRow, HiddenListingRow,
                       ViewHistoryRow):
             s.execute(delete(model).where(model.account_id == account_id))
         acc.phone = ("del" + account_id.replace("-", ""))[:16]

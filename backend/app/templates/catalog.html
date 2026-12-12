@@ -101,6 +101,7 @@
           </select>
         </label>
       </form>
+      {% if filters.sort == "near" and not located %}<button class="linkbtn locate" type="button" data-locate data-fail="{{ _("Не удалось определить: сортируем от вашего города") }}">{{ icon("pin") }} {{ _("Определить, где я") }}</button>{% endif %}
     </div>
 
     {% if items %}
@@ -130,7 +131,7 @@
     <p class="small muted groupnote">{{ _("Очень похожие объявления собраны в группы, чтобы выдача не повторялась.") }}
       <a href="{{ request.url.include_query_params(nogroup=1) }}">{{ _("Показать все без группировки") }}</a></p>
     {% endif %}
-    <div class="grid grid--catalog">
+    <div class="grid grid--catalog"{% if search_id %} data-search-log="{{ search_id }}"{% endif %}>
       {% for item in items %}{{ listing_card(item) }}{% endfor %}
     </div>
     {% else %}

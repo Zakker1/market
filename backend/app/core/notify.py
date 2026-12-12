@@ -21,14 +21,16 @@ log = logging.getLogger("sauda.notify")
 _pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="notify")
 
 # Kinds people can tune, with default channels. SMS costs money, so it is on only where it matters.
+# Telegram is free and works without a domain, so it is on wherever the person linked the bot (ADR-0005).
 KINDS: dict[str, tuple[str, dict[str, bool]]] = {
-    "chat": ("Новые сообщения", {"push": True, "sms": False, "email": False}),
-    "moderation": ("Решения модерации", {"push": True, "sms": False, "email": True}),
-    "listing": ("Резерв и срок объявлений", {"push": True, "sms": False, "email": False}),
-    "price": ("Цены в избранном", {"push": True, "sms": False, "email": False}),
-    "search": ("Новые совпадения по поиску", {"push": True, "sms": False, "email": False}),
+    "chat": ("Новые сообщения", {"push": True, "telegram": True, "sms": False, "email": False}),
+    "moderation": ("Решения модерации", {"push": True, "telegram": True, "sms": False, "email": True}),
+    "listing": ("Резерв и срок объявлений", {"push": True, "telegram": True, "sms": False, "email": False}),
+    "price": ("Цены в избранном", {"push": True, "telegram": True, "sms": False, "email": False}),
+    "search": ("Новые совпадения по поиску", {"push": True, "telegram": True, "sms": False, "email": False}),
+    "digest": ("Сводка за неделю: что подешевело", {"push": False, "telegram": True, "sms": False, "email": True}),
 }
-CHANNELS = {"push": "Push", "sms": "SMS", "email": "Email"}
+CHANNELS = {"push": "Push и браузер", "telegram": "Telegram", "sms": "SMS", "email": "Email"}
 KEEP = timedelta(days=90)
 
 
@@ -81,6 +83,20 @@ def deliver(account_id: str, kind: str, title: str, body: str, link: str) -> Non
         dead = channels.push.send(list(tokens), title, body, {"link": link})
         if dead:
             remove_devices(dead)
+    if prefs["push"]:
+        from . import webpush
+
+        webpush.send(account_id, title, body, link)
+    if prefs["telegram"] and settings.telegram_bot_token:
+        from . import otp
+
+        chat = otp.telegram_chat(phone)
+        if chat:
+            try:
+                otp.bot_api("sendMessage", chat_id=chat, text=f"{title}\n{body}\n{url}".strip()[:1000],
+                            disable_web_page_preview=True)
+            except Exception:  # noqa: BLE001 - Telegram down or the person blocked the bot
+                log.warning("telegram notification failed for %s", account_id)
     if prefs["sms"]:
         channels.sms.send(phone, f"{settings.app_name}: {title}. {url}"[:300])
     if prefs["email"] and email:

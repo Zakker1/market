@@ -21,6 +21,7 @@ from .db import (
     ListingEventRow,
     ListingRow,
     PaymentRow,
+    SearchLogRow,
     SearchTaskRow,
     SessionLocal,
     utcnow,
@@ -35,6 +36,46 @@ def variant(account_id: str, test: str, arms: int = 2) -> int:
 
 def _pct(a: int, b: int) -> float | None:
     return round(100 * a / b, 1) if b else None
+
+
+def log_search(q: str, results: int, source: str = "catalog") -> int | None:
+    from . import nlp
+
+    text = nlp.normalize(q)[:80]
+    if not text:
+        return None
+    with SessionLocal.begin() as s:
+        row = SearchLogRow(q=text, results=results, source=source)
+        s.add(row)
+        s.flush()
+        return row.id
+
+
+def search_clicked(log_id: int) -> None:
+    """The first opened result of a search; later clicks keep the first time."""
+    with SessionLocal.begin() as s:
+        row = s.get(SearchLogRow, log_id)
+        if row and row.clicked_at is None and utcnow() - row.at < timedelta(hours=2):
+            row.clicked_at = utcnow()
+
+
+def search_quality(since) -> dict:
+    with SessionLocal() as s:
+        rows = s.execute(select(SearchLogRow.q, SearchLogRow.results, SearchLogRow.at, SearchLogRow.clicked_at)
+                         .where(SearchLogRow.at >= since)).all()
+    total = len(rows)
+    empty = [r.q for r in rows if r.results == 0]
+    waits = sorted((r.clicked_at - r.at).total_seconds() for r in rows if r.clicked_at)
+    top_empty: dict[str, int] = {}
+    for q in empty:
+        top_empty[q] = top_empty.get(q, 0) + 1
+    return {
+        "searches": total,
+        "zero_share": _pct(len(empty), total),
+        "click_share": _pct(len(waits), total - len(empty)),
+        "time_to_click": round(waits[len(waits) // 2]) if waits else None,  # median, seconds
+        "top_empty": sorted(top_empty.items(), key=lambda kv: -kv[1])[:10],
+    }
 
 
 def report(days: int = 30) -> dict:
@@ -92,4 +133,5 @@ def report(days: int = 30) -> dict:
         "payments": paid[0], "revenue": int(paid[1]),
         "retention_7d": _pct(len(cohort & back), len(cohort)), "cohort": len(cohort),
         "cities": [tuple(r) for r in cities], "categories": [tuple(r) for r in categories],
+        "search": search_quality(since),
     }

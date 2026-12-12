@@ -133,3 +133,63 @@ def test_copied_photo_goes_to_moderator_and_photo_search_finds_it():
     assert {a["id"], b["id"]} <= {x["id"] for x in found}
     page = client.post("/photo-search", files={"photo": ("q.png", pic, "image/png")}).text
     assert "сходство" in page
+
+
+def test_near_me_sorts_by_district_and_search_quality_is_counted():
+    from app.core import analytics
+    from app.core.db import utcnow as now
+
+    tag = uuid.uuid4().hex[:5]
+    tok = login_as(_phone())
+    far = _post(tok, title=f"Гитара {tag} акустика", city="Алматы", district="Наурызбайский", price=55000)
+    close = _post(tok, title=f"Гитара {tag} классика", city="Алматы", district="Турксибский", price=56000)
+    r = client.post(f"{API}/listings", json={"direction": "sale", "title": "Тест района", "category": "other",
+                                            "price": 1000, "city": "Астана", "district": "Медеуский"},
+                    headers={"Authorization": f"Bearer {tok}"})
+    assert r.status_code == 422
+    ids = [x["id"] for x in client.get(f"{API}/search", params={"q": tag, "sort": "near", "near": "43.33,76.96"}).json()]
+    assert ids.index(close["id"]) < ids.index(far["id"])
+    client.cookies.set("near", "43.33,76.96")
+    page = client.get(f"/catalog?q={tag}&sort=near&nogroup=1").text
+    assert "км от вас" in page and "по району" in page
+    client.cookies.clear()
+
+    since = now()
+    client.get(f"/catalog?q=nothing{tag}zz")
+    client.get(f"/catalog?q={tag}")
+    q = analytics.search_quality(since - timedelta(seconds=5))
+    assert q["searches"] >= 2 and q["zero_share"] > 0 and any(tag in s for s, _ in q["top_empty"])
+
+
+def test_notifications_go_to_telegram_and_browser_and_weekly_digest(monkeypatch):
+    from app.core import notify, otp, webpush
+    from app.core.config import settings
+    from app.modules import tasks
+
+    phone = _phone()
+    tok = login_as(phone)
+    seller = login_as(_phone())
+    item = _post(seller, title=f"Самокат {uuid.uuid4().hex[:4]}", price=80000)
+    from app.core import repo
+
+    me = repo.account_by_phone(phone).id
+    sent_tg, sent_web = [], []
+    monkeypatch.setattr(settings, "telegram_bot_token", "test")
+    monkeypatch.setattr(otp, "bot_api", lambda method, **kw: sent_tg.append(kw))
+    otp.link_telegram(phone, 555)
+    monkeypatch.setattr(webpush, "send", lambda acc, title, body, link: sent_web.append((acc, title)) or 1)
+    notify.notify(me, "price", "Цена снизилась", "Велосипед: 90 000 ₸", "/listing/x")
+    assert sent_tg and sent_tg[0]["chat_id"] == 555 and "Цена снизилась" in sent_tg[0]["text"]
+    assert sent_web == [(me, "Цена снизилась")]
+
+    h = {"Authorization": f"Bearer {tok}"}
+    assert client.put(f"{API}/favorites/{item['id']}", headers=h, json={}).status_code in (200, 201)
+    assert client.patch(f"{API}/listings/{item['id']}/price", json={"price": 60000},
+                        headers={"Authorization": f"Bearer {seller}"}).status_code == 200
+    assert tasks.weekly_digest(force=True) >= 1
+    assert tasks.weekly_digest(force=True) == 0  # once a week
+    assert any("Подешевело" in n.title for n in notify.list_for(me))
+
+    r = client.post("/push/subscribe", json={"endpoint": "http://evil", "keys": {"p256dh": "a", "auth": "b"}},
+                    cookies={"sauda_session": tok})
+    assert r.status_code in (401, 422)

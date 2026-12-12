@@ -110,7 +110,15 @@
     {{ kpi("Чаты → сделки", (a.chat_to_deal ~ " %") if a.chat_to_deal is not none else none, a.chats ~ " чатов, " ~ a.deals ~ " сделок") }}
     {{ kpi("Оплаты доступа", a.payments, (a.revenue|money) if a.revenue else "") }}
     {{ kpi("Обращения", a.support) }}
+    {{ kpi("Поиски", a.search.searches) }}
+    {{ kpi("Поиски без результатов", (a.search.zero_share ~ " %") if a.search.zero_share is not none else none) }}
+    {{ kpi("Поиски с открытым результатом", (a.search.click_share ~ " %") if a.search.click_share is not none else none) }}
+    {{ kpi("До первого подходящего", (a.search.time_to_click ~ " с") if a.search.time_to_click is not none else none, "медиана") }}
   </div>
+  <section class="panel chartbox"><h2>Запросы без результатов</h2>
+    <p class="muted small">Чего не хватает в каталоге или что поиск не понимает: повод добавить синонимы или категорию.</p>
+    <ul class="rank">{% for q, n in a.search.top_empty %}<li><span>{{ q }}</span><b>{{ n }}</b></li>{% else %}<li class="muted">Нет данных</li>{% endfor %}</ul>
+  </section>
   {% set peak = (a.activity|map(attribute=1)|max) or 1 %}
   <section class="panel chartbox"><h2>Активные пользователи по дням</h2>
     <div class="bars" role="img" aria-label="Активные пользователи за {{ a.days }} дней">{% for d, n in a.activity %}<span style="--v:{{ (100 * n / peak)|round(1) }}%" title="{{ d }}: {{ n }}"></span>{% endfor %}</div>
