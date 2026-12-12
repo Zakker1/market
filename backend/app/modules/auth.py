@@ -11,9 +11,9 @@ import secrets
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
-from ..core import channels, legal, otp, privacy, repo
+from ..core import channels, legal, otp, pow, privacy, repo
 from ..core.config import settings
 from ..core.models import Account
 from ..core.ratelimit import client_ip, sms_limiter
@@ -34,6 +34,7 @@ def normalize_phone(raw: str) -> str:
 class StartIn(BaseModel):
     phone: str
     channel: Literal["telegram", "whatsapp", "sms"] | None = None  # the person's choice; default order otherwise
+    pow: str | None = Field(None, max_length=200, description="Решение задачи из ответа 428: salt.bits.exp.sig.nonce")
 
     @field_validator("phone")
     @classmethod
@@ -60,6 +61,9 @@ def start(body: StartIn, request: Request):
     # Limit by number and by address: stops SMS flooding of one phone and scanning from one place.
     sms_limiter.hit(f"phone:{body.phone}")
     sms_limiter.hit(f"ip:{client_ip(request)}")
+    if pow.needed(client_ip(request)) and not pow.check(body.pow):  # ADR-0006: a small cost for scripted requests
+        raise HTTPException(428, {"message": "Подтвердите, что вы не робот: страница решит задачу сама.",
+                                  "challenge": pow.challenge()})
     ready = otp.configured()
     dev = settings.environment == "development" and not ready
     code = settings.dev_sms_code if dev else f"{secrets.randbelow(10**6):06d}"

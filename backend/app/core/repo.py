@@ -307,13 +307,21 @@ def expire_due() -> int:
     return changed
 
 
-def add_photo(listing_id: str, key: str, thumb_key: str, actor_id: str | None = None) -> Listing:
+def add_photo(listing_id: str, key: str, thumb_key: str, actor_id: str | None = None, phash: int | None = None) -> Listing:
     with SessionLocal.begin() as s:
         r = s.get(ListingRow, listing_id)
-        r.photos.append(PhotoRow(key=key, thumb_key=thumb_key, position=len(r.photos)))
+        r.photos.append(PhotoRow(key=key, thumb_key=thumb_key, position=len(r.photos), phash=phash))
         s.add(ListingEventRow(listing_id=listing_id, actor_id=actor_id, kind="photo_added", data={"key": key}))
         s.flush()
         return _to_model(r)
+
+
+def photo_hashes() -> list[tuple[str, str | None, str, int]]:
+    """(listing id, owner id, listing status, hash) of every hashed photo."""
+    with SessionLocal() as s:
+        rows = s.execute(select(PhotoRow.listing_id, ListingRow.owner_id, ListingRow.status, PhotoRow.phash)
+                         .join(ListingRow, ListingRow.id == PhotoRow.listing_id).where(PhotoRow.phash.is_not(None)))
+        return [(a, b, c.value if hasattr(c, "value") else c, d) for a, b, c, d in rows]
 
 
 def remove_photo(listing_id: str, photo_id: int, actor_id: str | None = None) -> tuple[str, str] | None:

@@ -219,6 +219,21 @@
         "title": "BlockIn",
         "type": "object"
       },
+      "Body_api_by_photo_api_v1_search_photo_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_api_by_photo_api_v1_search_photo_post",
+        "type": "object"
+      },
       "Body_upload_photo_api_v1_listings__listing_id__photos_post": {
         "properties": {
           "file": {
@@ -487,6 +502,17 @@
             "default": false,
             "title": "Warning",
             "type": "boolean"
+          },
+          "warning_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning Text"
           }
         },
         "required": [
@@ -1812,6 +1838,19 @@
           "phone": {
             "title": "Phone",
             "type": "string"
+          },
+          "pow": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Решение задачи из ответа 428: salt.bits.exp.sig.nonce",
+            "title": "Pow"
           }
         },
         "required": [
@@ -2892,6 +2931,19 @@
           "phone": {
             "title": "Phone",
             "type": "string"
+          },
+          "pow": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Решение задачи из ответа 428: salt.bits.exp.sig.nonce",
+            "title": "Pow"
           }
         },
         "required": [
@@ -2922,6 +2974,19 @@
           "phone": {
             "title": "Phone",
             "type": "string"
+          },
+          "pow": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Решение задачи из ответа 428: salt.bits.exp.sig.nonce",
+            "title": "Pow"
           }
         },
         "required": [
@@ -7920,6 +7985,52 @@
           }
         },
         "summary": "Api Search",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/v1/search/photo": {
+      "post": {
+        "description": "Search by photo: listings with similar-looking photos, closest first.",
+        "operationId": "api_by_photo_api_v1_search_photo_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_api_by_photo_api_v1_search_photo_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Listing"
+                  },
+                  "title": "Response Api By Photo Api V1 Search Photo Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api By Photo",
         "tags": [
           "search"
         ]

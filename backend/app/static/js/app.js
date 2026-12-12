@@ -39,6 +39,67 @@
     });
   }
 
+  /* Voice input for search fields (Web Speech API, where the browser has it): Russian or Kazakh by the page language.
+     The recognised text goes into the field; the person checks it and sends the form themselves. */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR) {
+    const kk = document.documentElement.lang === "kk";
+    $$("[data-voice]").forEach((field) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "voicebtn";
+      btn.setAttribute("aria-label", kk ? "Дауыспен айту" : "Сказать голосом");
+      btn.title = btn.getAttribute("aria-label");
+      btn.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
+      field.insertAdjacentElement("afterend", btn);
+      let rec = null;
+      btn.addEventListener("click", () => {
+        if (rec) { rec.stop(); return; }
+        rec = new SR();
+        rec.lang = kk ? "kk-KZ" : "ru-RU";
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        btn.classList.toggle("is-on", true);
+        rec.onresult = (ev) => { field.value = [...ev.results].map((r) => r[0].transcript).join(" ").trim(); };
+        rec.onend = rec.onerror = () => { btn.classList.toggle("is-on", false); rec = null; field.focus(); };
+        rec.start();
+      });
+    });
+  }
+
+  /* Proof of work on sign-in (ADR-0006): find n so that sha256("salt:n") starts with `bits` zero bits, then send */
+  const powField = $("[data-pow]");
+  if (powField && crypto.subtle) {
+    const [salt, bits] = powField.dataset.pow.split(".");
+    const need = Number(bits);
+    const enc = new TextEncoder();
+    const zeros = (buf) => {
+      const b = new Uint8Array(buf);
+      let n = 0;
+      for (const x of b) { if (x === 0) { n += 8; continue; } return n + Math.clz32(x) - 24; }
+      return n;
+    };
+    (async () => {
+      for (let n = 0; n < 5e6; n += 1) {
+        if (zeros(await crypto.subtle.digest("SHA-256", enc.encode(salt + ":" + n))) >= need) {
+          powField.value = powField.dataset.pow + "." + n;
+          const note = $("[data-pow-note]");
+          if (note) note.hidden = true;
+          if (powField.form.phone.value) powField.form.requestSubmit();
+          return;
+        }
+      }
+    })();
+  }
+
+  /* «+N похожих» on a card opens the group (the card itself is a link to the listing) */
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-go]");
+    if (!b) return;
+    e.preventDefault();
+    location.href = b.dataset.go;
+  });
+
   /* Header turns solid after the hero */
   const top = $("[data-top]");
   if (top) {
@@ -533,7 +594,7 @@
       if (m.warning) {
         const w = document.createElement("span");
         w.className = "msg__warn";
-        w.textContent = "Похоже на просьбу о предоплате. Будьте осторожны.";
+        w.textContent = m.warning_text || "Похоже на просьбу о предоплате. Будьте осторожны.";
         el.append(w);
       }
       const t = document.createElement("time");

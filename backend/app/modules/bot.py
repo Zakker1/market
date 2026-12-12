@@ -141,3 +141,29 @@ def price_note(listing: Listing) -> dict | None:
     else:
         return None
     return {"side": side, "median": mid, "count": len(sample)}
+
+
+MARKET_MIN = 3
+
+
+def price_market(listing: Listing) -> dict | None:
+    """Prices of similar listings for the «Цены на похожие» strip: neutral facts, no verdict."""
+    if listing.direction != Direction.sale or listing.price <= 0:
+        return None
+    pool = [x for x in repo.find_listings(direction=Direction.sale, categories_in={listing.category})
+            if x.id != listing.id and x.price > 0]
+    words = set(nlp.keywords(nlp.normalize(listing.title)))
+    sample = [x for x in pool if words & set(nlp.keywords(nlp.normalize(x.title)))]
+    if len(sample) < MARKET_MIN:
+        return None
+    prices = sorted(float(x.price) for x in sample)[:60]
+    n = len(prices)
+    mid = prices[n // 2] if n % 2 else (prices[n // 2 - 1] + prices[n // 2]) / 2
+    lo, hi = min(prices + [float(listing.price)]), max(prices + [float(listing.price)])
+    span = (hi - lo) or 1.0
+    pos = lambda p: round(4 + 92 * (p - lo) / span, 2)
+    in_city = sum(1 for x in sample if x.city == listing.city)
+    cheaper = sum(1 for p in prices if p < float(listing.price))
+    return {"count": n, "in_city": in_city, "min": prices[0], "max": prices[-1], "median": mid,
+            "dots": [pos(p) for p in prices], "me": pos(float(listing.price)), "mid": pos(mid),
+            "cheaper": round(100 * cheaper / n)}

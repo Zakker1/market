@@ -213,6 +213,18 @@
         </ol>
       </section>
       {% endif %}
+      {% if market %}
+      <section class="panel reveal">
+        <h2>{{ _("Цены на похожие товары") }}</h2>
+        <div class="market" role="img" aria-label="{{ _("Цены похожих объявлений от") }} {{ market.min|money }} {{ _("до") }} {{ market.max|money }}, {{ _("в среднем") }} {{ market.median|money }}">
+          {% for d in market.dots %}<i style="left:{{ d }}%"></i>{% endfor %}
+          <b class="market__mid" style="left:{{ market.mid }}%"><span>{{ _("в среднем") }}</span></b>
+          <b class="market__me" style="left:{{ market.me }}%"><span>{{ _("это объявление") }}</span></b>
+        </div>
+        <div class="market__scale"><span>{{ market.min|money }}</span><span>{{ market.median|money }}</span><span>{{ market.max|money }}</span></div>
+        <p class="small muted">{{ market.count }} {{ _("похожих объявлений") }}{% if market.in_city %}, {{ market.in_city }} {{ _("в этом городе") }}{% endif %}. {{ _("Дешевле этого") }}: {{ market.cheaper }}%. {{ _("Это справка, а не оценка продавца.") }}</p>
+      </section>
+      {% endif %}
       {% if listing.direction.value == "sale" and listing.price_history %}
       <section class="panel reveal">
         <h2>{{ _("История цены") }}</h2>

@@ -15,6 +15,10 @@
       <label class="field"><span>{{ _("Номер телефона") }}</span>
         <input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __" value="{{ phone }}" required data-phone>
       </label>
+      {% if challenge %}
+      <input type="hidden" name="pow" value="" data-pow="{{ challenge.salt }}.{{ challenge.bits }}.{{ challenge.exp }}.{{ challenge.sig }}">
+      <p class="small muted" data-pow-note>{{ _("Проверяем, что вы не робот. Это займёт пару секунд…") }}</p>
+      {% endif %}
     {% elif step == "blocked" %}
       <h1>{{ _("Аккаунт ограничен") }}</h1>
       {% if reason %}<p class="muted">{{ _("Причина:") }} {{ reason|t }}</p>{% endif %}

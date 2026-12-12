@@ -29,8 +29,10 @@
     <div class="card__meta">
       <span>{{ icon("pin") }}{{ item.city }}</span>
       <span>{{ item.created_at|ago }}</span>
+      {% if why and why.get(item.id) %}<span class="card__why" title="{{ _("Почему здесь") }}: {{ why[item.id]|join("; ") }}">i<span class="sr">{{ _("Почему здесь") }}: {{ why[item.id]|join("; ") }}</span></span>{% endif %}
     </div>
     {% if item.quantity > 1 %}<div class="card__qty">{{ item.quantity }} {{ _("шт.") }}</div>{% endif %}
+    {% if groups and groups.get(item.id) %}<button class="card__more" type="button" data-go="{{ request.url.include_query_params(group=item.id) }}">+{{ groups[item.id]|length }} {{ _("похожих") }}</button>{% endif %}
   </div>
 </a>
 {%- endmacro %}

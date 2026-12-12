@@ -1250,3 +1250,42 @@ main { animation: page-in .3s ease-out; outline: none; }
 :root[data-theme="dark"] .req, :root[data-theme="dark"] .offer, :root[data-theme="dark"] .phone__search {
   --text: #121a2e; --muted: #5f6b85; --line: #e2e7f1; --card: #fff; }
 :root[data-theme="dark"] .foot, :root[data-theme="dark"] .app-promo { border-top: 1px solid var(--line); }
+/* Honest ranking: why a listing is where it is */
+.card__why { flex: none; display: inline-grid !important; place-items: center; width: 16px; height: 16px; border-radius: 50%;
+  font-size: 10px; font-weight: 800; font-style: italic; color: var(--sky); box-shadow: inset 0 0 0 1px currentColor; cursor: help; }
+.fairnote { margin: 0 0 14px; padding: 10px 14px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; }
+.fairnote summary { cursor: pointer; font-weight: 700; }
+.fairnote p { margin-top: 8px; color: var(--muted); }
+.card__more { align-self: flex-start; margin-top: 6px; padding: 3px 9px; border: 0; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 700;
+  color: var(--sky); background: rgba(0, 150, 184, .1); cursor: pointer; }
+.card__more:hover { background: rgba(0, 150, 184, .18); }
+.simgroup { margin-bottom: 22px; padding: 16px; border-radius: 20px; background: var(--card); box-shadow: var(--shadow); }
+.simgroup__head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.simgroup__head h2 { font-size: 20px; }
+.simgroup .grid { margin: 12px 0; }
+.simgroup__item { position: relative; display: grid; }
+.simgroup__score { position: absolute; right: 10px; top: 52px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #fff; background: rgba(11, 21, 48, .7); }
+.groupnote { margin: 0 0 12px; }
+/* Prices of similar listings: dots on a strip, the median and this listing marked */
+.market { position: relative; height: 54px; margin: 14px 0 4px; }
+.market::before { content: ""; position: absolute; left: 0; right: 0; top: 30px; height: 4px; border-radius: 2px; background: var(--line); }
+.market i { position: absolute; top: 26px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--sky-2); opacity: .45; }
+.market b { position: absolute; top: 18px; width: 3px; height: 28px; margin-left: -1.5px; border-radius: 2px; }
+.market b span { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.market__mid { background: var(--muted); }
+.market__mid span { color: var(--muted); }
+.market__me { background: var(--sun-2); top: 14px !important; height: 34px !important; }
+.market__me span { color: var(--text); bottom: auto !important; top: 38px; }
+.market__scale { display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; color: var(--muted); }
+/* Voice input button next to search fields */
+.voicebtn { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 999px;
+  background: transparent; color: var(--muted); cursor: pointer; }
+.voicebtn .ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.voicebtn:hover { color: var(--sky); }
+.voicebtn.is-on { color: #fff; background: #e5484d; animation: ping 1.6s infinite; }
+.hsearch__row:has(.voicebtn) { grid-template-columns: auto 1fr auto; }
+.botform .voicebtn { justify-self: end; margin-top: -6px; }
+@media (min-width: 640px) { .hsearch__row:has(.voicebtn) { grid-template-columns: auto 1fr auto 170px auto; } }
+.photosearch { display: grid; gap: 12px; max-width: 520px; margin: 16px 0 24px; }
+.photosearch__h { margin: 8px 0 12px; font-size: 20px; }
+.bothero .linkbtn { display: inline-flex; gap: 6px; align-items: center; margin-bottom: 10px; color: #fff; }

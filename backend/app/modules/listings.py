@@ -14,7 +14,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 
-from ..core import legal, media, repo
+from ..core import legal, media, photohash, repo
 from ..core.config import settings
 from ..core.models import (
     Account,
@@ -376,7 +376,16 @@ def attach_photo(listing: Listing, data: bytes, actor_id: str | None = None) -> 
         key, thumb_key = media.save(listing.id, data)
     except media.PhotoError as exc:
         raise HTTPException(400, str(exc)) from exc
-    return repo.add_photo(listing.id, key, thumb_key, actor_id)
+    h = photohash.dhash(data)
+    result = repo.add_photo(listing.id, key, thumb_key, actor_id, phash=h)
+    if h is not None:
+        copied = sorted({lid for lid, owner, _st, other in repo.photo_hashes()
+                         if lid != listing.id and owner != listing.owner_id and photohash.distance(h, other) <= photohash.COPY})
+        reason = "Фото совпадает с фото в чужом объявлении"
+        if copied and not any(reason in c.reasons for c in repo.cases(listing_id=listing.id, kind="auto", status="open")):
+            # Someone else's photo: a moderator looks; the listing stays visible (shops share stock photos)
+            repo.open_case(listing.id, "auto", [reason], text=", ".join(copied[:5]))
+    return result
 
 
 async def read_limited(upload: UploadFile) -> bytes:

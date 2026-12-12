@@ -1,0 +1,135 @@
+"""Honest ranking: a re-post or a copy does not get a fresh date; every result says why it is there."""
+from __future__ import annotations
+
+import secrets
+import uuid
+from datetime import timedelta
+
+from app.core.db import ListingRow, SessionLocal, utcnow
+from app.modules import ranking
+from app.modules.search import search_listings
+from tests.test_app import API, _post, client, login_as
+
+
+def _phone() -> str:
+    return "+7701" + str(secrets.randbelow(10**7)).zfill(7)
+
+
+def _age(listing_id: str, days: int) -> None:
+    with SessionLocal.begin() as s:
+        row = s.get(ListingRow, listing_id)
+        row.created_at = row.created_at - timedelta(days=days)
+
+
+def test_repost_keeps_first_publication_date():
+    token = login_as(_phone())
+    title = f"Велосипед Stels {uuid.uuid4().hex[:5]}"
+    first = _post(token, title=title, category="bikes")
+    _age(first["id"], 10)
+    with SessionLocal.begin() as s:  # the seller archived it and posts the same item again
+        s.get(ListingRow, first["id"]).status = "archived"
+    again = _post(token, title=title.upper() + " ", category="bikes", description="снова продаю")
+    honest = _post(login_as(_phone()), title=f"Самокат {uuid.uuid4().hex[:5]}", category="bikes")
+    _age(honest["id"], 2)
+
+    fresh = ranking.fresh_dates(search_listings(category="bikes"))
+    assert fresh[again["id"]] < fresh[honest["id"]]  # the re-post is not «newer» than an honest 2-day-old listing
+    order = [x.id for x in search_listings(category="bikes")]
+    assert order.index(honest["id"]) < order.index(again["id"])
+
+    page = client.get("/catalog?category=bikes").text
+    assert "Почему здесь" in page and "Как устроена выдача" in page and "повторная публикация не поднимает" in page
+
+
+def test_similar_listings_are_grouped_and_can_be_ungrouped():
+    tag = uuid.uuid4().hex[:4]
+    a = _post(login_as(_phone()), title=f"Чайник Bosch {tag} стеклянный", category="other", price=12000)
+    b = _post(login_as(_phone()), title=f"Чайник Bosch {tag} стеклянный новый", category="other", price=12500)
+    client.cookies.clear()
+    page = client.get(f"/catalog?q={tag}").text
+    assert "похожих" in page and page.count('class="card ') == 1
+    one = client.get(f"/catalog?q={tag}&group={b['id'] if b['id'] in page else a['id']}").text
+    assert "сходство" in one and "Ошибка группировки" in one
+    assert client.get(f"/catalog?q={tag}&nogroup=1").text.count('class="card ') == 2
+    r = client.post("/catalog/ungroup", data={"ids": f"{a['id']},{b['id']}", "back": f"/catalog?q={tag}"}, follow_redirects=False)
+    assert r.status_code == 303
+    client.cookies.set("ungroup", r.cookies.get("ungroup"))
+    assert client.get(f"/catalog?q={tag}").text.count('class="card ') == 2
+    client.cookies.clear()
+
+
+def test_price_strip_of_similar_listings():
+    tag = uuid.uuid4().hex[:4]
+    ids = [_post(login_as(_phone()), title=f"Пылесос Dyson V{tag}", category="other", price=p)["id"] for p in (90000, 100000, 110000, 150000)]
+    page = client.get(f"/listing/{ids[-1]}").text
+    assert "Цены на похожие товары" in page and "Дешевле этого" in page and "100%" in page
+
+
+def test_sign_in_asks_for_proof_of_work_after_many_requests(monkeypatch):
+    from app.core import pow
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "pow_after", 1)
+    pow.reset()
+    phone = _phone()
+    assert client.post(f"{API}/auth/start", json={"phone": phone}).status_code == 200
+    r = client.post(f"{API}/auth/start", json={"phone": phone})
+    assert r.status_code == 428
+    c = r.json()["detail"]["challenge"]
+    token = f"{c['salt']}.{c['bits']}.{c['exp']}.{c['sig']}.{pow.solve(c)}"
+    assert client.post(f"{API}/auth/start", json={"phone": phone, "pow": token[:-1] + "x"}).status_code == 428
+    assert client.post(f"{API}/auth/start", json={"phone": phone, "pow": token}).status_code == 200
+    assert client.post(f"{API}/auth/start", json={"phone": phone, "pow": token}).status_code == 428  # used once
+    page = client.post("/login", data={"phone": phone}).text
+    assert "data-pow=" in page
+    pow.reset()
+
+
+def test_chat_warns_about_links_and_other_messengers():
+    from app.core.models import ChatMessage
+    from app.modules import chat
+
+    def w(text):
+        m = ChatMessage(id=1, conversation_id=1, sender_id="x", body=text, created_at=utcnow(), mine=False)
+        return chat.flag(m).warning_text or ""
+
+    assert "предоплат" in w("Нужна предоплата 50%")
+    assert "ссылка" in w("Оплатите доставку тут: kaspi-dostavka.site/pay")
+    assert "мессенджере" in w("напишите мне в ватсап, тут неудобно")
+    assert "мессенджере" in w("мой номер +7 701 123 45 67")
+    assert w("Добрый день, ещё продаёте?") == ""
+
+
+def _png(seed: int) -> bytes:
+    import io
+
+    from PIL import Image, ImageDraw
+
+    img = Image.new("RGB", (240, 180), (seed * 40 % 255, 120, 200))
+    d = ImageDraw.Draw(img)
+    for i in range(6):
+        d.rectangle([20 + i * 30 + seed, 20 + (i * 17 + seed * 5) % 100, 40 + i * 30, 160], fill=((i * 50 + seed * 20) % 255, 30, 90))
+    out = io.BytesIO()
+    img.save(out, "PNG")
+    return out.getvalue()
+
+
+def test_copied_photo_goes_to_moderator_and_photo_search_finds_it():
+    from app.core import repo
+
+    owner, thief = login_as(_phone()), login_as(_phone())
+    a = _post(owner, title=f"Кресло мягкое {uuid.uuid4().hex[:4]}", price=100000)
+    b = _post(thief, title=f"Кресло как новое {uuid.uuid4().hex[:4]}", price=100000)
+    pic = _png(3)
+    for lid, tok in ((a["id"], owner), (b["id"], thief)):
+        r = client.post(f"{API}/listings/{lid}/photos", files={"file": ("p.png", pic, "image/png")},
+                        headers={"Authorization": f"Bearer {tok}"})
+        assert r.status_code == 201, r.text
+    cases = [c for c in repo.cases(listing_id=b["id"], kind="auto", status="open") if "чужом" in c.reasons[0]]
+    assert cases and a["id"] in cases[0].text
+    assert not [c for c in repo.cases(listing_id=a["id"], kind="auto", status="open") if "чужом" in c.reasons[0]]
+
+    found = client.post(f"{API}/search/photo", files={"file": ("q.png", pic, "image/png")}).json()
+    assert {a["id"], b["id"]} <= {x["id"] for x in found}
+    page = client.post("/photo-search", files={"photo": ("q.png", pic, "image/png")}).text
+    assert "сходство" in page

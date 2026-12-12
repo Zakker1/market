@@ -229,6 +229,7 @@ class PhotoRow(Base):
     thumb_key: Mapped[str] = mapped_column(String(200))
     position: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+    phash: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # core/photohash.py
 
 
 class ListingEventRow(Base):

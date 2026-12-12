@@ -7,10 +7,11 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
 
-from ..core import repo, search_index
+from ..core import photohash, repo, search_index
 from ..core.models import Condition, Direction, Listing
+from . import ranking
 
 router = APIRouter(prefix="/search", tags=["search"])
 
@@ -54,7 +55,8 @@ def search_listings(
     elif sort == "expensive":
         items.sort(key=lambda x: x.price, reverse=True)
     else:
-        items.sort(key=lambda x: x.created_at, reverse=True)
+        fresh = ranking.fresh_dates(items)  # a re-post or a copy keeps the date of the first publication
+        items.sort(key=lambda x: fresh[x.id], reverse=True)
     items.sort(key=lambda x: x.stale)  # ADV-007: listings of inactive sellers go below the current ones
     return items
 
@@ -82,3 +84,31 @@ def api_search(
     if response is not None:
         response.headers["X-Total-Count"] = str(len(items))
     return items[offset:offset + limit]
+
+
+def by_photo(data: bytes, limit: int = 24) -> list[tuple[Listing, int]]:
+    """BOT-006, first step: active listings whose photos look like this one, closest first, with a similarity %.
+    It compares the look of the picture (perceptual hash), not what is on it; a recognition model can come later."""
+    h = photohash.dhash(data)
+    if h is None:
+        raise HTTPException(400, "Файл не похож на изображение")
+    best: dict[str, int] = {}
+    for lid, _owner, status, other in repo.photo_hashes():
+        if status in ("active", "reserved"):
+            d = photohash.distance(h, other)
+            if d <= photohash.SIMILAR and d < best.get(lid, 99):
+                best[lid] = d
+    out = []
+    for lid, d in sorted(best.items(), key=lambda kv: kv[1])[:limit]:
+        x = repo.listing_by_id(lid)
+        if x is not None:
+            out.append((x, round(100 * (64 - d) / 64)))
+    return out
+
+
+@router.post("/photo", response_model=list[Listing])
+async def api_by_photo(file: UploadFile = File(...)):
+    """Search by photo: listings with similar-looking photos, closest first."""
+    from .listings import read_limited
+
+    return [x for x, _ in by_photo(await read_limited(file))]

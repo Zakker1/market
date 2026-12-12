@@ -23,6 +23,17 @@ MAX_LEN = 2000
 message_limiter = RateLimiter(limit=30, window_seconds=60)  # per account: stops flooding and spam bots
 RISKY = re.compile(r"предоплат|аванс|переведи|переведите|скинь(те)? на карт|номер карт|kaspi\s*gold|каспи голд"
                    r"|оплат\w* (на|по) ссылк|доставк\w* через|алдын ала төле", re.IGNORECASE)
+# Links (fake «delivery» and payment pages are the usual scam) and invitations to leave the platform's chat.
+LINK = re.compile(r"https?://|www\.|\b[a-z0-9-]{2,}\.(?:kz|ru|com|net|org|me|link|site|online|xyz|top|shop|app|io|cc)\b",
+                  re.IGNORECASE)
+OFFSITE = re.compile(r"(?:wa|t)\.me/|(?:пиши|напиши|пишите|напишите|перейд\w*|давай(?:те)?|жаз\w*)\s+(?:мне\s+)?(?:в|на|ға|ге)?\s*"
+                     r"(?:whats\s?app|ватсап\w*|вацап\w*|вотсап\w*|telegram|телеграм\w*|тг|viber|вайбер\w*|инст\w*)"
+                     r"|(?:\+7|8)[\s(-]*7\d{2}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}", re.IGNORECASE)
+WARNINGS = (
+    (RISKY, "Похоже на просьбу о предоплате. Будьте осторожны."),
+    (LINK, "В сообщении ссылка. Не вводите данные карты и коды на чужих сайтах: Sauda не присылает ссылки на оплату или доставку."),
+    (OFFSITE, "Вас зовут продолжить в другом мессенджере. Здесь переписка сохраняется и на нарушителя можно пожаловаться, а там нет."),
+)
 
 
 class StartIn(BaseModel):
@@ -41,8 +52,11 @@ class Thread(BaseModel):
 
 def flag(msg: ChatMessage) -> ChatMessage:
     """Readers see a warning on the other side's risky messages."""
-    if not msg.mine and RISKY.search(msg.body):
-        msg.warning = True
+    if not msg.mine:
+        for pattern, text in WARNINGS:
+            if pattern.search(msg.body):
+                msg.warning, msg.warning_text = True, text
+                break
     return msg
 
 

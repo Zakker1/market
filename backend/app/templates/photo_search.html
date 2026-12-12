@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon, listing_card with context %}
+{% block title %}{{ _("Поиск по фото") }} · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="wrap">
+    <h1 class="rise" style="--d:0">{{ _("Поиск по фото") }}</h1>
+    <p class="muted rise" style="--d:1">{{ _("Загрузите снимок вещи, и мы покажем объявления с похожими фото. Сравнивается внешний вид снимка, поэтому лучше всего находятся те же модели на похожем фоне.") }}</p>
+    <form method="post" action="/photo-search" enctype="multipart/form-data" class="panel form photosearch rise" style="--d:2">
+      <label class="field"><span>{{ _("Фото") }}</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></label>
+      <button class="btn btn--accent" type="submit">{{ icon("search") }} {{ _("Найти похожие") }}</button>
+      {% if error %}<p class="err" role="alert">{{ error|t }}</p>{% endif %}
+    </form>
+    {% if searched %}
+      {% if results %}
+      <h2 class="photosearch__h">{{ _("Похожие объявления") }}: {{ results|length }}</h2>
+      <div class="grid grid--catalog">
+        {% for x, score in results %}<div class="simgroup__item">{{ listing_card(x) }}<span class="simgroup__score">{{ _("сходство") }} {{ score }}%</span></div>{% endfor %}
+      </div>
+      {% else %}
+      <p class="empty">{{ _("Похожих фото не нашлось. Попробуйте другой ракурс или поищите по названию.") }}</p>
+      {% endif %}
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

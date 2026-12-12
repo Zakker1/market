@@ -20,7 +20,7 @@ from ..core.models import Account, Condition, Direction, ListingStatus, MatchTyp
 from ..core.rbac import ROLE_NAMES, Perm, can
 from ..modules import account as acct
 from ..modules import admin as adm
-from ..modules import auth, bot, trust
+from ..modules import auth, bot, ranking, trust
 from ..modules import chat as ch
 from ..modules import compare as cmp
 from ..modules import favorites as fav_mod
@@ -175,7 +175,8 @@ def home(request: Request):
 @router.get("/catalog", response_class=HTMLResponse)
 def catalog(request: Request, q: str = "", direction: str = "", category: str = "", city: str = "",
             price_min: str = "", price_max: str = "", condition: str = "", sort: str = "new",
-            attr: list[str] = Query(default_factory=list, max_length=10)):
+            attr: list[str] = Query(default_factory=list, max_length=10), group: str = "",
+            nogroup: str = ""):
     d = Direction(direction) if direction in Direction._value2member_map_ else None
     c = Condition(condition) if condition in Condition._value2member_map_ else None
     current = repo.category_by_slug(category)
@@ -187,9 +188,33 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
                    price_max=price_max, condition=condition, sort=sort)
     path = repo.category_path(category)
     section = path[0] if path else None
-    return render(request, "catalog.html", items=items, filters=filters, sorts=SORTS, current_category=current,
+    fresh = ranking.fresh_dates(items)
+    why = {x.id: ranking.explain(x, q=q, city=city or None, sort=sort, fresh=fresh.get(x.id)) for x in items}
+    ungrouped = set(filter(None, request.cookies.get("ungroup", "").split(".")))
+    total = len(items)
+    groups: dict = {}
+    lead = None
+    if not nogroup:
+        items, groups = ranking.group_similar(items, ungrouped)
+        if group and group in groups:  # «ещё N похожих»: the group opened on its own
+            lead = next((x for x in items if x.id == group), None)
+    return render(request, "catalog.html", items=items, filters=filters, sorts=SORTS, current_category=current, why=why,
+                  groups=groups, group_lead=lead, total=total, nogroup=bool(nogroup),
                   path=path, subcategories=[x for x in repo.categories() if section and x.parent == section.slug],
                   attr_filters=[(n, options[n]) for n in names if n in options], chosen=chosen)
+
+
+@router.post("/catalog/ungroup")
+def catalog_ungroup(request: Request, ids: str = Form(""), back: str = Form("/catalog")):
+    """«Ошибка группировки»: these listings are no longer grouped for this browser (kept in a cookie)."""
+    import re as _re
+
+    marked = [i for i in request.cookies.get("ungroup", "").split(".") if i]
+    marked += [i for i in ids.split(",") if _re.fullmatch(r"L[0-9a-f]{10}", i)]
+    resp = RedirectResponse(_safe(back), status_code=303)
+    resp.set_cookie("ungroup", ".".join(dict.fromkeys(marked))[-3000:].lstrip("."), max_age=60 * 60 * 24 * 90,
+                    samesite="lax", httponly=True)
+    return resp
 
 
 @router.get("/listing/{listing_id}", response_class=HTMLResponse)
@@ -208,11 +233,12 @@ def listing_page(request: Request, listing_id: str):
     watching = bool(user and repo.favorite_state(user.id, listing.id)[1])
     rep.record_view(listing, request, user)
     price_note = None if is_owner or listing.status.value not in ("active", "reserved") else bot.price_note(listing)
+    market = bot.price_market(listing)
     seller = rep.profile(listing.owner_id) if listing.owner_id else None
     deal_id, reviewed = rep.deal_for(listing.id, user.id) if user and not is_owner else (None, False)
     can_confirm = bool(user and not is_owner and not deal_id and listing.status.value in ("reserved", "sold")
                        and ch.has_dialog(listing.id, user.id))
-    return render(request, "listing.html", listing=listing, similar=similar, is_owner=is_owner, price_note=price_note,
+    return render(request, "listing.html", listing=listing, similar=similar, is_owner=is_owner, price_note=price_note, market=market,
                   history=repo.events_of(listing.id)[-12:][::-1] if is_owner else [],
                   moderation=moderation_info, can_report=can_report, report_reasons=mod.REPORT_REASONS,
                   category=repo.category_by_slug(listing.category), watching=watching,
@@ -395,6 +421,27 @@ async def post_submit(request: Request):
     return RedirectResponse(f"/listing/{listing.id}?new=1{suffix}", status_code=303)
 
 
+@router.get("/photo-search", response_class=HTMLResponse)
+def photo_search_page(request: Request):
+    return render(request, "photo_search.html", searched=False, results=[], error="")
+
+
+@router.post("/photo-search", response_class=HTMLResponse)
+async def photo_search(request: Request):
+    from ..modules.listings import read_limited
+    from ..modules.search import by_photo
+
+    raw = await request.form()
+    f = raw.get("photo")
+    if not isinstance(f, UploadFile) or not f.filename:
+        return render(request, "photo_search.html", searched=False, results=[], error="Выберите фото")
+    try:
+        results = by_photo(await read_limited(f))
+    except HTTPException as exc:
+        return render(request, "photo_search.html", searched=False, results=[], error=exc.detail)
+    return render(request, "photo_search.html", searched=True, results=results, error="")
+
+
 @router.get("/bot", response_class=HTMLResponse)
 def bot_page(request: Request, q: str = ""):
     params = bot.parse_request(q) if q.strip() else None
@@ -426,11 +473,11 @@ def _needs_terms(phone: str) -> bool:
 
 @router.post("/login", response_class=HTMLResponse)
 def login_submit(request: Request, phone: str = Form(""), code: str = Form(""), next: str = Form("/profile"),
-                 accept: str = Form(""), channel: str = Form("")):
+                 accept: str = Form(""), channel: str = Form(""), pow: str = Form("")):
     nxt = _safe(next)
     try:
         if not code:
-            body = auth.StartIn(phone=phone, channel=channel if channel in otp.NAMES else None)
+            body = auth.StartIn(phone=phone, channel=channel if channel in otp.NAMES else None, pow=pow[:200] or None)
             sent = auth.start(body, request)
             return render(request, "login.html", step="code", phone=body.phone, error="", next=nxt,
                           terms=_needs_terms(body.phone), sent=sent, channel_names=otp.NAMES,
@@ -445,6 +492,9 @@ def login_submit(request: Request, phone: str = Form(""), code: str = Form(""), 
             return render(request, "login.html", step="blocked", phone=phone, next=nxt, error="",
                           reason=acc.blocked_reason if acc else "",
                           appeal_token=(exc.headers or {}).get("X-Appeal-Token", ""))
+        if exc.status_code == 428:  # many requests from this address: the page solves a small task (ADR-0006)
+            return render(request, "login.html", step="phone", phone=phone, next=nxt, error="",
+                          challenge=exc.detail["challenge"])
         if not code:  # the code could not be sent (limit or no channel reached the person)
             return render(request, "login.html", step="phone", phone=phone, next=nxt, error=exc.detail)
         dev = settings.environment == "development" and not otp.configured()
@@ -462,7 +512,7 @@ def login_submit(request: Request, phone: str = Form(""), code: str = Form(""), 
 @router.post("/login/resend", response_class=HTMLResponse)
 def login_resend(request: Request, phone: str = Form(""), next: str = Form("/profile"), channel: str = Form("")):
     """«Не пришёл код? Отправить в …»: a new code through the chosen channel; a typed code is ignored."""
-    return login_submit(request, phone=phone, code="", next=next, accept="", channel=channel)
+    return login_submit(request, phone=phone, code="", next=next, accept="", channel=channel, pow="")
 
 
 @router.post("/login/appeal", response_class=HTMLResponse)
@@ -905,8 +955,10 @@ def chat_poll(request: Request, conversation_id: int, after: int = 0):
     if not user:
         raise HTTPException(401)
     t = ch.thread(conversation_id, user, after)
+    i18n.set_lang(i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language")))
     return JSONResponse({"messages": [
         {"id": m.id, "body": m.body, "mine": m.mine, "warning": m.warning,
+         "warning_text": i18n.gettext(m.warning_text) if m.warning_text else None,
          "time": local_time(m.created_at, "%H:%M")} for m in t.messages]})
 
 

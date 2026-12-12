@@ -66,7 +66,7 @@
       {% for m in messages %}
       <div class="msg{% if m.mine %} msg--mine{% endif %}{% if m.warning %} msg--warn{% endif %}{% if m.deleted %} msg--deleted{% endif %}" id="m{{ m.id }}">
         <p>{{ _("Сообщение удалено") if m.deleted else m.body }}</p>
-        {% if m.warning and not m.deleted %}<span class="msg__warn">{{ _("Похоже на просьбу о предоплате. Будьте осторожны.") }}</span>{% endif %}
+        {% if m.warning and not m.deleted %}<span class="msg__warn">{{ (m.warning_text or "Похоже на просьбу о предоплате. Будьте осторожны.")|t }}</span>{% endif %}
         <time>{{ m.created_at|local("%H:%M") }}{% if m.edited and not m.deleted %} · {{ _("изменено") }}{% endif %}{% if m.mine and not m.deleted %} · {{ _("отправлено") }}{% endif %}</time>
         {% if m.editable %}
         <details class="msg__edit">

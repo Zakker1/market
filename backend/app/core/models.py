@@ -184,7 +184,8 @@ class ChatMessage(BaseModel):
     created_at: datetime
     read_at: datetime | None = None
     mine: bool = False
-    warning: bool = False  # the text looks like a prepayment or off-platform payment request
+    warning: bool = False  # the text looks like a prepayment, a payment link or a move to another messenger
+    warning_text: str | None = None  # which of them, for the reader
     edited: bool = False
     deleted: bool = False
     editable: bool = False  # mine, not deleted and younger than 15 minutes

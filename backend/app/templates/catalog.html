@@ -32,7 +32,7 @@
     <form action="/catalog" class="filters__form">
       <div class="filters__head"><h2>{{ _("Фильтры") }}</h2><button type="button" class="iconbtn" data-drawer-close aria-label="{{ _("Закрыть") }}">{{ icon("x") }}</button></div>
       <input type="hidden" name="direction" value="{{ filters.direction }}">
-      <label class="field"><span>{{ _("Поиск") }}</span><input name="q" value="{{ filters.q }}" placeholder="{{ _("Название или модель") }}"></label>
+      <label class="field"><span>{{ _("Поиск") }}</span><input name="q" data-voice value="{{ filters.q }}" placeholder="{{ _("Название или модель") }}"></label>
       <label class="field"><span>{{ _("Категория") }}</span>
         <select name="category">
           <option value="">{{ _("Все категории") }}</option>
@@ -104,6 +104,32 @@
     </div>
 
     {% if items %}
+    <details class="fairnote">
+      <summary>{{ _("Как устроена выдача") }}</summary>
+      <p>{{ _("Платных поднятий и VIP нет. Порядок зависит только от совпадения с запросом, выбранной сортировки и свежести. Свежесть считается с первой публикации: повторная публикация или копия того же товара наверх не поднимает. Просмотры и избранное на порядок не влияют. Наведите на значок «i» у объявления, чтобы увидеть, почему оно здесь.") }}</p>
+    </details>
+    {% if group_lead %}
+    <div class="simgroup">
+      <div class="simgroup__head">
+        <h2>{{ _("Похожие объявления") }}</h2>
+        <a class="linkbtn" href="{{ request.url.remove_query_params('group') }}">{{ _("Назад ко всем") }}</a>
+      </div>
+      <p class="small muted">{{ _("Объявления похожи по названию, характеристикам и цене. Каждое остаётся отдельным, у каждого свой продавец.") }}</p>
+      <div class="grid grid--catalog">
+        {{ listing_card(group_lead) }}
+        {% for x, score in groups[group_lead.id] %}<div class="simgroup__item">{{ listing_card(x) }}<span class="simgroup__score">{{ _("сходство") }} {{ score }}%</span></div>{% endfor %}
+      </div>
+      <form method="post" action="/catalog/ungroup">
+        <input type="hidden" name="ids" value="{{ group_lead.id }},{% for x, s in groups[group_lead.id] %}{{ x.id }}{% if not loop.last %},{% endif %}{% endfor %}">
+        <input type="hidden" name="back" value="{{ request.url.remove_query_params('group').path }}?{{ request.url.remove_query_params('group').query }}">
+        <button class="btn btn--ghost-dark" type="submit">{{ _("Ошибка группировки") }}</button>
+      </form>
+    </div>
+    {% endif %}
+    {% if groups and not group_lead %}
+    <p class="small muted groupnote">{{ _("Очень похожие объявления собраны в группы, чтобы выдача не повторялась.") }}
+      <a href="{{ request.url.include_query_params(nogroup=1) }}">{{ _("Показать все без группировки") }}</a></p>
+    {% endif %}
     <div class="grid grid--catalog">
       {% for item in items %}{{ listing_card(item) }}{% endfor %}
     </div>

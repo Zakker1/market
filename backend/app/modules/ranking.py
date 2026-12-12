@@ -1,0 +1,115 @@
+"""Honest ranking (concept: relevance, freshness and objective parameters only; no paid boosts).
+
+Freshness cannot be bought or gamed:
+- a copy or a re-post of the same item by the same seller keeps the date of the first publication
+  (same seller, same category, same normalized title, within REPOST_DAYS);
+- views, favourites and chat activity never move a listing up.
+Every result can say why it is where it is (`explain`).
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+from ..core import nlp, repo
+from ..core.i18n import gettext as _
+from ..core.models import Listing
+
+REPOST_DAYS = 30
+
+
+def _key(x: Listing) -> tuple[str, str]:
+    return x.category, nlp.normalize(x.title)
+
+
+def fresh_dates(items: list[Listing]) -> dict[str, datetime]:
+    """Listing id -> the date its freshness counts from."""
+    out: dict[str, datetime] = {}
+    by_owner: dict[str, list[Listing]] = {}
+    for x in items:
+        out[x.id] = x.created_at
+        if x.owner_id:
+            by_owner.setdefault(x.owner_id, []).append(x)
+    for owner, mine in by_owner.items():
+        history = repo.listings_of(owner)  # every status: closed and archived re-posts count too
+        by_id = {h.id: h for h in history}
+        groups: dict[tuple[str, str], list[datetime]] = {}
+        for h in history:
+            groups.setdefault(_key(h), []).append(h.created_at)
+        for x in mine:
+            first = x.created_at
+            src, hops = x.copied_from, 0
+            while src and src in by_id and hops < 20:  # "Копировать" chain
+                first = min(first, by_id[src].created_at)
+                src, hops = by_id[src].copied_from, hops + 1
+            for d in groups.get(_key(x), []):
+                if first - timedelta(days=REPOST_DAYS) <= d < first:
+                    first = d
+            out[x.id] = first
+    return out
+
+
+def explain(x: Listing, *, q: str | None, city: str | None, sort: str, fresh: datetime | None) -> list[str]:
+    """Plain reasons for the place of a listing in the results."""
+    why = []
+    if q and q.strip():
+        why.append(_("совпадает с запросом") + f" «{q.strip()[:40]}»")
+    if city and x.city == city:
+        why.append(_("в выбранном городе"))
+    if sort == "cheap":
+        why.append(_("сортировка: сначала дешёвые"))
+    elif sort == "expensive":
+        why.append(_("сортировка: сначала дорогие"))
+    elif fresh is not None:
+        if fresh < x.created_at - timedelta(minutes=1):
+            why.append(_("свежесть считается с первой публикации: повторная публикация не поднимает"))
+        else:
+            why.append(_("сортировка по дате публикации"))
+    if x.stale:
+        why.append(_("продавец давно не подтверждал актуальность, поэтому ниже"))
+    why.append(_("платного поднятия нет"))
+    return why
+
+
+# ---------- BOT-005: similar listings shown as a group ----------
+
+GROUP_MIN = 0.7  # title and key attributes overlap needed to group
+
+
+def _tokens(x: Listing) -> set[str]:
+    words = set(nlp.normalize(x.title).split())
+    for k in ("Бренд", "Модель", "Память"):
+        if x.attributes.get(k):
+            words |= set(nlp.normalize(str(x.attributes[k])).split())
+    return {w for w in words if len(w) > 1}
+
+
+def similarity(a: Listing, b: Listing) -> float:
+    if a.category != b.category or a.direction != b.direction:
+        return 0.0
+    lo, hi = sorted((float(a.price) or 1.0, float(b.price) or 1.0))
+    if hi / lo > 1.25:
+        return 0.0
+    ta, tb = _tokens(a), _tokens(b)
+    return len(ta & tb) / len(ta | tb) if ta and tb else 0.0
+
+
+def group_similar(items: list[Listing], ungrouped: set[str]) -> tuple[list[Listing], dict[str, list[tuple[Listing, int]]]]:
+    """Keeps the order; a listing very similar to one shown earlier goes into that one's group.
+    Each listing stays separate and reachable; `ungrouped` are ids the person marked «Ошибка группировки»."""
+    shown: list[Listing] = []
+    groups: dict[str, list[tuple[Listing, int]]] = {}
+    for x in items:
+        lead = None
+        if x.id not in ungrouped:
+            for s in shown[-60:]:
+                if s.id in ungrouped:
+                    continue
+                score = similarity(s, x)
+                if score >= GROUP_MIN:
+                    lead = (s, score)
+                    break
+        if lead:
+            groups.setdefault(lead[0].id, []).append((x, round(lead[1] * 100)))
+        else:
+            shown.append(x)
+    return shown, groups
