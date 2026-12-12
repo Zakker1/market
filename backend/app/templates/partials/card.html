@@ -32,6 +32,7 @@
       {% if why and why.get(item.id) %}<span class="card__why" title="{{ _("Почему здесь") }}: {{ why[item.id]|join("; ") }}">i<span class="sr">{{ _("Почему здесь") }}: {{ why[item.id]|join("; ") }}</span></span>{% endif %}
     </div>
     {% if item.quantity > 1 %}<div class="card__qty">{{ item.quantity }} {{ _("шт.") }}</div>{% endif %}
+    {% if item.items %}<div class="card__qty">{{ item.items|selectattr("status.value", "equalto", "available")|list|length }} {{ _("из") }} {{ item.items|length }} {{ _("позиций в наличии") }}</div>{% endif %}
     {% if groups and groups.get(item.id) %}<button class="card__more" type="button" data-go="{{ request.url.include_query_params(group=item.id) }}">+{{ groups[item.id]|length }} {{ _("похожих") }}</button>{% endif %}
   </div>
 </a>

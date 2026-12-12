@@ -42,6 +42,24 @@
           </form>
         {% endif %}
       </details>
+      <details class="privacy" id="shop"{% if request.query_params.get("serr") or request.query_params.get("sdone") %} open{% endif %}>
+        <summary>{{ icon("bag") }} {{ _("Страница магазина") }}</summary>
+        {% if request.query_params.get("serr") %}<div class="alert">{{ request.query_params.get("serr")|t }}</div>{% endif %}
+        {% if request.query_params.get("sdone") %}<p class="verified">{{ icon("check") }} {{ _("Сохранено") }}</p>{% endif %}
+        <form method="post" action="/profile/shop" class="form">
+          <label class="field"><span>{{ _("Название магазина") }}</span><input name="name" maxlength="80" value="{{ shop.name }}"></label>
+          <label class="field"><span>{{ _("О магазине") }}</span><textarea name="about" rows="3" maxlength="1500">{{ shop.about }}</textarea></label>
+          <label class="field"><span>{{ _("Часы работы") }}</span><input name="hours" maxlength="80" value="{{ shop.hours }}" placeholder="{{ _("Пн–Сб 10:00–19:00") }}"></label>
+          <button class="btn btn--soft btn--block">{{ _("Сохранить") }}</button>
+        </form>
+        <p class="small"><a href="/user/{{ user.id }}">{{ _("Открыть страницу магазина") }}</a> · {{ _("Подписчиков:") }} {{ shop.followers }}</p>
+        <h3>{{ _("Подписка магазина") }}</h3>
+        <p class="small muted">{{ _("Даёт инструменты, а не место в поиске.") }} {{ _("Публикаций в сутки") }}: {{ shop_limit }} ({{ _("обычно") }} {{ base_limit }}). {{ _("Выгрузка статистики объявлений в CSV.") }} {{ _("Порядок в поиске от подписки не зависит.") }}</p>
+        {% if shop.subscribed_until %}<p class="verified">{{ icon("check") }} {{ _("Подписка действует до") }} {{ shop.subscribed_until[:10] }}</p>
+          <a class="btn btn--ghost-dark" href="/profile/shop/stats.csv">{{ _("Скачать статистику (CSV)") }}</a>
+        {% elif shop_price %}<a class="btn btn--accent" href="/access?plan=shop_month">{{ _("Оформить за") }} {{ shop_price|money }} / 30 {{ _("дней") }}</a>
+        {% else %}<p class="small muted">{{ _("Цена подписки ещё утверждается. Мы сообщим, когда её можно будет оформить.") }}</p>{% endif %}
+      </details>
       {% endif %}
       <nav class="profile__links" aria-label="{{ _("Разделы профиля") }}">
         <a href="/chats">{{ icon("chat") }} {{ _("Сообщения") }}{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</a>

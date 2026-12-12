@@ -59,6 +59,19 @@ class PricePoint(BaseModel):
     changed_at: datetime
 
 
+class ItemStatus(str, Enum):
+    available = "available"  # «В наличии»
+    reserved = "reserved"    # «Зарезервировано»
+    sold = "sold"            # «Продано»
+
+
+class ListingItem(BaseModel):
+    id: int | None = None
+    title: str = Field(min_length=1, max_length=120)
+    price: Decimal | None = Field(default=None, ge=0)
+    status: ItemStatus = ItemStatus.available
+
+
 class Photo(BaseModel):
     id: int
     url: str
@@ -84,6 +97,7 @@ class Listing(BaseModel):
     attributes: dict[str, str] = Field(default_factory=dict)
     hue: int = 210  # colour of the placeholder picture when there are no photos
     photos: list[Photo] = Field(default_factory=list)
+    items: list[ListingItem] = Field(default_factory=list)  # ADV-008: positions of a multi-listing
     created_at: datetime
     price_history: list[PricePoint] = Field(default_factory=list)
     exchange_for: str | None = None

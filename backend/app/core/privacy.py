@@ -30,6 +30,8 @@ from .db import (
     SearchTaskRow,
     SessionLocal,
     SessionRow,
+    ShopFollowRow,
+    ShopRow,
     SmsCodeRow,
     TaskResultRow,
     TelegramLinkRow,
@@ -92,6 +94,8 @@ def erase(account_id: str) -> None:
         for model in (SearchTaskRow, SessionRow, PushDeviceRow, WebPushRow, FavoriteRow, NotificationRow, HiddenListingRow,
                       ViewHistoryRow):
             s.execute(delete(model).where(model.account_id == account_id))
+        s.execute(delete(ShopFollowRow).where((ShopFollowRow.account_id == account_id) | (ShopFollowRow.shop_id == account_id)))
+        s.execute(delete(ShopRow).where(ShopRow.account_id == account_id))
         acc.phone = ("del" + account_id.replace("-", ""))[:16]
         acc.name, acc.email, acc.notify_prefs = DELETED_NAME, "", None
         acc.blocked, acc.blocked_reason = True, "Аккаунт удалён по просьбе владельца"

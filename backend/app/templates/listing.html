@@ -188,6 +188,30 @@
     </aside>
 
     <div class="detail__info">
+      {% if listing.items %}
+      {% set avail = listing.items|selectattr("status.value", "equalto", "available")|list %}
+      <section class="panel reveal" id="positions">
+        <h2>{{ _("Позиции") }} <span class="muted small">{{ avail|length }} {{ _("из") }} {{ listing.items|length }} {{ _("в наличии") }}</span></h2>
+        {% if is_owner %}<form method="post" action="/listing/{{ listing.id }}/items">{% endif %}
+        <ul class="positions">
+          {% for it in listing.items %}
+          <li class="pos pos--{{ it.status.value }}">
+            {% if is_owner %}<input type="checkbox" name="ids" value="{{ it.id }}" aria-label="{{ it.title }}">{% endif %}
+            <span class="pos__t">{{ it.title }}</span>
+            {% if it.price is not none %}<b>{{ it.price|money }}</b>{% endif %}
+            <em>{{ item_status_names[it.status.value]|t }}</em>
+          </li>
+          {% endfor %}
+        </ul>
+        {% if is_owner %}
+        <div class="positions__bulk">
+          <span class="small muted">{{ _("Отмеченные:") }}</span>
+          {% for k, v in item_status_names.items() %}<button class="btn btn--soft btn--sm" name="status" value="{{ k }}">{{ v|t }}</button>{% endfor %}
+        </div>
+        </form>
+        {% endif %}
+      </section>
+      {% endif %}
       <section class="panel reveal">
         <h2>{{ _("Характеристики") }}</h2>
         <dl class="specs">

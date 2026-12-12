@@ -6,20 +6,33 @@
   <section class="panel uprof reveal">
     <span class="seller__ava seller__ava--xl" style="--h:200">{{ p.name[:1] }}</span>
     <div>
-      <h1>{{ p.name }}</h1>
+      <h1>{{ shop.name if shop and shop.name else p.name }}</h1>
       <p class="muted">{{ _("Бизнес-продавец") if p.seller_type == "business" else _("Частное лицо") }}{% if p.business_verified %} · <span class="verified">{{ icon("check") }} {{ _("Бизнес подтверждён") }}</span>{% endif %} · {{ p.city }}{% if p.since %} {{ _("· на") }} {{ app_name }} {{ _("с") }} {{ p.since.strftime("%m.%Y") }}{% endif %}</p>
       <div class="uprof__facts">
         {% if p.level %}<span class="pill">{{ icon("spark") }} {{ p.level }}</span>{% endif %}
         {% if p.sales is not none %}<span>{{ _("Продаж:") }} <b>{{ p.sales }}</b></span>{% endif %}
         {% if p.confirmed_sales %}<span>{{ _("Подтверждено покупателями:") }} <b>{{ p.confirmed_sales }}</b></span>{% endif %}
         <span>{% if p.rating %}<b class="uprof__rating">★ {{ p.rating }}</b> · {{ p.ratings_count }} {{ _("оценок") }}{% else %}{{ _("Рейтинг появится после трёх оценок") }}{% endif %}</span>
+        {% if shop %}<span>{{ _("Подписчиков:") }} <b>{{ shop.followers }}</b></span>{% endif %}
       </div>
+      {% if shop and shop.about %}<p class="uprof__about">{{ shop.about }}</p>{% endif %}
+      {% if shop and shop.hours %}<p class="small muted">{{ icon("bell") }} {{ _("Часы работы:") }} {{ shop.hours }}</p>{% endif %}
+      {% if shop and not (user and user.id == p.id) %}
+      <form method="post" action="/user/{{ p.id }}/follow" class="uprof__follow">
+        <input type="hidden" name="on" value="{{ '0' if following else '1' }}">
+        <button class="btn {{ 'btn--ghost-dark' if following else 'btn--accent' }}">{{ _("Вы подписаны") if following else _("Подписаться на магазин") }}</button>
+        <span class="small muted">{{ _("Пришлём уведомление о новых объявлениях магазина. На порядок в поиске подписка не влияет.") }}</span>
+      </form>
+      {% endif %}
     </div>
   </section>
   {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
 
-  <div class="section__head"><h2>{{ _("Объявления") }}</h2><span class="muted">{{ p.active|length }}</span></div>
-  {% if p.active %}<div class="grid">{% for x in p.active %}{{ listing_card(x) }}{% endfor %}</div>{% else %}<p class="muted">{{ _("Активных объявлений нет") }}</p>{% endif %}
+  <div class="section__head"><h2>{{ _("Объявления") }}</h2><span class="muted">{{ active|length }}</span></div>
+  {% if shop and p.active|length > 6 %}
+  <form class="shopsearch" action="/user/{{ p.id }}"><input name="q" value="{{ q }}" placeholder="{{ _("Поиск в этом магазине") }}" aria-label="{{ _("Поиск в этом магазине") }}"><button class="btn btn--soft">{{ icon("search") }}</button></form>
+  {% endif %}
+  {% if active %}<div class="grid">{% for x in active %}{{ listing_card(x) }}{% endfor %}</div>{% else %}<p class="muted">{{ _("Активных объявлений нет") }}</p>{% endif %}
 
   {% if p.reviews %}
   <div class="section__head" id="reviews"><h2>{{ _("Отзывы") }}</h2><span class="muted">{{ p.reviews|length }}</span></div>

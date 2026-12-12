@@ -31,6 +31,7 @@ from .modules import (
     profile,
     reputation,
     search,
+    shops,
     tasks,
     trust,
 )
@@ -88,7 +89,7 @@ if settings.environment == "development":
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 for module in (auth, profile, catalog, listings, search, bot, moderation, admin, chat, notifications, favorites, payments,
-               reputation, tasks, compare, feedback, account, trust):
+               reputation, tasks, compare, feedback, account, trust, shops):
     app.include_router(module.router, prefix=settings.api_prefix)
 
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")

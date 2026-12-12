@@ -724,7 +724,7 @@
             "type": "string"
           },
           "plan": {
-            "pattern": "^(day|month)$",
+            "pattern": "^(day|month|shop_month)$",
             "title": "Plan",
             "type": "string"
           }
@@ -1021,6 +1021,66 @@
         "title": "HideIn",
         "type": "object"
       },
+      "ItemStatus": {
+        "enum": [
+          "available",
+          "reserved",
+          "sold"
+        ],
+        "title": "ItemStatus",
+        "type": "string"
+      },
+      "ItemStatusIn": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/ItemStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ItemStatusIn",
+        "type": "object"
+      },
+      "ItemsIn": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ListingItem-Input"
+            },
+            "maxItems": 50,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ItemsIn",
+        "type": "object"
+      },
+      "ItemsStatusIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ItemStatus"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "title": "ItemsStatusIn",
+        "type": "object"
+      },
       "Listing": {
         "properties": {
           "archived_at": {
@@ -1136,6 +1196,13 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ListingItem-Output"
+            },
+            "title": "Items",
+            "type": "array"
           },
           "owner_id": {
             "anyOf": [
@@ -1449,6 +1516,15 @@
             ],
             "title": "Exchange For"
           },
+          "items": {
+            "description": "ADV-008: позиции мультиобъявления со своими статусами",
+            "items": {
+              "$ref": "#/components/schemas/ListingItem-Input"
+            },
+            "maxItems": 50,
+            "title": "Items",
+            "type": "array"
+          },
           "price": {
             "anyOf": [
               {
@@ -1482,6 +1558,92 @@
           "city"
         ],
         "title": "ListingIn",
+        "type": "object"
+      },
+      "ListingItem-Input": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ItemStatus",
+            "default": "available"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ListingItem",
+        "type": "object"
+      },
+      "ListingItem-Output": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ItemStatus",
+            "default": "available"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ListingItem",
         "type": "object"
       },
       "ListingStatus": {
@@ -2659,6 +2821,77 @@
           "prefs"
         ],
         "title": "SettingsOut",
+        "type": "object"
+      },
+      "ShopIn": {
+        "properties": {
+          "about": {
+            "default": "",
+            "maxLength": 1500,
+            "title": "About",
+            "type": "string"
+          },
+          "hours": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Hours",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "title": "ShopIn",
+        "type": "object"
+      },
+      "ShopOut": {
+        "properties": {
+          "about": {
+            "default": "",
+            "maxLength": 1500,
+            "title": "About",
+            "type": "string"
+          },
+          "account_id": {
+            "title": "Account Id",
+            "type": "string"
+          },
+          "followers": {
+            "default": 0,
+            "title": "Followers",
+            "type": "integer"
+          },
+          "hours": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Hours",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          },
+          "subscribed_until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subscribed Until"
+          }
+        },
+        "required": [
+          "account_id"
+        ],
+        "title": "ShopOut",
         "type": "object"
       },
       "Stats": {
@@ -5916,6 +6149,203 @@
         ]
       }
     },
+    "/api/v1/listings/{listing_id}/items": {
+      "put": {
+        "description": "Replace the positions (a kept position is sent with its id).",
+        "operationId": "put_items_api_v1_listings__listing_id__items_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "title": "Listing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Listing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Items",
+        "tags": [
+          "listings"
+        ]
+      }
+    },
+    "/api/v1/listings/{listing_id}/items/status": {
+      "post": {
+        "description": "Bulk: one status for several positions.",
+        "operationId": "post_items_status_api_v1_listings__listing_id__items_status_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "title": "Listing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemsStatusIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Listing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Items Status",
+        "tags": [
+          "listings"
+        ]
+      }
+    },
+    "/api/v1/listings/{listing_id}/items/{item_id}": {
+      "patch": {
+        "operationId": "patch_item_api_v1_listings__listing_id__items__item_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "title": "Listing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemStatusIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Listing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Item",
+        "tags": [
+          "listings"
+        ]
+      }
+    },
     "/api/v1/listings/{listing_id}/moderation": {
       "get": {
         "description": "Why a listing is pending or rejected, for its owner.",
@@ -8087,6 +8517,240 @@
         "summary": "Api By Photo",
         "tags": [
           "search"
+        ]
+      }
+    },
+    "/api/v1/shops/me": {
+      "put": {
+        "operationId": "put_shop_api_v1_shops_me_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Shop",
+        "tags": [
+          "shops"
+        ]
+      }
+    },
+    "/api/v1/shops/me/stats.csv": {
+      "get": {
+        "operationId": "get_stats_csv_api_v1_shops_me_stats_csv_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Stats Csv",
+        "tags": [
+          "shops"
+        ]
+      }
+    },
+    "/api/v1/shops/{account_id}": {
+      "get": {
+        "operationId": "get_shop_api_v1_shops__account_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Shop",
+        "tags": [
+          "shops"
+        ]
+      }
+    },
+    "/api/v1/shops/{shop_id}/follow": {
+      "delete": {
+        "operationId": "delete_follow_api_v1_shops__shop_id__follow_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shop_id",
+            "required": true,
+            "schema": {
+              "title": "Shop Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Follow",
+        "tags": [
+          "shops"
+        ]
+      },
+      "put": {
+        "operationId": "put_follow_api_v1_shops__shop_id__follow_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shop_id",
+            "required": true,
+            "schema": {
+              "title": "Shop Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Follow",
+        "tags": [
+          "shops"
         ]
       }
     },

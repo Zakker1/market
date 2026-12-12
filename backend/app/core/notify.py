@@ -28,6 +28,7 @@ KINDS: dict[str, tuple[str, dict[str, bool]]] = {
     "listing": ("Резерв и срок объявлений", {"push": True, "telegram": True, "sms": False, "email": False}),
     "price": ("Цены в избранном", {"push": True, "telegram": True, "sms": False, "email": False}),
     "search": ("Новые совпадения по поиску", {"push": True, "telegram": True, "sms": False, "email": False}),
+    "shop": ("Новое в магазинах, на которые вы подписаны", {"push": True, "telegram": True, "sms": False, "email": False}),
     "digest": ("Сводка за неделю: что подешевело", {"push": False, "telegram": True, "sms": False, "email": True}),
 }
 CHANNELS = {"push": "Push и браузер", "telegram": "Telegram", "sms": "SMS", "email": "Email"}

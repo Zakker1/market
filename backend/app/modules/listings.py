@@ -20,11 +20,14 @@ from ..core.models import (
     Account,
     Condition,
     Direction,
+    ItemStatus,
     Listing,
     ListingEvent,
+    ListingItem,
     ListingStatus,
     ModerationCase,
     PricePoint,
+    SellerType,
 )
 from ..core.rbac import Perm, can
 from . import moderation
@@ -47,6 +50,7 @@ TRANSITIONS: dict[ListingStatus, set[ListingStatus]] = {
 STATUS_NAMES = {S.draft: "Черновик", S.active: "Активно", S.reserved: "Зарезервировано", S.sold: "Продано",
                 S.archived: "В архиве", S.pending: "На проверке", S.rejected: "Отклонено"}
 PRIVATE = (S.draft, S.pending, S.rejected)  # seen only by the owner and moderators
+MAX_ITEMS = 50
 EDITABLE = ("title", "description", "category", "quantity", "condition", "city", "district", "exchange_for",
             "attributes")
 Attrs = dict[str, str]
@@ -64,7 +68,22 @@ class ListingIn(BaseModel):
     district: str | None = Field(default=None, max_length=40, description="Район города (Алматы, Астана, Шымкент)")
     exchange_for: str | None = Field(default=None, max_length=200)
     attributes: Attrs = Field(default_factory=dict, max_length=16)
+    items: list[ListingItem] = Field(default_factory=list, max_length=MAX_ITEMS,
+                                     description="ADV-008: позиции мультиобъявления со своими статусами")
     draft: bool = False  # ADV-002: save without publishing; it is published later from "My listings"
+
+
+class ItemsIn(BaseModel):
+    items: list[ListingItem] = Field(max_length=MAX_ITEMS)
+
+
+class ItemStatusIn(BaseModel):
+    status: ItemStatus
+
+
+class ItemsStatusIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=MAX_ITEMS)
+    status: ItemStatus
 
 
 class ListingEdit(BaseModel):
@@ -154,6 +173,10 @@ def create_listing(data: ListingIn, seller_name: str, owner_id: str | None = Non
         **data.model_dump(exclude={"draft"}),
     )
     saved = repo.add_listing(listing, actor_id=owner_id)
+    if owner_id and account is not None and account.seller_type == SellerType.business and not data.draft:
+        from .shops import announce
+
+        announce(owner_id, saved.id, saved.title)
     if data.draft:
         return saved
     repo.listing_event(saved.id, owner_id, "published")
@@ -162,9 +185,12 @@ def create_listing(data: ListingIn, seller_name: str, owner_id: str | None = Non
 
 def check_publication_limit(owner_id: str) -> None:
     """ADV-001: at most `daily_publications` publications in 24 hours (new listings and published drafts)."""
+    from .shops import daily_limit  # shops does not import this module
+
     since = datetime.now(UTC) - timedelta(days=1)
-    if repo.publications_since(owner_id, since) >= settings.daily_publications:
-        raise HTTPException(429, f"Можно опубликовать не больше {settings.daily_publications} объявлений за сутки. "
+    limit = daily_limit(owner_id)
+    if repo.publications_since(owner_id, since) >= limit:
+        raise HTTPException(429, f"Можно опубликовать не больше {limit} объявлений за сутки. "
                                  "Сохраните объявление как черновик и опубликуйте его завтра.")
 
 
@@ -243,6 +269,7 @@ def copy_listing(listing: Listing, account: Account) -> Listing:
         "price_history": [PricePoint(price=listing.price, changed_at=now)],
         "reserved_until": None, "reserve_extended": False, "archived_at": None,
         "expires_at": None, "copied_from": listing.id,
+        "items": [ListingItem(title=i.title, price=i.price) for i in listing.items],  # all available again
     })
     return repo.add_listing(copy, actor_id=account.id, event="copied")
 
@@ -324,6 +351,41 @@ def change_price(listing_id: str, body: PriceIn, account: Account = Depends(curr
 @router.patch("/{listing_id}/status", response_model=Listing)
 def patch_status(listing_id: str, body: StatusIn, account: Account = Depends(current_account)):
     return change_status(owned(listing_id, account), body.status, account.id)
+
+
+# ---------- ADV-008: positions of a multi-listing ----------
+
+def set_items(listing: Listing, items: list[ListingItem], actor_id: str) -> Listing:
+    if listing.status == S.archived:
+        raise HTTPException(409, "Архивное объявление сначала нужно восстановить")
+    return repo.set_items(listing.id, items, actor_id)
+
+
+def set_items_status(listing: Listing, ids: list[int], status: ItemStatus, actor_id: str) -> Listing:
+    known = {i.id for i in listing.items}
+    if not set(ids) <= known:
+        raise HTTPException(404, "Позиция не найдена")
+    out = listing
+    for item_id in dict.fromkeys(ids):
+        out = repo.set_item_status(listing.id, item_id, status.value, actor_id)
+    return out
+
+
+@router.put("/{listing_id}/items", response_model=Listing)
+def put_items(listing_id: str, body: ItemsIn, account: Account = Depends(current_account)):
+    """Replace the positions (a kept position is sent with its id)."""
+    return set_items(owned(listing_id, account), body.items, account.id)
+
+
+@router.patch("/{listing_id}/items/{item_id}", response_model=Listing)
+def patch_item(listing_id: str, item_id: int, body: ItemStatusIn, account: Account = Depends(current_account)):
+    return set_items_status(owned(listing_id, account), [item_id], body.status, account.id)
+
+
+@router.post("/{listing_id}/items/status", response_model=Listing)
+def post_items_status(listing_id: str, body: ItemsStatusIn, account: Account = Depends(current_account)):
+    """Bulk: one status for several positions."""
+    return set_items_status(owned(listing_id, account), body.ids, body.status, account.id)
 
 
 @router.post("/{listing_id}/reserve/extend", response_model=Listing)

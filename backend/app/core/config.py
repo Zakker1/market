@@ -80,6 +80,8 @@ class Settings(BaseSettings):
     paywall_enabled: bool = False
     price_day: int = 50
     price_month: int = 0
+    price_shop_month: int = 0  # shop subscription; 0 until the price is approved (ТЗ 18)
+    shop_daily_publications: int = 50
     payment_provider: str = "test"       # test = built-in checkout page for development only
     payment_webhook_secret: str = "dev-webhook-secret"  # HMAC key of provider callbacks; set a real one
 

@@ -16,7 +16,7 @@ from starlette.datastructures import UploadFile  # request.form() returns the St
 
 from ..core import analytics, channels, geo, i18n, legal, notify, otp, privacy, repo
 from ..core.config import settings
-from ..core.models import Account, Condition, Direction, ListingStatus, MatchType
+from ..core.models import Account, Condition, Direction, ItemStatus, ListingStatus, MatchType
 from ..core.rbac import ROLE_NAMES, Perm, can
 from ..modules import account as acct
 from ..modules import admin as adm
@@ -397,6 +397,43 @@ def _attr_map() -> dict[str, list]:
     return out
 
 
+ITEM_STATUS_NAMES = {"available": "В наличии", "reserved": "Зарезервировано", "sold": "Продано"}
+templates.env.globals["item_status_names"] = ITEM_STATUS_NAMES
+
+
+def parse_positions(text: str) -> list[dict]:
+    """ADV-008 from the post form: one position per line, «название — цена» (the price is optional)."""
+    import re as _re
+
+    out = []
+    for line in (text or "").splitlines()[: lst.MAX_ITEMS]:
+        line = line.strip(" -•\t")
+        if not line:
+            continue
+        m = _re.match(r"^(.*?)\s*[—–-]\s*([\d\s]{1,12})\s*(?:₸|тг|тенге)?$", line)
+        title, price = (m.group(1), int(m.group(2).replace(" ", ""))) if m and m.group(1) else (line, None)
+        out.append({"title": title[:120], "price": price})
+    return out
+
+
+@router.post("/listing/{listing_id}/items")
+async def listing_items_status(request: Request, listing_id: str):
+    user = _need_user(request, f"/listing/{listing_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    form = await request.form()
+    try:
+        ids = [int(x) for x in form.getlist("ids")]
+        status = ItemStatus(str(form.get("status", "")))
+        if ids:
+            lst.set_items_status(lst.owned(listing_id, user), ids, status, user.id)
+    except ValueError:
+        pass
+    except HTTPException as exc:
+        return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}#positions", status_code=303)
+    return RedirectResponse(f"/listing/{listing_id}#positions", status_code=303)
+
+
 @router.post("/post", response_class=HTMLResponse)
 async def post_submit(request: Request):
     user = user_of(request)
@@ -415,7 +452,8 @@ async def post_submit(request: Request):
             description=form.get("description", ""), category=form.get("category", ""),
             price=_dec(form.get("price")) or 0, quantity=int(form.get("quantity") or 1),
             condition=form.get("condition", "used"), city=form.get("city", ""),
-            district=form.get("district") or None, exchange_for=form.get("exchange_for") or None, attributes=attrs, draft=form.get("draft") == "1",
+            district=form.get("district") or None, exchange_for=form.get("exchange_for") or None,
+            items=parse_positions(form.get("positions", "")), attributes=attrs, draft=form.get("draft") == "1",
         )
         listing = create_listing(data, user.name or "Пользователь", user.id, user)
     except (ValidationError, ValueError) as exc:
@@ -768,8 +806,12 @@ def profile_page(request: Request):
     if tab not in counts:
         tab = "active"
     shown = [x for x in mine if x.status.value == tab]
+    from ..modules import shops
+
     return render(request, "profile.html", mine=shown, counts=counts, tab=tab,
-                  business_reqs=trust.business_requests(account_id=user.id))
+                  business_reqs=trust.business_requests(account_id=user.id), shop=shops.shop(user.id),
+                  shop_limit=settings.shop_daily_publications, base_limit=settings.daily_publications,
+                  shop_price=settings.price_shop_month)
 
 
 @router.post("/profile/bulk")
@@ -1206,8 +1248,68 @@ def test_checkout_answer(request: Request, payment_id: str, answer: str = Form(.
 # ---------- public profile, deals, reviews ----------
 
 @router.get("/user/{account_id}", response_class=HTMLResponse)
-def user_page(request: Request, account_id: str):
-    return render(request, "user.html", p=rep.profile(account_id), negative=rep.NEGATIVE)
+def user_page(request: Request, account_id: str, q: str = ""):
+    from ..modules import shops
+
+    p = rep.profile(account_id)
+    user = user_of(request)
+    shop = shops.shop(account_id) if p.seller_type == "business" else None
+    active = p.active
+    if q.strip():  # search within the shop
+        from ..core import search_index
+
+        active = search_index.match(active, q)
+    return render(request, "user.html", p=p, negative=rep.NEGATIVE, shop=shop, active=active, q=q,
+                  following=bool(user and shop and shops.is_following(user.id, account_id)))
+
+
+@router.get("/shop/{account_id}")
+def shop_alias(account_id: str):
+    return RedirectResponse(f"/user/{account_id}", status_code=301)
+
+
+@router.post("/user/{account_id}/follow")
+def user_follow(request: Request, account_id: str, on: str = Form("1")):
+    from ..modules import shops
+
+    user = _need_user(request, f"/user/{account_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        shops.follow(user, account_id, on == "1")
+    except HTTPException as exc:
+        return RedirectResponse(f"/user/{account_id}?err={quote(str(exc.detail))}", status_code=303)
+    return RedirectResponse(f"/user/{account_id}", status_code=303)
+
+
+@router.post("/profile/shop")
+def profile_shop(request: Request, name: str = Form(""), about: str = Form(""), hours: str = Form("")):
+    from ..modules import shops
+
+    user = _need_user(request, "/profile")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        shops.save(user, shops.ShopIn(name=name[:80], about=about[:1500], hours=hours[:80]))
+    except (HTTPException, ValidationError) as exc:
+        detail = exc.detail if isinstance(exc, HTTPException) else "Проверьте поля"
+        return RedirectResponse(f"/profile?serr={quote(str(detail))}#shop", status_code=303)
+    return RedirectResponse("/profile?sdone=1#shop", status_code=303)
+
+
+@router.get("/profile/shop/stats.csv")
+def profile_shop_csv(request: Request):
+    from ..modules import shops
+
+    user = _need_user(request, "/profile")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        body = shops.stats_csv(user)
+    except HTTPException as exc:
+        return RedirectResponse(f"/profile?serr={quote(str(exc.detail))}#shop", status_code=303)
+    return Response("\ufeff" + body, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="sauda-stats.csv"'})
 
 
 @router.post("/listing/{listing_id}/deal")

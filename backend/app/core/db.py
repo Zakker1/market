@@ -207,6 +207,8 @@ class ListingRow(Base):
         back_populates="listing", order_by="PriceHistoryRow.id", cascade="all, delete-orphan", lazy="selectin")
     photos: Mapped[list[PhotoRow]] = relationship(
         order_by="PhotoRow.position", cascade="all, delete-orphan", lazy="selectin")
+    items: Mapped[list[ListingItemRow]] = relationship(
+        order_by="ListingItemRow.position", cascade="all, delete-orphan", lazy="selectin")
 
 
 class PriceHistoryRow(Base):
@@ -218,6 +220,18 @@ class PriceHistoryRow(Base):
     price: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     changed_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
     listing: Mapped[ListingRow] = relationship(back_populates="price_history")
+
+
+class ListingItemRow(Base):
+    """ADV-008: a position of a multi-listing with its own status; the listing itself is closed separately."""
+
+    __tablename__ = "listing_items"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    listing_id: Mapped[str] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    price: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+    status: Mapped[str] = mapped_column(String(10), default="available")
+    position: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class PhotoRow(Base):
@@ -343,6 +357,25 @@ class NotificationRow(Base):
     dedup_key: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow, index=True)
     read_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+
+
+class ShopRow(Base):
+    """Shop page of a business seller and its paid subscription (modules/shops.py). Not used by the search."""
+
+    __tablename__ = "shops"
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), default="")
+    about: Mapped[str] = mapped_column(Text, default="")
+    hours: Mapped[str] = mapped_column(String(80), default="")
+    until: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+
+
+class ShopFollowRow(Base):
+    __tablename__ = "shop_follows"
+    account_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    shop_id: Mapped[str] = mapped_column(String(36), primary_key=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
 
 class WebPushRow(Base):

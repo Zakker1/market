@@ -193,3 +193,59 @@ def test_notifications_go_to_telegram_and_browser_and_weekly_digest(monkeypatch)
     r = client.post("/push/subscribe", json={"endpoint": "http://evil", "keys": {"p256dh": "a", "auth": "b"}},
                     cookies={"sauda_session": tok})
     assert r.status_code in (401, 422)
+
+
+def test_shop_page_follow_and_subscription_do_not_touch_ranking(monkeypatch):
+    from app.core import notify, repo
+    from app.core.config import settings
+    from app.modules import payments, shops
+
+    sp, bp = _phone(), _phone()
+    shop_tok, buyer_tok = login_as(sp), login_as(bp)
+    hs, hb = {"Authorization": f"Bearer {shop_tok}"}, {"Authorization": f"Bearer {buyer_tok}"}
+    shop_id, buyer_id = repo.account_by_phone(sp).id, repo.account_by_phone(bp).id
+    assert client.put(f"{API}/shops/me", headers=hs, json={"name": "Техно"}).status_code == 409  # private seller
+    assert client.patch(f"{API}/profile/me", headers=hs, json={"seller_type": "business"}).status_code == 200
+    r = client.put(f"{API}/shops/me", headers=hs, json={"name": "ТехноМир", "about": "Ноутбуки с гарантией", "hours": "10–19"})
+    assert r.status_code == 200 and r.json()["name"] == "ТехноМир"
+    assert client.put(f"{API}/shops/{shop_id}/follow", headers=hb).json() == {"following": True}
+    item = _post(shop_tok, title=f"Ноутбук Lenovo {uuid.uuid4().hex[:4]}", price=250000)
+    assert any("ТехноМир" in n.title for n in notify.list_for(buyer_id))
+    page = client.get(f"/user/{shop_id}").text
+    assert "ТехноМир" in page and "Ноутбуки с гарантией" in page and "Подписчиков" in page
+
+    assert client.get(f"{API}/shops/me/stats.csv", headers=hs).status_code == 402
+    monkeypatch.setattr(settings, "price_shop_month", 5000)
+    pay = client.post(f"{API}/payments", headers=hs, json={"plan": "shop_month", "idempotency_key": uuid.uuid4().hex})
+    assert pay.status_code == 201
+    payments.confirm(pay.json()["id"], True, source="test")
+    assert shops.subscribed(shop_id) and shops.daily_limit(shop_id) == settings.shop_daily_publications
+    csv_text = client.get(f"{API}/shops/me/stats.csv", headers=hs).text
+    assert item["id"] in csv_text
+
+    import inspect
+
+    from app.modules import ranking, search
+    assert "shop" not in inspect.getsource(search) and "shop" not in inspect.getsource(ranking)
+
+
+def test_multi_listing_positions_have_their_own_status():
+    tok = login_as(_phone())
+    h = {"Authorization": f"Bearer {tok}"}
+    x = _post(tok, title=f"Распродажа телефонов {uuid.uuid4().hex[:4]}", price=100000,
+              items=[{"title": "iPhone 12", "price": 180000}, {"title": "iPhone 13"}, {"title": "Galaxy S21"}])
+    assert [i["status"] for i in x["items"]] == ["available"] * 3
+    ids = [i["id"] for i in x["items"]]
+    r = client.patch(f"{API}/listings/{x['id']}/items/{ids[0]}", headers=h, json={"status": "sold"})
+    assert r.status_code == 200 and r.json()["items"][0]["status"] == "sold"
+    r = client.post(f"{API}/listings/{x['id']}/items/status", headers=h, json={"ids": ids[1:], "status": "reserved"})
+    assert [i["status"] for i in r.json()["items"]] == ["sold", "reserved", "reserved"]
+    assert r.json()["status"] == "active"  # the listing is closed separately
+    other = login_as(_phone())
+    assert client.patch(f"{API}/listings/{x['id']}/items/{ids[0]}", headers={"Authorization": f"Bearer {other}"},
+                        json={"status": "available"}).status_code == 403
+    page = client.get(f"/listing/{x['id']}").text
+    assert "0 из 3" in page and "Зарезервировано" in page
+
+    from app.web.routes import parse_positions
+    assert parse_positions("Кресло — 25 000 ₸\n- Стол\n") == [{"title": "Кресло", "price": 25000}, {"title": "Стол", "price": None}]

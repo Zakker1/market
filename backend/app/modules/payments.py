@@ -28,11 +28,12 @@ from .auth import current_account
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
-PLANS = {"day": ("Доступ на 24 часа", timedelta(hours=24)), "month": ("Доступ на 30 дней", timedelta(days=30))}
+PLANS = {"day": ("Доступ на 24 часа", timedelta(hours=24)), "month": ("Доступ на 30 дней", timedelta(days=30)),
+         "shop_month": ("Подписка магазина на 30 дней", timedelta(days=30))}
 
 
 def price_of(plan: str) -> int:
-    return {"day": settings.price_day, "month": settings.price_month}[plan]
+    return {"day": settings.price_day, "month": settings.price_month, "shop_month": settings.price_shop_month}[plan]
 
 
 def plans() -> list[dict]:
@@ -108,7 +109,7 @@ class PaymentOut(BaseModel):
 
 
 class CreateIn(BaseModel):
-    plan: str = Field(pattern="^(day|month)$")
+    plan: str = Field(pattern="^(day|month|shop_month)$")
     idempotency_key: str = Field(min_length=8, max_length=64)
 
 
@@ -154,11 +155,16 @@ def confirm(payment_id: str, ok: bool, provider_ref: str = "", source: str = "we
             row.status = "failed"
             _event(s, row.id, "failed", {"source": source, "ref": provider_ref})
             return _out(row)
-        acc = s.get(AccountRow, row.account_id, with_for_update=True)
-        start = max(now, acc.access_until) if acc.access_until else now
         row.status, row.paid_at, row.provider_ref = "paid", now, provider_ref
-        row.period_start, row.period_end = start, start + PLANS[row.plan][1]
-        acc.access_until = row.period_end
+        if row.plan == "shop_month":  # tools for a shop; nothing here changes the search
+            from .shops import extend
+
+            row.period_start, row.period_end = extend(s, row.account_id, PLANS[row.plan][1].days)
+        else:
+            acc = s.get(AccountRow, row.account_id, with_for_update=True)
+            start = max(now, acc.access_until) if acc.access_until else now
+            row.period_start, row.period_end = start, start + PLANS[row.plan][1]
+            acc.access_until = row.period_end
         _event(s, row.id, "paid", {"source": source, "ref": provider_ref, "until": row.period_end.isoformat()})
         out, account_id = _out(row), row.account_id
     notify.notify(account_id, "listing", "Оплата прошла, доступ включён",

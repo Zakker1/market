@@ -25,6 +25,7 @@ from .db import (
     DailyActiveRow,
     FavoriteRow,
     ListingEventRow,
+    ListingItemRow,
     ListingRow,
     MessageRow,
     ModerationCaseRow,
@@ -48,6 +49,7 @@ from .models import (
     Favorite,
     Listing,
     ListingEvent,
+    ListingItem,
     ListingStatus,
     ModerationCase,
     Photo,
@@ -176,13 +178,16 @@ def _to_model(r: ListingRow) -> Listing:
         confirmed_at=r.confirmed_at, stale_stage=r.stale_stage or 0,
         photos=[Photo(id=p.id, url=media.storage.url(p.key), thumb_url=media.storage.url(p.thumb_key))
                 for p in r.photos],
+        items=[ListingItem(id=i.id, title=i.title, price=i.price, status=i.status) for i in r.items],
     )
 
 
 def _to_row(x: Listing) -> ListingRow:
-    data = x.model_dump(exclude={"price_history", "photos"})
+    data = x.model_dump(exclude={"price_history", "photos", "items"})
     data = {k: (v.value if hasattr(v, "value") else v) for k, v in data.items()}
     row = ListingRow(**data)
+    row.items = [ListingItemRow(title=i.title, price=i.price, status=i.status.value, position=n)
+                 for n, i in enumerate(x.items)]
     row.price_history = [PriceHistoryRow(price=p.price, changed_at=p.changed_at) for p in x.price_history]
     return row
 
@@ -232,11 +237,15 @@ def listing_by_id(listing_id: str) -> Listing | None:
 
 def add_listing(x: Listing, actor_id: str | None = None, event: str = "created") -> Listing:
     with SessionLocal.begin() as s:
-        s.add(_to_row(x))
+        row = _to_row(x)
+        s.add(row)
         s.flush()
         s.add(ListingEventRow(listing_id=x.id, actor_id=actor_id, kind=event,
                               data={"from": x.copied_from} if x.copied_from else {}))
-    return x
+        if not x.items:
+            return x
+        return x.model_copy(update={"items": [ListingItem(id=i.id, title=i.title, price=i.price, status=i.status)
+                                              for i in row.items]})
 
 
 def set_price(listing_id: str, price: Decimal, actor_id: str | None = None) -> Listing:
@@ -312,6 +321,39 @@ def add_photo(listing_id: str, key: str, thumb_key: str, actor_id: str | None = 
         r = s.get(ListingRow, listing_id)
         r.photos.append(PhotoRow(key=key, thumb_key=thumb_key, position=len(r.photos), phash=phash))
         s.add(ListingEventRow(listing_id=listing_id, actor_id=actor_id, kind="photo_added", data={"key": key}))
+        s.flush()
+        return _to_model(r)
+
+
+def set_items(listing_id: str, items: list, actor_id: str | None) -> Listing:
+    """Replace the positions; ids that are kept keep their status unless a new one is given."""
+    with SessionLocal.begin() as s:
+        r = s.get(ListingRow, listing_id)
+        old = {i.id: i for i in r.items}
+        keep = []
+        for n, it in enumerate(items):
+            row = old.pop(it.id, None) if it.id else None
+            if row is None:
+                row = ListingItemRow(listing_id=listing_id)
+            row.title, row.price, row.status, row.position = it.title, it.price, it.status.value, n
+            keep.append(row)
+        r.items = keep
+        r.updated_at = utcnow()
+        s.add(ListingEventRow(listing_id=listing_id, actor_id=actor_id, kind="items", data={"count": len(keep)}))
+        s.flush()
+        return _to_model(r)
+
+
+def set_item_status(listing_id: str, item_id: int, status: str, actor_id: str | None) -> Listing | None:
+    with SessionLocal.begin() as s:
+        r = s.get(ListingRow, listing_id)
+        row = next((i for i in r.items if i.id == item_id), None)
+        if row is None:
+            return None
+        before, row.status = row.status, status
+        r.updated_at = utcnow()
+        s.add(ListingEventRow(listing_id=listing_id, actor_id=actor_id, kind="item_status",
+                              data={"item": row.title, "from": before, "to": status}))
         s.flush()
         return _to_model(r)
 
