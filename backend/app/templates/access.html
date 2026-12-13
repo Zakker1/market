@@ -43,7 +43,7 @@
         <tr>
           <td>{{ p.created_at|local }}</td><td>{{ p.name|t }}{% if p.period_end %}<br><span class="muted small">{{ _("до") }} {{ p.period_end|local }}</span>{% endif %}</td>
           <td>{{ p.amount }} ₸</td>
-          <td>{{ {"pending": _("ожидает оплаты"), "paid": _("оплачен"), "failed": _("не прошёл"), "refunded": _("возвращён")}[p.status] }}{% if p.status == "pending" and p.checkout_url %} · <a href="{{ p.checkout_url }}">{{ _("оплатить") }}</a>{% endif %}</td>
+          <td>{{ {"pending": _("ожидает оплаты"), "paid": _("оплачен"), "failed": _("не прошёл"), "refunded": _("возвращён")}[p.status] }}{% if p.status in ("paid", "refunded") %} · <a href="/access/receipt/{{ p.id }}">{{ _("Квитанция") }}</a>{% endif %}{% if p.status == "pending" and p.checkout_url %} · <a href="{{ p.checkout_url }}">{{ _("оплатить") }}</a>{% endif %}</td>
         </tr>
       {% else %}
         <tr><td colspan="4" class="muted">{{ _("Платежей пока нет") }}</td></tr>

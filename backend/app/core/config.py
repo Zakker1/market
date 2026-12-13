@@ -7,6 +7,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_prefix="SAUDA_", extra="ignore")
 
     app_name: str = "Sauda"
+    # PAY-002: who receives payments for access, printed on receipts (filled in once the company is registered)
+    operator_name: str = ""
+    operator_bin: str = ""
+    operator_address: str = ""
     environment: str = "development"
     api_prefix: str = "/api/v1"
     # In development the SMS provider is not connected: every code is accepted if it equals this value.

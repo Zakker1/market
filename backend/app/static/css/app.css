@@ -1377,3 +1377,25 @@ main > .wrap > .section__head:first-child { margin-top: 24px; }
 /* Price comparison: a label at the very edge stays inside the card */
 .market b.is-left span { left: -2px; transform: none; }
 .market b.is-right span { left: auto; right: -2px; transform: none; }
+/* BOT-004: how many units the batch takes from this seller */
+.mitem__take { margin-left: auto; flex: none; padding: 4px 10px; border-radius: 999px; background: var(--card); color: var(--sky); font-size: 12px; font-style: normal; font-weight: 700; white-space: nowrap; }
+/* PAY-002: receipt */
+.receipt { padding-top: 24px; padding-bottom: 40px; }
+.receipt__card { display: grid; gap: 14px; }
+.receipt__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.receipt__head h1 { font-size: 24px; margin: 0 0 4px; }
+.receipt__head p { margin: 0; font-size: 13px; word-break: break-all; }
+.receipt__status { padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: #e3f6ee; color: #0d7a50; }
+.receipt__status--refunded { background: #fff3d6; color: #8a5a00; }
+.receipt__list { display: grid; margin: 0; }
+.receipt__list > div { display: grid; grid-template-columns: minmax(110px, 38%) minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.receipt__list dt { color: var(--muted); }
+.receipt__list dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.receipt__sum dd { font-size: 20px; font-weight: 800; }
+.receipt__note { padding: 10px 12px; border-radius: 12px; background: var(--bg); }
+.receipt__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media print {
+  .page-receipt .top, .page-receipt .foot, .page-receipt .tabbar, .page-receipt .crumbs, .page-receipt .receipt__actions, .page-receipt .totop { display: none !important; }
+  .page-receipt { padding: 0 !important; background: #fff; }
+  .page-receipt .receipt__card { box-shadow: none; }
+}

@@ -1746,6 +1746,20 @@
             "title": "Reason",
             "type": "string"
           },
+          "sellers": {
+            "description": "How many different sellers the match is spread over (BOT-004).",
+            "readOnly": true,
+            "title": "Sellers",
+            "type": "integer"
+          },
+          "take": {
+            "description": "BOT-004: units taken from each listing, in the same order",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Take",
+            "type": "array"
+          },
           "total_price": {
             "title": "Total Price",
             "type": "string"
@@ -1756,6 +1770,12 @@
           },
           "type": {
             "$ref": "#/components/schemas/MatchType"
+          },
+          "unit_price": {
+            "description": "Average price of one unit in this match (only listing prices are used).",
+            "readOnly": true,
+            "title": "Unit Price",
+            "type": "string"
           }
         },
         "required": [
@@ -1764,7 +1784,9 @@
           "total_quantity",
           "total_price",
           "reason",
-          "confidence"
+          "confidence",
+          "unit_price",
+          "sellers"
         ],
         "title": "Match",
         "type": "object"
@@ -2046,8 +2068,30 @@
             ],
             "title": "Period End"
           },
+          "period_start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
           "plan": {
             "title": "Plan",
+            "type": "string"
+          },
+          "provider": {
+            "default": "",
+            "title": "Provider",
+            "type": "string"
+          },
+          "provider_ref": {
+            "default": "",
+            "title": "Provider Ref",
             "type": "string"
           },
           "status": {
@@ -2398,6 +2442,44 @@
           }
         },
         "title": "ReadIn",
+        "type": "object"
+      },
+      "ReceiptOut": {
+        "description": "PAY-002: a receipt for a paid (or refunded) payment. The fiscal check, where the law needs one, comes from the\npayment provider.",
+        "properties": {
+          "operator_address": {
+            "title": "Operator Address",
+            "type": "string"
+          },
+          "operator_bin": {
+            "title": "Operator Bin",
+            "type": "string"
+          },
+          "operator_name": {
+            "title": "Operator Name",
+            "type": "string"
+          },
+          "payer": {
+            "title": "Payer",
+            "type": "string"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/PaymentOut"
+          },
+          "provider_label": {
+            "title": "Provider Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payment",
+          "payer",
+          "operator_name",
+          "operator_bin",
+          "operator_address",
+          "provider_label"
+        ],
+        "title": "ReceiptOut",
         "type": "object"
       },
       "ReplyIn": {
@@ -7942,6 +8024,59 @@
           }
         },
         "summary": "Webhook",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/payments/{payment_id}/receipt": {
+      "get": {
+        "description": "PAY-002: receipt of a paid payment; 409 while the payment is not paid yet.",
+        "operationId": "get_receipt_api_v1_payments__payment_id__receipt_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "title": "Payment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Receipt",
         "tags": [
           "payments"
         ]

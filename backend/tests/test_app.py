@@ -68,8 +68,15 @@ def test_bot_parses_russian_and_kazakh():
 
 def test_bot_aggregate_match():
     p = parse_request("Куплю 13 ноутбуков ThinkPad до 2,5 млн")
-    types = [m.type for m in find_matches(p)]
-    assert MatchType.aggregate in types
+    matches = find_matches(p)
+    assert MatchType.aggregate in [m.type for m in matches]
+    batch = next(m for m in matches if m.type == MatchType.aggregate)
+    # BOT-004: units per seller add up to the request, the total is built only from listing prices
+    assert len(batch.take) == len(batch.listings) and sum(batch.take) == batch.total_quantity == 13
+    assert all(0 < n <= x.quantity for n, x in zip(batch.take, batch.listings, strict=True))
+    assert batch.total_price == sum(x.price * n for n, x in zip(batch.take, batch.listings, strict=True))
+    assert batch.model_dump()["unit_price"] == round(batch.total_price / 13)
+    assert batch.model_dump()["sellers"] == len({x.owner_id or x.seller_name for x in batch.listings}) >= 2
 
 
 def test_bot_full_match():
@@ -776,11 +783,21 @@ def test_paywall_and_payment_flow(monkeypatch):
         until2 = client.get(f"{API}/payments/access", headers=me).json()["until"]
         assert until2 > access["until"]  # the second period starts where the first ends
         assert "Мои платежи" in client.get("/access").text
+        # PAY-002: a receipt for a paid payment, none for an unpaid one, never for someone else
+        rec = client.get(f"{API}/payments/{p1['id']}/receipt", headers=me).json()
+        assert rec["payment"]["amount"] == 50 and rec["payment"]["provider_ref"] == "T1" and "+7701" in rec["payer"]
+        assert "0000070" not in rec["payer"]
+        page = client.get(f"/access/receipt/{p1['id']}")
+        assert page.status_code == 200 and "Квитанция об оплате" in page.text and "T1" in page.text
+        assert f"/access/receipt/{p1['id']}" in client.get("/access").text
+        p4 = client.post(f"{API}/payments", json={"plan": "day", "idempotency_key": "k-day-00000004"}, headers=me).json()
+        assert client.get(f"{API}/payments/{p4['id']}/receipt", headers=me).status_code == 409
     finally:
         client.cookies.clear()
     other = _auth(login_as("+77010000071"))
     p3 = client.post(f"{API}/payments", json={"plan": "day", "idempotency_key": "k-day-00000002"}, headers=other)
     assert p3.status_code == 409  # someone else's key
+    assert client.get(f"{API}/payments/{p1['id']}/receipt", headers=other).status_code == 404
 
 
 def test_web_bot_paywall(monkeypatch):

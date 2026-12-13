@@ -106,11 +106,14 @@ class Match {
         totalQuantity = j['total_quantity'],
         totalPrice = _num(j['total_price']),
         reason = j['reason'],
-        confidence = _num(j['confidence']).toDouble();
+        confidence = _num(j['confidence']).toDouble(),
+        take = [for (final n in (j['take'] as List? ?? const [])) n as int],
+        unitPrice = _num(j['unit_price'] ?? 0);
   final String type, reason;
   final List<Listing> listings;
   final int totalQuantity;
-  final num totalPrice;
+  final num totalPrice, unitPrice;
+  final List<int> take;
   final double confidence;
 }
 

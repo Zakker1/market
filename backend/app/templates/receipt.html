@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Квитанция") }} · {{ app_name }}{% endblock %}
+{% block body_class %}page-receipt{% endblock %}
+{% block content %}
+<div class="wrap wrap--narrow receipt">
+  <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/access">{{ _("Доступ и платежи") }}</a><span>/</span><span>{{ _("Квитанция") }}</span></nav>
+  <article class="panel receipt__card">
+    <header class="receipt__head">
+      <div><h1>{{ _("Квитанция об оплате") }}</h1><p class="muted">№ {{ r.payment.id }}</p></div>
+      <span class="receipt__status receipt__status--{{ r.payment.status }}">{{ {"paid": _("оплачен"), "refunded": _("возвращён")}[r.payment.status] }}</span>
+    </header>
+    <dl class="receipt__list">
+      <div><dt>{{ _("Получатель") }}</dt><dd>{{ r.operator_name or app_name }}{% if r.operator_bin %}<br><span class="muted small">{{ _("БИН") }} {{ r.operator_bin }}</span>{% endif %}{% if r.operator_address %}<br><span class="muted small">{{ r.operator_address }}</span>{% endif %}</dd></div>
+      <div><dt>{{ _("Плательщик") }}</dt><dd>{{ r.payer }}</dd></div>
+      <div><dt>{{ _("Услуга") }}</dt><dd>{{ r.payment.name|t }}</dd></div>
+      {% if r.payment.period_start and r.payment.period_end %}<div><dt>{{ _("Период") }}</dt><dd>{{ r.payment.period_start|local }} — {{ r.payment.period_end|local }}</dd></div>{% endif %}
+      <div><dt>{{ _("Дата оплаты") }}</dt><dd>{{ r.payment.paid_at|local }}</dd></div>
+      <div><dt>{{ _("Способ") }}</dt><dd>{{ r.provider_label|t }}{% if r.payment.provider_ref %}<br><span class="muted small">{{ _("Номер у провайдера") }}: {{ r.payment.provider_ref }}</span>{% endif %}</dd></div>
+      <div class="receipt__sum"><dt>{{ _("Сумма") }}</dt><dd>{{ r.payment.amount|money if r.payment.amount else "0 ₸" }}</dd></div>
+    </dl>
+    <p class="muted small">{{ _("Оплата за цифровую услугу площадки. Деньги за товары площадка не принимает. Фискальный чек присылает платёжный провайдер, если он обязателен по закону.") }}</p>
+    {% if not r.operator_bin %}<p class="small receipt__note">{{ _("Реквизиты оператора будут указаны после регистрации юридического лица.") }}</p>{% endif %}
+    <div class="receipt__actions"><button class="btn btn--soft" type="button" data-print>{{ icon("check") }} {{ _("Распечатать или сохранить в PDF") }}</button><a class="btn btn--soft" href="/access">{{ _("К платежам") }}</a></div>
+  </article>
+</div>
+{% endblock %}

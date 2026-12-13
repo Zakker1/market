@@ -54,22 +54,23 @@ def find_matches(p: SearchTaskParams) -> list[Match]:
     for x, s in relevant:
         total = x.price * p.quantity
         if x.quantity >= p.quantity and fits(total):
-            matches.append(Match(type=MatchType.full, listings=[x], total_quantity=p.quantity,
+            matches.append(Match(type=MatchType.full, listings=[x], total_quantity=p.quantity, take=[p.quantity],
                                  total_price=total, confidence=round(0.6 + 0.4 * s, 2),
                                  reason="Все указанные критерии совпадают"))
             used.add(x.id)
 
     if p.quantity > 1 and not matches:
-        batch, have, total = [], 0, Decimal(0)
+        batch, takes, have, total = [], [], 0, Decimal(0)
         for x, _ in sorted(relevant, key=lambda t: t[0].price):
             take = min(x.quantity, p.quantity - have)
             batch.append(x)
+            takes.append(take)
             have += take
             total += x.price * take
             if have >= p.quantity:
                 break
         if len(batch) > 1 and have >= p.quantity and fits(total):
-            matches.append(Match(type=MatchType.aggregate, listings=batch, total_quantity=have,
+            matches.append(Match(type=MatchType.aggregate, listings=batch, total_quantity=have, take=takes,
                                  total_price=total, confidence=0.7,
                                  reason=f"Партия собрана из {len(batch)} объявлений"))
             used.update(x.id for x in batch)
@@ -88,6 +89,7 @@ def find_matches(p: SearchTaskParams) -> list[Match]:
         if kind == MatchType.undetermined:
             reason = "Недостаточно данных для точной оценки"
         matches.append(Match(type=kind, listings=[x], total_quantity=min(x.quantity, p.quantity),
+                             take=[min(x.quantity, p.quantity)],
                              total_price=x.price * min(x.quantity, p.quantity),
                              confidence=round(0.3 + 0.4 * s, 2), reason=reason))
     order = [MatchType.full, MatchType.aggregate, MatchType.partial, MatchType.undetermined]

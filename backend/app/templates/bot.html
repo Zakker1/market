@@ -64,11 +64,12 @@
         <a href="/listing/{{ x.id }}" class="mitem">
           {{ thumb(x) }}
           <div><b>{{ x.title }}</b><span>{{ x.city|t }} · {{ x.quantity }} {{ _("шт. ·") }} {{ x.price|money }}{% if x.quantity > 1 %} {{ _("за шт.") }}{% endif %}</span></div>
+          {% if m.listings|length > 1 and m.take %}<em class="mitem__take">{{ _("берём") }} {{ m.take[loop.index0] }} {{ _("шт.") }}</em>{% endif %}
         </a>
         {% endfor %}
       </div>
       <footer class="match__foot">
-        <span>{{ m.total_quantity }} {{ _("шт.") }}</span><b>{{ _("Итого") }} {{ m.total_price|money }}</b>
+        <span>{{ m.total_quantity }} {{ _("шт.") }}{% if m.total_quantity > 1 %} · {{ _("в среднем") }} {{ m.unit_price|money }} {{ _("за шт.") }}{% endif %}{% if m.listings|length > 1 %} · {{ _("продавцов:") }} {{ m.sellers }}{% endif %}</span><b>{{ _("Итого") }} {{ m.total_price|money }}</b>
       </footer>
     </article>
     {% endfor %}

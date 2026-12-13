@@ -220,7 +220,7 @@ class _MatchCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(m.reason, style: const TextStyle(color: AppColors.muted)),
           const SizedBox(height: 10),
-          for (final x in m.listings)
+          for (final (i, x) in m.listings.indexed)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Material(
@@ -239,6 +239,9 @@ class _MatchCard extends StatelessWidget {
                           Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
                           Text('${x.city} · ${x.quantity} ${tr('шт.')} · ${money(x.price)}${x.quantity > 1 ? tr(' за шт.') : ''}',
                               style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                          if (m.listings.length > 1 && i < m.take.length)
+                            Text('${tr('берём')} ${m.take[i]} ${tr('шт.')}',
+                                style: const TextStyle(color: AppColors.sky, fontSize: 12, fontWeight: FontWeight.w700)),
                         ]),
                       ),
                     ]),
@@ -248,8 +251,11 @@ class _MatchCard extends StatelessWidget {
             ),
           const Divider(color: AppColors.line),
           Row(children: [
-            Text('${m.totalQuantity} ${tr('шт.')}', style: const TextStyle(color: AppColors.muted)),
-            const Spacer(),
+            Expanded(
+              child: Text(
+                  '${m.totalQuantity} ${tr('шт.')}${m.totalQuantity > 1 ? ' · ${tr('в среднем')} ${money(m.unitPrice)}${tr(' за шт.')}' : ''}',
+                  style: const TextStyle(color: AppColors.muted)),
+            ),
             Text('${tr('Итого')} ${money(m.totalPrice)}', style: const TextStyle(fontWeight: FontWeight.w800)),
           ]),
         ]),

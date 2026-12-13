@@ -8,7 +8,7 @@ from datetime import datetime
 from decimal import Decimal
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 
 class Direction(str, Enum):
@@ -162,6 +162,19 @@ class Match(BaseModel):
     total_price: Decimal
     reason: str
     confidence: float
+    take: list[int] = Field(default_factory=list, description="BOT-004: units taken from each listing, in the same order")
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def unit_price(self) -> Decimal:
+        """Average price of one unit in this match (only listing prices are used)."""
+        return (self.total_price / self.total_quantity).quantize(Decimal(1)) if self.total_quantity else Decimal(0)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def sellers(self) -> int:
+        """How many different sellers the match is spread over (BOT-004)."""
+        return len({x.owner_id or x.seller_name for x in self.listings})
 
 
 class ModerationCase(BaseModel):

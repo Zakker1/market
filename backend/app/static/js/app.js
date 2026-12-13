@@ -778,6 +778,11 @@
     }
   }
 
+  /* Receipt: print or save as PDF */
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-print]")) window.print();
+  });
+
   function setFav(b, on, onText, offText) {
     b.classList.toggle("is-on", on);
     b.setAttribute("aria-pressed", on ? "true" : "false");

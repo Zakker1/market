@@ -104,8 +104,23 @@ class PaymentOut(BaseModel):
     status: str
     created_at: datetime
     paid_at: datetime | None = None
+    period_start: datetime | None = None
     period_end: datetime | None = None
     checkout_url: str = ""
+    provider: str = ""
+    provider_ref: str = ""
+
+
+class ReceiptOut(BaseModel):
+    """PAY-002: a receipt for a paid (or refunded) payment. The fiscal check, where the law needs one, comes from the
+    payment provider."""
+
+    payment: PaymentOut
+    payer: str
+    operator_name: str
+    operator_bin: str
+    operator_address: str
+    provider_label: str
 
 
 class CreateIn(BaseModel):
@@ -115,8 +130,9 @@ class CreateIn(BaseModel):
 
 def _out(r: PaymentRow, url: str = "") -> PaymentOut:
     return PaymentOut(id=r.id, plan=r.plan, name=PLANS[r.plan][0], amount=r.amount, currency=r.currency,
-                      status=r.status, created_at=r.created_at, paid_at=r.paid_at, period_end=r.period_end,
-                      checkout_url=url if r.status == "pending" else "")
+                      status=r.status, created_at=r.created_at, paid_at=r.paid_at, period_start=r.period_start,
+                      period_end=r.period_end, checkout_url=url if r.status == "pending" else "", provider=r.provider,
+                      provider_ref=r.provider_ref)
 
 
 def _event(s, payment_id: str, kind: str, data: dict | None = None) -> None:
@@ -188,6 +204,21 @@ def payment_of(payment_id: str, account_id: str) -> PaymentOut:
         return _out(row, f"/pay/test/{row.id}")
 
 
+PROVIDER_LABELS = {"test": "Тестовая оплата", "kaspi": "Kaspi Pay", "card": "Банковская карта"}
+
+
+def receipt(payment_id: str, account: Account) -> ReceiptOut:
+    out = payment_of(payment_id, account.id)
+    if out.status not in ("paid", "refunded"):
+        raise HTTPException(409, "Квитанция появится после оплаты")
+    phone = account.phone
+    payer = f"{phone[:5]} ••• •• {phone[-2:]}" if len(phone) > 8 else phone
+    return ReceiptOut(payment=out, payer=(account.name + ", " if account.name else "") + payer,
+                      operator_name=settings.operator_name, operator_bin=settings.operator_bin,
+                      operator_address=settings.operator_address,
+                      provider_label=PROVIDER_LABELS.get(out.provider, out.provider))
+
+
 # ---------- API ----------
 
 @router.get("/plans")
@@ -220,6 +251,12 @@ class WebhookIn(BaseModel):
     payment_id: str
     status: str = Field(pattern="^(paid|failed)$")
     provider_ref: str = ""
+
+
+@router.get("/{payment_id}/receipt", response_model=ReceiptOut)
+def get_receipt(payment_id: str, account: Account = Depends(current_account)):
+    """PAY-002: receipt of a paid payment; 409 while the payment is not paid yet."""
+    return receipt(payment_id, account)
 
 
 @router.post("/webhook/{provider_name}")

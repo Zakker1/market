@@ -1307,6 +1307,20 @@ def access_page(request: Request):
                   until=pay.access_until(user.id), paywall=settings.paywall_enabled, payments=pay.history(user.id))
 
 
+@router.get("/access/receipt/{payment_id}", response_class=HTMLResponse)
+def receipt_page(request: Request, payment_id: str):
+    user = _need_user(request, "/access")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        r = pay.receipt(payment_id, user)
+    except HTTPException as exc:
+        if exc.status_code == 409:
+            return RedirectResponse(f"/access?err={quote(str(exc.detail))}", status_code=303)
+        raise
+    return render(request, "receipt.html", r=r)
+
+
 @router.post("/access")
 def access_buy(request: Request, plan: str = Form(...), key: str = Form(...)):
     user = _need_user(request, "/access")
