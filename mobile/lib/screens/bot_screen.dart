@@ -218,7 +218,7 @@ class _MatchCard extends StatelessWidget {
             Text('${(m.confidence * 100).round()}%', style: const TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
           ]),
           const SizedBox(height: 6),
-          Text(m.reason, style: const TextStyle(color: AppColors.muted)),
+          Text(reasonTr(m.reason), style: const TextStyle(color: AppColors.muted)),
           const SizedBox(height: 10),
           for (final (i, x) in m.listings.indexed)
             Padding(
