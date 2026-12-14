@@ -20,6 +20,9 @@ SEASON = ["Лето", "Демисезон", "Зима", "Всесезон"]
 AGE_KIDS = ["0–1 год", "1–3 года", "3–7 лет", "7–12 лет", "12+ лет"]
 MATERIAL_FURNITURE = ["ЛДСП", "МДФ", "Массив дерева", "Металл", "Стекло", "Другой"]
 
+# Free-text characteristics that hold a number: the catalogue filters them «from–to» (year, mileage, area, floor).
+NUMERIC = {"Год", "Пробег, км", "Площадь, м²", "Этаж", "Участок, соток", "Этажность"}
+
 # (slug, name, name_kk, icon, attributes); attributes: {name: options or None}; children follow their section.
 TREE: list[tuple[str, str, str, str, dict, list]] = [
     ("electronics", "Электроника", "Электроника", "cpu", {}, [

@@ -61,7 +61,7 @@
           data-t-original="{{ _("Показать оригинал") }}" data-t-done="{{ _("Переведено автоматически, возможны неточности.") }}" data-t-fail="{{ _("Перевод сейчас недоступен") }}">{{ _("Перевести на казахский") if translate_to == "kk" else _("Перевести на русский") }}</button>
           <span class="small muted" data-tr-note></span></p>{% endif %}
         <div class="detail__meta">
-          <span>{{ icon("pin") }} {{ listing.city|t }}{% if listing.district %}, {{ listing.district }}{% endif %}</span>
+          <span>{{ icon("pin") }} {{ listing.city|t }}{% if listing.district %}, {{ listing.district }}{% endif %}</span>{% if listing.delivery %}<span>{{ icon("truck") }} {{ _("Отправит в другой город") }}</span>{% endif %}
           <span>{{ listing.created_at|ago }}</span>
           <span>№ {{ listing.id }}</span>
         </div>

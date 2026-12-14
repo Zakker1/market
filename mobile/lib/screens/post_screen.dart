@@ -23,8 +23,14 @@ class _PostScreenState extends State<PostScreen> {
   final _desc = TextEditingController();
   final _exchange = TextEditingController();
   String _direction = 'sale', _condition = 'used';
-  String? _category, _city;
-  bool _busy = false;
+  String? _category, _city, _district;
+  bool _busy = false, _delivery = false;
+  final _attrs = <String, String>{}; // characteristics of the category: they become catalogue filters
+  Future<FilterSpec>? _spec;
+
+  void _refreshSpec() => _spec = _category == null && _city == null
+      ? null
+      : Api.instance.filterSpec(category: _category, city: _city);
   final _photos = <(String, Uint8List)>[];
   static const _maxPhotos = 10;
   late final Future<(List<Category>, List<String>)> _refs =
@@ -66,6 +72,9 @@ class _PostScreenState extends State<PostScreen> {
         'quantity': int.tryParse(_qty.text) ?? 1,
         'condition': _condition,
         'city': _city,
+        if (_district != null) 'district': _district,
+        'delivery': _delivery,
+        'attributes': {for (final e in _attrs.entries) if (e.value.trim().isNotEmpty) e.key: e.value.trim()},
         if (_direction == 'exchange') 'exchange_for': _exchange.text.trim(),
       });
       var result = listing;
@@ -131,16 +140,78 @@ class _PostScreenState extends State<PostScreen> {
               DropdownButtonFormField<String>(
                 initialValue: _category,
                 decoration: InputDecoration(labelText: tr('Категория')),
-                items: [for (final c in cats) DropdownMenuItem(value: c.slug, child: Text('${c.parent != null ? '— ' : ''}${c.name}'))],
-                onChanged: (v) => setState(() => _category = v),
+                isExpanded: true,
+                items: [
+                  for (final c in cats)
+                    DropdownMenuItem(
+                        value: c.slug,
+                        child: Text('${c.parent != null ? '— ' : ''}${appLang.value == 'kk' ? c.nameKk : c.name}',
+                            overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) => setState(() {
+                  _category = v;
+                  _attrs.clear();
+                  _refreshSpec();
+                }),
                 validator: (v) => v == null ? tr('Выберите категорию') : null,
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _city,
                 decoration: InputDecoration(labelText: tr('Город')),
-                items: [for (final c in cities) DropdownMenuItem(value: c, child: Text(c))],
-                onChanged: (v) => setState(() => _city = v),
+                items: [for (final c in cities) DropdownMenuItem(value: c, child: Text(tr(c)))],
+                onChanged: (v) => setState(() {
+                  _city = v;
+                  _district = null;
+                  _refreshSpec();
+                }),
+              ),
+              FutureBuilder<FilterSpec>(
+                future: _spec,
+                builder: (context, snap) {
+                  final sp = snap.data;
+                  if (sp == null) return const SizedBox.shrink();
+                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    if (sp.districts.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String?>(
+                        key: ValueKey('district-$_city'),
+                        initialValue: _district,
+                        decoration: InputDecoration(
+                            labelText: tr('Район'), helperText: tr('Необязательно; точный адрес не показываем никому')),
+                        items: [
+                          DropdownMenuItem(value: null, child: Text(tr('Не указан'))),
+                          for (final d in sp.districts) DropdownMenuItem(value: d.value, child: Text(d.label)),
+                        ],
+                        onChanged: (v) => setState(() => _district = v),
+                      ),
+                    ],
+                    for (final a in sp.attributes) ...[
+                      const SizedBox(height: 12),
+                      if (a.type == 'select')
+                        DropdownButtonFormField<String?>(
+                          key: ValueKey('attr-$_category-${a.name}'),
+                          initialValue: _attrs[a.name],
+                          isExpanded: true,
+                          decoration: InputDecoration(labelText: a.label),
+                          items: [
+                            DropdownMenuItem(value: null, child: Text(tr('Не указано'))),
+                            for (final o in a.options) DropdownMenuItem(value: o.value, child: Text(o.label)),
+                          ],
+                          onChanged: (v) => setState(() => v == null ? _attrs.remove(a.name) : _attrs[a.name] = v),
+                        )
+                      else
+                        TextFormField(
+                          key: ValueKey('attr-$_category-${a.name}'),
+                          initialValue: _attrs[a.name],
+                          maxLength: 80,
+                          keyboardType: a.type == 'range' ? TextInputType.number : TextInputType.text,
+                          decoration: InputDecoration(labelText: a.label, counterText: ''),
+                          onChanged: (v) => _attrs[a.name] = v,
+                        ),
+                    ],
+                  ]);
+                },
               ),
               const SizedBox(height: 12),
               Row(children: [
@@ -183,7 +254,13 @@ class _PostScreenState extends State<PostScreen> {
                 selected: {_condition},
                 onSelectionChanged: (s) => setState(() => _condition = s.first),
               ),
-              const SizedBox(height: 12),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Могу отправить в другой город')),
+                value: _delivery,
+                onChanged: (v) => setState(() => _delivery = v),
+              ),
+              const SizedBox(height: 4),
               TextFormField(
                 controller: _desc,
                 minLines: 4,

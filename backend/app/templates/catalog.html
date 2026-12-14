@@ -2,6 +2,7 @@
 {% from "partials/card.html" import icon, listing_card with context %}
 {% from "partials/forms.html" import category_options with context %}
 {% block title %}{{ current_category.name|t if current_category else _("Каталог") }} · {{ app_name }}{% endblock %}
+{% macro attr_hidden() %}{% for name, vs in chosen.items() %}{% for v in vs %}<input type="hidden" name="attr" value="{{ name }}:{{ v }}">{% endfor %}{% endfor %}{% for name, (lo, hi) in ranges_in.items() %}<input type="hidden" name="range" value="{{ name }}:{{ lo }}-{{ hi }}">{% endfor %}{% endmacro %}
 {% block content %}
 <div class="pagehead">
   <div class="wrap">
@@ -13,8 +14,8 @@
         <option value="">{{ _("Весь Казахстан") }}</option>
         {% for c in cities %}<option value="{{ c }}" {% if filters.city == c %}selected{% endif %}>{{ c|t }}</option>{% endfor %}
       </select>
-      {% for k in ("q", "category", "direction", "price_min", "price_max", "condition", "sort") %}{% if filters.get(k) %}<input type="hidden" name="{{ k }}" value="{{ filters[k] }}">{% endif %}{% endfor %}
-      {% for name, v in chosen.items() %}<input type="hidden" name="attr" value="{{ name }}:{{ v }}">{% endfor %}
+      {% for k in ("q", "category", "direction", "price_min", "price_max", "condition", "sort", "seller_type", "with_photo", "delivery", "posted") %}{% if filters.get(k) %}<input type="hidden" name="{{ k }}" value="{{ filters[k] }}">{% endif %}{% endfor %}
+      {{ attr_hidden() }}
       <noscript><button class="btn btn--soft">{{ _("Показать") }}</button></noscript>
     </form>
     <div class="dirtabs">
@@ -40,13 +41,29 @@
           {{ category_options(sections|selectattr("0.slug", "equalto", path[0].slug)|list if path else sections, filters.category, True) }}
         </select>
       </label>
-      {% for name, values in attr_filters %}
-      <label class="field"><span>{{ name|t }}</span>
-        <select name="attr">
-          <option value="">{{ _("Любой") }}</option>
-          {% for v in values %}<option value="{{ name }}:{{ v }}" {% if chosen.get(name) == v %}selected{% endif %}>{{ v|t }}</option>{% endfor %}
-        </select>
-      </label>
+      <div class="field"><span>{{ _("Цена, ₸") }}</span>
+        <div class="range"><input name="price_min" inputmode="numeric" placeholder="{{ _("от") }}" value="{{ filters.price_min }}"><input name="price_max" inputmode="numeric" placeholder="{{ _("до") }}" value="{{ filters.price_max }}"></div>
+      </div>
+      {% for f in attr_filters %}
+      {% if f.type == "select" %}
+      <fieldset class="field facet"><legend>{{ f.label }}</legend>
+        {% set picked = chosen.get(f.name, []) %}
+        <div class="facet__list">
+        {% for o in f.options %}
+          {% if loop.index == 7 %}<details class="facet__more"{% if picked|select("in", f.options[6:]|map(attribute="value")|list)|list %} open{% endif %}><summary>{{ _("Показать все") }} ({{ f.options|length }})</summary>{% endif %}
+          <label class="check"><input type="checkbox" name="attr" value="{{ f.name }}:{{ o.value }}" {% if o.value in picked %}checked{% endif %}> {{ o.label }}</label>
+          {% if loop.last and loop.index >= 7 %}</details>{% endif %}
+        {% endfor %}
+        </div>
+      </fieldset>
+      {% elif f.type == "range" %}
+      <div class="field"><span>{{ f.label }}</span>
+        {% set r = ranges_in.get(f.name, ("", "")) %}
+        <div class="range"><input name="rmin.{{ f.name }}" inputmode="numeric" placeholder="{{ _("от") }}" value="{{ r[0] }}" aria-label="{{ f.label }}, {{ _("от") }}"><input name="rmax.{{ f.name }}" inputmode="numeric" placeholder="{{ _("до") }}" value="{{ r[1] }}" aria-label="{{ f.label }}, {{ _("до") }}"></div>
+      </div>
+      {% else %}
+      <label class="field"><span>{{ f.label }}</span><input name="t.{{ f.name }}" value="{{ chosen.get(f.name, [""])[0] }}" maxlength="80"></label>
+      {% endif %}
       {% endfor %}
       <label class="field"><span>{{ _("Город") }}</span>
         <select name="city">
@@ -54,9 +71,14 @@
           {% for c in cities %}<option value="{{ c }}" {% if filters.city == c %}selected{% endif %}>{{ c|t }}</option>{% endfor %}
         </select>
       </label>
-      <div class="field"><span>{{ _("Цена, ₸") }}</span>
-        <div class="range"><input name="price_min" inputmode="numeric" placeholder="{{ _("от") }}" value="{{ filters.price_min }}"><input name="price_max" inputmode="numeric" placeholder="{{ _("до") }}" value="{{ filters.price_max }}"></div>
-      </div>
+      {% if spec.districts %}
+      <label class="field"><span>{{ _("Район") }}</span>
+        <select name="district">
+          <option value="">{{ _("Все районы") }}</option>
+          {% for o in spec.districts %}<option value="{{ o.value }}" {% if filters.district == o.value %}selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endif %}
       <fieldset class="field"><legend>{{ _("Состояние") }}</legend>
         <div class="seg">
           <label><input type="radio" name="condition" value="" {% if not filters.condition %}checked{% endif %}><span>{{ _("Любое") }}</span></label>
@@ -64,6 +86,23 @@
           <label><input type="radio" name="condition" value="used" {% if filters.condition == "used" %}checked{% endif %}><span>{{ _("Б/у") }}</span></label>
         </div>
       </fieldset>
+      <fieldset class="field"><legend>{{ _("Продавец") }}</legend>
+        <div class="seg">
+          <label><input type="radio" name="seller_type" value="" {% if not filters.seller_type %}checked{% endif %}><span>{{ _("Любой") }}</span></label>
+          <label><input type="radio" name="seller_type" value="private" {% if filters.seller_type == "private" %}checked{% endif %}><span>{{ _("Частный") }}</span></label>
+          <label><input type="radio" name="seller_type" value="business" {% if filters.seller_type == "business" %}checked{% endif %}><span>{{ _("Магазин") }}</span></label>
+        </div>
+      </fieldset>
+      <label class="field"><span>{{ _("Дата публикации") }}</span>
+        <select name="posted">
+          <option value="">{{ _("За всё время") }}</option>
+          {% for o in spec.posted %}<option value="{{ o.value }}" {% if filters.posted == o.value %}selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </label>
+      <div class="field facet__list">
+        <label class="check"><input type="checkbox" name="with_photo" value="1" {% if filters.with_photo %}checked{% endif %}> {{ _("Только с фото") }}</label>
+        <label class="check"><input type="checkbox" name="delivery" value="1" {% if filters.delivery %}checked{% endif %}> {{ _("С доставкой в другой город") }}</label>
+      </div>
       <input type="hidden" name="sort" value="{{ filters.sort }}">
       <button class="btn btn--primary btn--block" type="submit">{{ _("Показать") }}</button>
       <a class="btn btn--ghost-dark btn--block" href="/catalog">{{ _("Сбросить") }}</a>
@@ -93,8 +132,8 @@
       <button class="btn btn--soft filters-open" type="button" data-drawer-open>{{ icon("filter") }} {{ _("Фильтры") }}</button>
       <span class="results__count">{{ _("Найдено:") }} <b>{{ items|length }}</b></span>
       <form action="/catalog" class="sort">
-        {% for k, v in filters.items() if k != "sort" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
-        {% for k, v in chosen.items() %}<input type="hidden" name="attr" value="{{ k }}:{{ v }}">{% endfor %}
+        {% for k, v in filters.items() if k != "sort" and v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+        {{ attr_hidden() }}
         <label><span class="sr">{{ _("Сортировка") }}</span>
           <select name="sort" data-submit>
             {% for k, v in sorts.items() %}<option value="{{ k }}" {% if filters.sort == k %}selected{% endif %}>{{ v|t }}</option>{% endfor %}
@@ -104,6 +143,12 @@
       {% if filters.sort == "near" and not located %}<button class="linkbtn locate" type="button" data-locate data-fail="{{ _("Не удалось определить: сортируем от вашего города") }}">{{ icon("pin") }} {{ _("Определить, где я") }}</button>{% endif %}
     </div>
 
+    {% if active %}
+    <div class="activefilters" aria-label="{{ _("Выбранные фильтры") }}">
+      {% for label, href in active %}<a class="chip is-on" href="{{ href }}" aria-label="{{ _("Убрать фильтр") }}: {{ label }}">{{ label }} {{ icon("x") }}</a>{% endfor %}
+      <a class="linkbtn" href="/catalog?{% if filters.category %}category={{ filters.category }}{% endif %}">{{ _("Сбросить все") }}</a>
+    </div>
+    {% endif %}
     {% if items %}
     <details class="fairnote">
       <summary>{{ _("Как устроена выдача") }}</summary>

@@ -52,7 +52,7 @@ STATUS_NAMES = {S.draft: "Черновик", S.active: "Активно", S.reser
 PRIVATE = (S.draft, S.pending, S.rejected)  # seen only by the owner and moderators
 MAX_ITEMS = 50
 EDITABLE = ("title", "description", "category", "quantity", "condition", "city", "district", "exchange_for",
-            "attributes")
+            "attributes", "delivery")
 Attrs = dict[str, str]
 
 
@@ -68,6 +68,7 @@ class ListingIn(BaseModel):
     district: str | None = Field(default=None, max_length=40, description="Район города (Алматы, Астана, Шымкент)")
     exchange_for: str | None = Field(default=None, max_length=200)
     attributes: Attrs = Field(default_factory=dict, max_length=16)
+    delivery: bool = Field(default=False, description="Продавец может отправить в другой город")
     items: list[ListingItem] = Field(default_factory=list, max_length=MAX_ITEMS,
                                      description="ADV-008: позиции мультиобъявления со своими статусами")
     draft: bool = False  # ADV-002: save without publishing; it is published later from "My listings"
@@ -96,6 +97,7 @@ class ListingEdit(BaseModel):
     district: str | None = Field(default=None, max_length=40)
     exchange_for: str | None = Field(default=None, max_length=200)
     attributes: Attrs | None = Field(default=None, max_length=16)
+    delivery: bool | None = None
 
 
 class PriceIn(BaseModel):
@@ -244,6 +246,8 @@ def edit_listing(listing: Listing, body: ListingEdit, actor_id: str) -> Listing:
     if listing.status == S.archived:
         raise HTTPException(409, "Архивное объявление сначала нужно восстановить")
     data = body.model_dump(exclude_unset=True)
+    if data.get("delivery") is None:
+        data.pop("delivery", None)
     _check_refs(data.get("category"), data.get("city"), None)
     if "city" in data or "district" in data:
         city = data.get("city") or listing.city

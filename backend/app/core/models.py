@@ -93,6 +93,7 @@ class Listing(BaseModel):
     seller_name: str
     owner_id: str | None = None
     seller_type: SellerType = SellerType.private
+    delivery: bool = False  # the seller can send it to another city (a filter, as on the big marketplaces)
     status: ListingStatus = ListingStatus.active
     attributes: dict[str, str] = Field(default_factory=dict)
     hue: int = 210  # colour of the placeholder picture when there are no photos

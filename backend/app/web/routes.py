@@ -6,7 +6,7 @@ import re
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
@@ -17,7 +17,7 @@ from starlette.datastructures import UploadFile  # request.form() returns the St
 
 from ..core import analytics, channels, geo, i18n, legal, notify, otp, privacy, repo
 from ..core.config import settings
-from ..core.models import Account, Condition, Direction, ItemStatus, ListingStatus, MatchType
+from ..core.models import Account, Condition, Direction, ItemStatus, ListingStatus, MatchType, SellerType
 from ..core.rbac import ROLE_NAMES, Perm, can
 from ..modules import account as acct
 from ..modules import admin as adm
@@ -31,7 +31,7 @@ from ..modules import payments as pay
 from ..modules import reputation as rep
 from ..modules import tasks as tk
 from ..modules.listings import ListingIn, attach_photo, create_listing, read_limited
-from ..modules.search import SORTS, parse_attrs, search_listings
+from ..modules.search import POSTED, SORTS, filter_spec, parse_attrs, parse_ranges, search_listings
 
 router = APIRouter(include_in_schema=False)
 log = logging.getLogger("sauda.web")
@@ -240,21 +240,44 @@ def home(request: Request):
 @router.get("/catalog", response_class=HTMLResponse)
 def catalog(request: Request, q: str = "", direction: str = "", category: str = "", city: str = "",
             price_min: str = "", price_max: str = "", condition: str = "", sort: str = "new",
-            attr: list[str] = Query(default_factory=list, max_length=10), group: str = "",
-            nogroup: str = ""):
+            attr: list[str] = Query(default_factory=list, max_length=30),
+            range_: list[str] = Query(default_factory=list, alias="range", max_length=10),
+            seller_type: str = "", with_photo: str = "", delivery: str = "", district: str = "", posted: str = "",
+            group: str = "", nogroup: str = ""):
+    # The filter form sends free-text characteristics as `t.Модель` and number ranges as `rmin.Год`/`rmax.Год`;
+    # links and the API use the canonical `attr=Модель:…` and `range=Год:2015-2020`.
+    attr, range_ = list(attr), list(range_)
+    form_ranges: dict[str, list[str]] = {}
+    for k, v in list(request.query_params.multi_items())[:80]:
+        v = v.strip()
+        if k.startswith("t.") and v:
+            attr.append(f"{k[2:]}:{v}")
+        elif k[:5] in ("rmin.", "rmax.") and v:
+            form_ranges.setdefault(k[5:], ["", ""])[k[:5] == "rmax."] = v.replace(" ", "")
+    range_ += [f"{k}:{lo}-{hi}" for k, (lo, hi) in form_ranges.items()]
     d = Direction(direction) if direction in Direction._value2member_map_ else None
     c = Condition(condition) if condition in Condition._value2member_map_ else None
+    st = SellerType(seller_type) if seller_type in SellerType._value2member_map_ else None
     current = repo.category_by_slug(category)
-    names, options = lst.category_attributes(current.slug) if current else ([], {})
-    chosen = {k: v for k, v in parse_attrs(attr).items() if k in options}
+    spec = filter_spec(current.slug if current else None, city, i18n.current())
+    kinds = {a["name"]: a["type"] for a in spec["attributes"]}
+    chosen = {k: v for k, v in parse_attrs(attr).items() if kinds.get(k) in ("select", "text")}
+    spans = {k: v for k, v in parse_ranges(range_).items() if kinds.get(k) == "range"}
+    district = district if district in geo.DISTRICTS.get(city, {}) else ""
+    posted = posted if posted in POSTED else ""
     sort = sort if sort in SORTS else "new"
     user = user_of(request)
     here = geo.parse(request.cookies.get("near"))  # rounded in the browser, kept only in its cookie
     near = here or geo.point(city or (user.city if user else "") or "")
     items = search_listings(q or None, d, category or None, city or None, _dec(price_min), _dec(price_max),
-                            c, sort, chosen, near=near)
+                            c, sort, chosen, near=near, seller_type=st, with_photo=bool(with_photo),
+                            delivery=bool(delivery), district=district or None, posted=posted or None, ranges=spans)
     filters = dict(q=q, direction=direction, category=category, city=city, price_min=price_min,
-                   price_max=price_max, condition=condition, sort=sort)
+                   price_max=price_max, condition=condition, sort=sort, seller_type=st.value if st else "",
+                   with_photo="1" if with_photo else "", delivery="1" if delivery else "", district=district,
+                   posted=posted)
+    raw_ranges = {k: v for k, v in ((r.rpartition(":")[0].strip(), r.rpartition(":")[2]) for r in range_) if k in spans}
+    ranges_in = {k: tuple(p.strip() for p in (v.partition("-")[0], v.partition("-")[2])) for k, v in raw_ranges.items()}
     path = repo.category_path(category)
     section = path[0] if path else None
     fresh = ranking.fresh_dates(items)
@@ -272,7 +295,47 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
                   groups=groups, group_lead=lead, total=total, nogroup=bool(nogroup), search_id=search_id,
                   located=bool(here),
                   path=path, subcategories=[x for x in repo.categories() if section and x.parent == section.slug],
-                  attr_filters=[(n, options[n]) for n in names if n in options], chosen=chosen)
+                  attr_filters=spec["attributes"], chosen=chosen, ranges_in=ranges_in, spec=spec,
+                  active=_active_filters(filters, chosen, ranges_in, spec))
+
+
+def _active_filters(filters: dict, chosen: dict, ranges_in: dict, spec: dict) -> list[tuple[str, str]]:
+    """Chips above the results: what is applied now and a link that drops just that one."""
+    labels = {a["name"]: a["label"] for a in spec["attributes"]}
+    values = {a["name"]: {o["value"]: o["label"] for o in a["options"]} for a in spec["attributes"]}
+    base = {k: v for k, v in filters.items() if v}
+    attrs = [(k, v) for k, vs in chosen.items() for v in vs]
+    spans = [(k, f"{lo}-{hi}") for k, (lo, hi) in ranges_in.items()]
+
+    def url(*drop_keys, drop_attr=None, drop_range=None) -> str:
+        pairs = [(k, v) for k, v in base.items() if k not in drop_keys]
+        pairs += [("attr", f"{k}:{v}") for k, v in attrs if (k, v) != drop_attr]
+        pairs += [("range", f"{k}:{v}") for k, v in spans if k != drop_range]
+        return "/catalog?" + urlencode(pairs)
+
+    out = []
+    pick = lambda key, val: next((o["label"] for o in spec[key] if o["value"] == val), val)
+    lo, hi = filters.get("price_min"), filters.get("price_max")
+    if lo or hi:
+        label = f"{lo} – {hi}" if lo and hi else f"{i18n.gettext('от')} {lo}" if lo else f"{i18n.gettext('до')} {hi}"
+        out.append((f"{label} ₸", url("price_min", "price_max")))
+    if filters.get("condition"):
+        out.append((pick("conditions", filters["condition"]), url("condition")))
+    if filters.get("seller_type"):
+        out.append((pick("seller_types", filters["seller_type"]), url("seller_type")))
+    if filters.get("district"):
+        out.append((filters["district"], url("district")))
+    if filters.get("posted"):
+        out.append((pick("posted", filters["posted"]), url("posted")))
+    if filters.get("with_photo"):
+        out.append((i18n.gettext("С фото"), url("with_photo")))
+    if filters.get("delivery"):
+        out.append((i18n.gettext("С доставкой"), url("delivery")))
+    for k, v in attrs:
+        out.append((f"{labels.get(k, k)}: {values.get(k, {}).get(v, v)}", url(drop_attr=(k, v))))
+    for k, (lo, hi) in ranges_in.items():
+        out.append((f"{labels.get(k, k)}: {lo or '…'} – {hi or '…'}", url(drop_range=k)))
+    return out
 
 
 @router.post("/search/click/{log_id}", status_code=204)
@@ -524,6 +587,7 @@ async def post_submit(request: Request):
             condition=form.get("condition", "used"), city=form.get("city", ""),
             district=form.get("district") or None, exchange_for=form.get("exchange_for") or None,
             items=parse_positions(form.get("positions", "")), attributes=attrs, draft=form.get("draft") == "1",
+            delivery=form.get("delivery") == "1",
         )
         listing = create_listing(data, user.name or "Пользователь", user.id, user)
     except (ValidationError, ValueError) as exc:

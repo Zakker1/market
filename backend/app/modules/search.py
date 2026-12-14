@@ -5,12 +5,16 @@ Sorting is by objective criteria only (no paid boosts), as the concept requires.
 """
 from __future__ import annotations
 
+import re
+from datetime import timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
 
-from ..core import geo, photohash, repo, search_index
-from ..core.models import Condition, Direction, Listing
+from ..core import geo, i18n, photohash, repo, search_index
+from ..core.db import utcnow
+from ..core.models import Condition, Direction, Listing, SellerType
+from ..core.taxonomy import NUMERIC
 from . import ranking
 
 router = APIRouter(prefix="/search", tags=["search"])
@@ -19,14 +23,64 @@ SORTS = {"relevant": "По совпадению", "new": "Сначала нов�
          "expensive": "Сначала дорогие"}
 
 
-def parse_attrs(raw: list[str]) -> dict[str, str]:
-    """`Бренд:Apple` pairs from the query string; malformed ones are ignored."""
-    out = {}
-    for item in raw[:10]:
+POSTED = {"1": "За сутки", "3": "За 3 дня", "7": "За неделю", "30": "За месяц"}
+_NUM = re.compile(r"\d[\d\s]*(?:[.,]\d+)?")
+
+
+def parse_attrs(raw: list[str]) -> dict[str, list[str]]:
+    """`Бренд:Apple` pairs from the query string; the same name twice means «any of» (`Бренд:Apple&attr=Бренд:Samsung`).
+    Malformed pairs are ignored."""
+    out: dict[str, list[str]] = {}
+    for item in raw[:30]:
         name, sep, value = item.partition(":")
-        if sep and name.strip() and value.strip():
-            out[name.strip()[:40]] = value.strip()[:80]
+        name, value = name.strip()[:40], value.strip()[:80]
+        if sep and name and value and value not in out.get(name, []):
+            out.setdefault(name, []).append(value)
     return out
+
+
+def parse_ranges(raw: list[str]) -> dict[str, tuple[float | None, float | None]]:
+    """`Год:2015-2020`, `Пробег, км:-100000`, `Этаж:3-`: numeric characteristic from/to; either end may be empty."""
+    out: dict[str, tuple[float | None, float | None]] = {}
+    for item in raw[:10]:
+        name, sep, span = item.rpartition(":")
+        lo, dash, hi = span.partition("-")
+        if not (sep and name.strip() and dash):
+            continue
+        a, b = number(lo), number(hi)
+        if a is not None or b is not None:
+            out[name.strip()[:40]] = (a, b)
+    return out
+
+
+def number(text: str | None) -> float | None:
+    """The first number in a free-text value: «120 000 км» → 120000, «65,5» → 65.5; none → None."""
+    m = _NUM.search(text or "")
+    if not m:
+        return None
+    try:
+        return float(re.sub(r"\s", "", m.group()).replace(",", "."))
+    except ValueError:
+        return None
+
+
+def _attr_ok(x: Listing, want: dict[str, list[str]], options: dict[str, list[str]]) -> bool:
+    for name, values in want.items():
+        have = str(x.attributes.get(name, "")).casefold()
+        if name in options:  # a list of options: exact value, any of the chosen
+            if have not in {v.casefold() for v in values}:
+                return False
+        elif not any(v.casefold() in have for v in values):  # free text (model, colour): contains
+            return False
+    return True
+
+
+def _range_ok(x: Listing, ranges: dict[str, tuple[float | None, float | None]]) -> bool:
+    for name, (lo, hi) in ranges.items():
+        v = number(str(x.attributes.get(name, "")))
+        if v is None or (lo is not None and v < lo) or (hi is not None and v > hi):
+            return False
+    return True
 
 
 def search_listings(
@@ -38,16 +92,33 @@ def search_listings(
     price_max: Decimal | None = None,
     condition: Condition | None = None,
     sort: str = "new",
-    attrs: dict[str, str] | None = None,
+    attrs: dict[str, str | list[str]] | None = None,
     near: tuple[float, float] | None = None,
+    *,
+    seller_type: SellerType | None = None,
+    with_photo: bool = False,
+    delivery: bool = False,
+    district: str | None = None,
+    posted: str | None = None,
+    ranges: dict[str, tuple[float | None, float | None]] | None = None,
 ) -> list[Listing]:
     items = repo.find_listings(
         direction=direction, categories_in=repo.child_slugs(category) if category else None, city=city,
         price_min=price_min, price_max=price_max, condition=condition,
+        seller_type=seller_type, delivery=delivery or None, district=district if city else None,
+        since=utcnow() - timedelta(days=int(posted)) if posted in POSTED else None,
     )
-    if attrs:
-        want = {k: v.casefold() for k, v in attrs.items() if v}
-        items = [x for x in items if all(str(x.attributes.get(k, "")).casefold() == v for k, v in want.items())]
+    if with_photo:
+        items = [x for x in items if x.photos]
+    want = {k: [v] if isinstance(v, str) else [y for y in v if y] for k, v in (attrs or {}).items()}
+    want = {k: v for k, v in want.items() if v}
+    if want:
+        options: dict[str, list[str]] = {}
+        for c in repo.category_path(category):
+            options.update(c.options)
+        items = [x for x in items if _attr_ok(x, want, options)]
+    if ranges:
+        items = [x for x in items if _range_ok(x, ranges)]
     if q and q.strip():
         items = search_index.match(items, q)
         if sort == "relevant":
@@ -76,8 +147,16 @@ def api_search(
     price_max: Decimal | None = Query(None, ge=0),
     condition: Condition | None = None,
     sort: str = "new",
-    attr: list[str] = Query(default_factory=list, max_length=10,
-                            description="Характеристика «Название:значение», например `Бренд:Apple`"),
+    attr: list[str] = Query(default_factory=list, max_length=30,
+                            description="Характеристика «Название:значение», например `Бренд:Apple`; одно название "
+                                        "несколько раз означает «любое из»"),
+    range_: list[str] = Query(default_factory=list, alias="range", max_length=10,
+                              description="Числовая характеристика «Название:от-до», например `Год:2015-2020`"),
+    seller_type: SellerType | None = Query(None, description="private: частные лица, business: магазины и компании"),
+    with_photo: bool = Query(False, description="Только с фото"),
+    delivery: bool = Query(False, description="Только с доставкой"),
+    district: str | None = Query(None, max_length=40, description="Район (вместе с city)"),
+    posted: str | None = Query(None, description="Опубликовано за последние 1, 3, 7 или 30 дней"),
     near: str | None = Query(None, description="Для sort=near: «широта,долгота», округляется до 0,01°"),
     limit: int = Query(100, ge=1, le=200),
     offset: int = Query(0, ge=0),
@@ -88,10 +167,47 @@ def api_search(
         raise HTTPException(422, "Unknown sort")
     point = geo.parse(near) or geo.point(city or "")
     items = search_listings(q, direction, category, city, price_min, price_max, condition, sort, parse_attrs(attr),
-                            near=point)
+                            near=point, seller_type=seller_type, with_photo=with_photo, delivery=delivery,
+                            district=district, posted=posted, ranges=parse_ranges(range_))
     if response is not None:
         response.headers["X-Total-Count"] = str(len(items))
     return items[offset:offset + limit]
+
+
+def filter_spec(category: str | None, city: str | None = None, lang: str = "ru") -> dict:
+    """What the catalog can be filtered by here, with labels in the language asked: the category's characteristics
+    (a list of options or a from-to range for numbers like year, mileage, area), the city's districts and the
+    fixed filters. The site and the app draw their filter panels from it; values stay in Russian, as stored."""
+    t = (lambda s: s) if lang not in i18n.LANGS or lang == i18n.DEFAULT else (lambda s: i18n.catalog(lang).get(s) or s)
+    names: list[str] = []
+    options: dict[str, list[str]] = {}
+    for c in repo.category_path(category):
+        names += [n for n in c.attributes if n not in names]
+        options.update(c.options)
+    attrs = []
+    for n in names:
+        if n in options:
+            attrs.append({"name": n, "label": t(n), "type": "select",
+                          "options": [{"value": v, "label": t(v)} for v in options[n]]})
+        elif n in NUMERIC:
+            attrs.append({"name": n, "label": t(n), "type": "range", "options": []})
+        else:
+            attrs.append({"name": n, "label": t(n), "type": "text", "options": []})
+    pair = lambda d: [{"value": k, "label": t(v)} for k, v in d.items()]
+    return {
+        "attributes": attrs,
+        "districts": [{"value": d, "label": t(d)} for d in geo.DISTRICTS.get(city or "", {})],
+        "sorts": pair(SORTS),
+        "posted": pair(POSTED),
+        "conditions": pair({"new": "Новое", "used": "Б/у"}),
+        "seller_types": pair({"private": "Частное лицо", "business": "Магазин или компания"}),
+    }
+
+
+@router.get("/filters")
+def api_filters(category: str | None = None, city: str | None = None, lang: str = "ru"):
+    """Filter panel for a category and city: characteristics (select, range or text), districts, sorts, periods."""
+    return filter_spec(category, city, lang)
 
 
 def by_photo(data: bytes, limit: int = 24) -> list[tuple[Listing, int]]:

@@ -1217,6 +1217,11 @@
             "title": "Currency",
             "type": "string"
           },
+          "delivery": {
+            "default": false,
+            "title": "Delivery",
+            "type": "boolean"
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -1422,6 +1427,17 @@
               }
             ]
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery"
+          },
           "description": {
             "anyOf": [
               {
@@ -1545,6 +1561,12 @@
           "condition": {
             "$ref": "#/components/schemas/Condition",
             "default": "used"
+          },
+          "delivery": {
+            "default": false,
+            "description": "Продавец может отправить в другой город",
+            "title": "Delivery",
+            "type": "boolean"
           },
           "description": {
             "default": "",
@@ -8917,18 +8939,112 @@
             }
           },
           {
-            "description": "Характеристика «Название:значение», например `Бренд:Apple`",
+            "description": "Характеристика «Название:значение», например `Бренд:Apple`; одно название несколько раз означает «любое из»",
             "in": "query",
             "name": "attr",
             "required": false,
             "schema": {
-              "description": "Характеристика «Название:значение», например `Бренд:Apple`",
+              "description": "Характеристика «Название:значение», например `Бренд:Apple`; одно название несколько раз означает «любое из»",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 30,
+              "title": "Attr",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Числовая характеристика «Название:от-до», например `Год:2015-2020`",
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "description": "Числовая характеристика «Название:от-до», например `Год:2015-2020`",
               "items": {
                 "type": "string"
               },
               "maxItems": 10,
-              "title": "Attr",
+              "title": "Range",
               "type": "array"
+            }
+          },
+          {
+            "description": "private: частные лица, business: магазины и компании",
+            "in": "query",
+            "name": "seller_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SellerType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "private: частные лица, business: магазины и компании",
+              "title": "Seller Type"
+            }
+          },
+          {
+            "description": "Только с фото",
+            "in": "query",
+            "name": "with_photo",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Только с фото",
+              "title": "With Photo",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Только с доставкой",
+            "in": "query",
+            "name": "delivery",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Только с доставкой",
+              "title": "Delivery",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Район (вместе с city)",
+            "in": "query",
+            "name": "district",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Район (вместе с city)",
+              "title": "District"
+            }
+          },
+          {
+            "description": "Опубликовано за последние 1, 3, 7 или 30 дней",
+            "in": "query",
+            "name": "posted",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Опубликовано за последние 1, 3, 7 или 30 дней",
+              "title": "Posted"
             }
           },
           {
@@ -9000,6 +9116,80 @@
           }
         },
         "summary": "Api Search",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/v1/search/filters": {
+      "get": {
+        "description": "Filter panel for a category and city: characteristics (select, range or text), districts, sorts, periods.",
+        "operationId": "api_filters_api_v1_search_filters_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "city",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "City"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "ru",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Filters",
         "tags": [
           "search"
         ]

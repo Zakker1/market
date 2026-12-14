@@ -80,6 +80,8 @@
       </div>
     </fieldset>
 
+    <label class="check"><input type="checkbox" name="delivery" value="1" {% if form.get('delivery') %}checked{% endif %}> {{ _("Могу отправить в другой город") }}</label>
+
     <label class="field"><span>{{ _("Описание") }}</span>
       <textarea name="description" rows="5" maxlength="4000" placeholder="{{ _("Состояние, комплектация, причина продажи") }}">{{ form.get('description','') }}</textarea>
     </label>

@@ -55,6 +55,8 @@ class Listing {
         city = j['city'],
         sellerName = j['seller_name'] ?? '',
         sellerType = j['seller_type'] ?? 'private',
+        district = j['district'],
+        delivery = j['delivery'] ?? false,
         status = j['status'] ?? 'active',
         attributes = Map<String, String>.from(j['attributes'] ?? {}),
         hue = j['hue'] ?? 210,
@@ -78,7 +80,8 @@ class Listing {
   final int quantity, hue;
   final Map<String, String> attributes;
   final DateTime createdAt;
-  final String? exchangeFor;
+  final String? exchangeFor, district;
+  final bool delivery;
   final List<PricePoint> priceHistory;
   final List<Photo> photos;
   final String? ownerId;
@@ -97,6 +100,83 @@ class Category {
         parent = j['parent'];
   final String slug, name, nameKk, icon;
   final String? parent;
+}
+
+/// One option of a filter: the stored value (Russian) and its label in the interface language.
+class FilterOption {
+  FilterOption.fromJson(Map<String, dynamic> j)
+      : value = j['value'],
+        label = j['label'];
+  final String value, label;
+}
+
+/// A characteristic of a category as a filter: `select` (any of the options), `range` (from–to) or `text`.
+class FilterAttr {
+  FilterAttr.fromJson(Map<String, dynamic> j)
+      : name = j['name'],
+        label = j['label'],
+        type = j['type'],
+        options = [for (final o in j['options'] as List) FilterOption.fromJson(o)];
+  final String name, label, type;
+  final List<FilterOption> options;
+}
+
+/// What the catalogue can be filtered by for a category and city (GET /search/filters).
+class FilterSpec {
+  FilterSpec.fromJson(Map<String, dynamic> j)
+      : attributes = [for (final a in j['attributes'] as List) FilterAttr.fromJson(a)],
+        districts = _opts(j['districts']),
+        sorts = _opts(j['sorts']),
+        posted = _opts(j['posted']),
+        conditions = _opts(j['conditions']),
+        sellerTypes = _opts(j['seller_types']);
+  static List<FilterOption> _opts(dynamic l) => [for (final o in (l as List? ?? const [])) FilterOption.fromJson(o)];
+  final List<FilterAttr> attributes;
+  final List<FilterOption> districts, sorts, posted, conditions, sellerTypes;
+}
+
+/// Everything chosen in the filter panel besides the text, category and direction.
+class SearchFilters {
+  String? city, district, condition, sellerType, posted, priceMin, priceMax;
+  bool withPhoto = false, delivery = false;
+  final attrs = <String, Set<String>>{}; // select: any of the values
+  final ranges = <String, (String, String)>{}; // from, to
+  final texts = <String, String>{}; // free text: contains
+
+  void clearAttributes() {
+    attrs.clear();
+    ranges.clear();
+    texts.clear();
+  }
+
+  /// How many filters are on: shown as a badge on the filter button.
+  int get count => [city, district, condition, sellerType, posted].where((x) => x != null).length +
+      ((priceMin ?? '').isNotEmpty || (priceMax ?? '').isNotEmpty ? 1 : 0) +
+      (withPhoto ? 1 : 0) + (delivery ? 1 : 0) +
+      attrs.values.where((v) => v.isNotEmpty).length +
+      ranges.values.where((r) => r.$1.isNotEmpty || r.$2.isNotEmpty).length +
+      texts.values.where((t) => t.trim().isNotEmpty).length;
+
+  Map<String, dynamic> toQuery() => {
+        if (city != null) 'city': city,
+        if (city != null && district != null) 'district': district,
+        if (condition != null) 'condition': condition,
+        if (sellerType != null) 'seller_type': sellerType,
+        if (posted != null) 'posted': posted,
+        if ((priceMin ?? '').isNotEmpty) 'price_min': priceMin!.replaceAll(' ', ''),
+        if ((priceMax ?? '').isNotEmpty) 'price_max': priceMax!.replaceAll(' ', ''),
+        if (withPhoto) 'with_photo': 'true',
+        if (delivery) 'delivery': 'true',
+        'attr': [
+          for (final e in attrs.entries) for (final v in e.value) '${e.key}:$v',
+          for (final e in texts.entries) if (e.value.trim().isNotEmpty) '${e.key}:${e.value.trim()}',
+        ],
+        'range': [
+          for (final e in ranges.entries)
+            if (e.value.$1.isNotEmpty || e.value.$2.isNotEmpty)
+              '${e.key}:${e.value.$1.replaceAll(' ', '')}-${e.value.$2.replaceAll(' ', '')}',
+        ],
+      };
 }
 
 class Match {
@@ -304,7 +384,7 @@ class Api {
     }
   }
 
-  Future<dynamic> _send(String method, String path, {Object? body, Map<String, String>? query}) async {
+  Future<dynamic> _send(String method, String path, {Object? body, Map<String, dynamic>? query}) async {
     final uri = Uri.parse('$apiUrl$path').replace(queryParameters: query);
     final headers = {
       'Content-Type': 'application/json',
@@ -322,17 +402,30 @@ class Api {
   }
 
   Future<List<Listing>> search({
-    String? q, String? direction, String? category, String? city, String sort = 'new',
+    String? q, String? direction, String? category, String? city, String sort = 'new', SearchFilters? filters,
   }) async {
-    final query = {
+    final query = <String, dynamic>{
       if (q != null && q.isNotEmpty) 'q': q,
       if (direction != null) 'direction': direction,
       if (category != null) 'category': category,
       if (city != null) 'city': city,
+      ...?filters?.toQuery(),
       'sort': sort,
     };
     final list = await _send('GET', '/search', query: query) as List;
     return [for (final x in list) Listing.fromJson(x)];
+  }
+
+  final _specs = <String, FilterSpec>{};
+
+  /// Filter panel for a category and city, labels in the current interface language.
+  Future<FilterSpec> filterSpec({String? category, String? city}) async {
+    final key = '${appLang.value}|$category|$city';
+    return _specs[key] ??= FilterSpec.fromJson(Map<String, dynamic>.from(await _send('GET', '/search/filters', query: {
+      if (category != null) 'category': category,
+      if (city != null) 'city': city,
+      'lang': appLang.value,
+    })));
   }
 
   Future<Listing> listing(String id) async => Listing.fromJson(await _send('GET', '/listings/$id'));

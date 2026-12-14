@@ -171,6 +171,7 @@ def _to_model(r: ListingRow) -> Listing:
         id=r.id, direction=r.direction, title=r.title, description=r.description, category=r.category,
         price=r.price, currency=r.currency, quantity=r.quantity, condition=r.condition, city=r.city,
         district=r.district, seller_name=r.seller_name, owner_id=r.owner_id, seller_type=r.seller_type, status=r.status,
+        delivery=bool(r.delivery),
         attributes=dict(r.attributes or {}), hue=r.hue, created_at=r.created_at, exchange_for=r.exchange_for,
         price_history=[PricePoint(price=p.price, changed_at=p.changed_at) for p in r.price_history],
         updated_at=r.updated_at, reserved_until=r.reserved_until, reserve_extended=r.reserve_extended,
@@ -199,7 +200,8 @@ def new_listing_id() -> str:
 
 def find_listings(*, direction=None, categories_in: set[str] | None = None, city=None, price_min=None,
                   price_max=None, condition=None, words: list[str] | None = None,
-                  statuses=(ListingStatus.active, ListingStatus.reserved)) -> list[Listing]:
+                  statuses=(ListingStatus.active, ListingStatus.reserved), seller_type=None, delivery=None,
+                  district=None, since=None) -> list[Listing]:
     expire_due()
     blocked = select(AccountRow.id).where(or_(AccountRow.blocked.is_(True), AccountRow.deactivated.is_(True)))
     q = select(ListingRow).where(ListingRow.status.in_([s.value for s in statuses]),
@@ -216,6 +218,14 @@ def find_listings(*, direction=None, categories_in: set[str] | None = None, city
         q = q.where(ListingRow.price <= price_max)
     if condition:
         q = q.where(ListingRow.condition == condition.value)
+    if seller_type:
+        q = q.where(ListingRow.seller_type == seller_type.value)
+    if delivery is not None:
+        q = q.where(ListingRow.delivery.is_(bool(delivery)))
+    if district:
+        q = q.where(ListingRow.district == district)
+    if since is not None:
+        q = q.where(ListingRow.created_at >= since)
     for w in words or []:
         like = f"%{w}%"
         q = q.where(or_(ListingRow.title.ilike(like), ListingRow.description.ilike(like)))

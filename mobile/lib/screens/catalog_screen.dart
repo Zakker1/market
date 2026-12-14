@@ -15,13 +15,14 @@ class CatalogScreen extends StatefulWidget {
 
 class CatalogScreenState extends State<CatalogScreen> {
   final _q = TextEditingController();
-  String? _direction, _category, _city;
+  String? _direction, _category;
   String _sort = 'new';
+  var _f = SearchFilters();
   late Future<List<Listing>> _items = _load();
 
   Future<List<Listing>> _load() {
     return Api.instance.categories().then((_) => Api.instance.search(
-        q: _q.text, direction: _direction, category: _category, city: _city, sort: _sort));
+        q: _q.text, direction: _direction, category: _category, sort: _sort, filters: _f));
   }
 
   void _reload() => setState(() => _items = _load());
@@ -31,7 +32,7 @@ class CatalogScreenState extends State<CatalogScreen> {
     _q.text = q ?? '';
     _category = category;
     _direction = direction;
-    _city = null;
+    _f = SearchFilters();
     _reload();
   }
 
@@ -45,66 +46,241 @@ class CatalogScreenState extends State<CatalogScreen> {
     final cats = await Api.instance.categories();
     final cities = await Api.instance.cities();
     if (!mounted) return;
+    var spec = Api.instance.filterSpec(category: _category, city: _f.city);
+    var gen = 0; // a reset rebuilds the text fields with empty values
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
+      useSafeArea: true,
       backgroundColor: Colors.white,
       builder: (context) => StatefulBuilder(builder: (context, setSheet) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(tr('Фильтры'), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String?>(
-              initialValue: _category,
-              decoration: InputDecoration(labelText: tr('Категория')),
-              items: [
-                DropdownMenuItem(value: null, child: Text(tr('Все категории'))),
-                for (final c in cats)
-                  DropdownMenuItem(value: c.slug, child: Text('${c.parent != null ? '— ' : ''}${c.name}')),
-              ],
-              onChanged: (v) => setSheet(() => _category = v),
+        void refreshSpec() => spec = Api.instance.filterSpec(category: _category, city: _f.city);
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: .92,
+          minChildSize: .5,
+          maxChildSize: .96,
+          builder: (context, scroll) => Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
+              child: Row(children: [
+                Expanded(child: Text(tr('Фильтры'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+                if (_f.count > 0)
+                  TextButton(
+                    onPressed: () => setSheet(() {
+                      _f = SearchFilters();
+                      gen++;
+                      refreshSpec();
+                    }),
+                    child: Text(tr('Сбросить')),
+                  ),
+              ]),
             ),
-            SizedBox(height: 12),
-            DropdownButtonFormField<String?>(
-              initialValue: _city,
-              decoration: InputDecoration(labelText: tr('Город')),
-              items: [
-                DropdownMenuItem(value: null, child: Text(tr('Весь Казахстан'))),
-                for (final c in cities) DropdownMenuItem(value: c, child: Text(c)),
-              ],
-              onChanged: (v) => setSheet(() => _city = v),
+            Expanded(
+              child: FutureBuilder<FilterSpec>(
+                future: spec,
+                builder: (context, snap) {
+                  final sp = snap.data;
+                  return ListView(key: ValueKey(gen), controller: scroll, padding: const EdgeInsets.fromLTRB(20, 8, 20, 20), children: [
+                    DropdownButtonFormField<String?>(
+                      initialValue: _category,
+                      isExpanded: true,
+                      decoration: InputDecoration(labelText: tr('Категория')),
+                      items: [
+                        DropdownMenuItem(value: null, child: Text(tr('Все категории'))),
+                        for (final c in cats)
+                          DropdownMenuItem(
+                              value: c.slug,
+                              child: Text('${c.parent != null ? '— ' : ''}${appLang.value == 'kk' ? c.nameKk : c.name}',
+                                  overflow: TextOverflow.ellipsis)),
+                      ],
+                      onChanged: (v) => setSheet(() {
+                        _category = v;
+                        _f.clearAttributes();
+                        refreshSpec();
+                      }),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String?>(
+                          initialValue: _f.city,
+                          isExpanded: true,
+                          decoration: InputDecoration(labelText: tr('Город')),
+                          items: [
+                            DropdownMenuItem(value: null, child: Text(tr('Весь Казахстан'))),
+                            for (final c in cities) DropdownMenuItem(value: c, child: Text(tr(c))),
+                          ],
+                          onChanged: (v) => setSheet(() {
+                            _f.city = v;
+                            _f.district = null;
+                            refreshSpec();
+                          }),
+                        ),
+                      ),
+                      if (sp != null && sp.districts.isNotEmpty) ...[
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: DropdownButtonFormField<String?>(
+                            key: ValueKey('district-${_f.city}'),
+                            initialValue: _f.district,
+                            isExpanded: true,
+                            decoration: InputDecoration(labelText: tr('Район')),
+                            items: [
+                              DropdownMenuItem(value: null, child: Text(tr('Все районы'))),
+                              for (final d in sp.districts) DropdownMenuItem(value: d.value, child: Text(d.label)),
+                            ],
+                            onChanged: (v) => setSheet(() => _f.district = v),
+                          ),
+                        ),
+                      ],
+                    ]),
+                    _head(tr('Цена, ₸')),
+                    _range(_f.priceMin, _f.priceMax, (lo, hi) {
+                      _f.priceMin = lo;
+                      _f.priceMax = hi;
+                    }),
+                    if (sp == null && snap.connectionState == ConnectionState.waiting)
+                      const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
+                    else if (sp != null)
+                      for (final a in sp.attributes) ..._attr(a, setSheet),
+                    _head(tr('Состояние')),
+                    _choices({null: tr('Любое'), 'new': tr('Новое'), 'used': tr('Б/у')}, _f.condition,
+                        (v) => setSheet(() => _f.condition = v)),
+                    _head(tr('Продавец')),
+                    _choices({null: tr('Любой'), 'private': tr('Частное лицо'), 'business': tr('Магазин или компания')},
+                        _f.sellerType, (v) => setSheet(() => _f.sellerType = v)),
+                    _head(tr('Дата публикации')),
+                    _choices({
+                      null: tr('За всё время'),
+                      for (final o in sp?.posted ?? const <FilterOption>[]) o.value: o.label,
+                    }, _f.posted, (v) => setSheet(() => _f.posted = v)),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(tr('Только с фото')),
+                      value: _f.withPhoto,
+                      onChanged: (v) => setSheet(() => _f.withPhoto = v),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(tr('С доставкой в другой город')),
+                      value: _f.delivery,
+                      onChanged: (v) => setSheet(() => _f.delivery = v),
+                    ),
+                    _head(tr('Сортировка')),
+                    _choices({
+                      'new': tr('Сначала новые'),
+                      'cheap': tr('Сначала дешёвые'),
+                      'expensive': tr('Сначала дорогие'),
+                      if (_q.text.trim().isNotEmpty) 'relevant': tr('По совпадению'),
+                    }, _sort, (v) => setSheet(() => _sort = v ?? 'new')),
+                  ]);
+                },
+              ),
             ),
-            SizedBox(height: 12),
-            SegmentedButton<String>(
-              segments: [
-                ButtonSegment(value: 'new', label: Text(tr('Новые'))),
-                ButtonSegment(value: 'cheap', label: Text(tr('Дешевле'))),
-                ButtonSegment(value: 'expensive', label: Text(tr('Дороже'))),
-              ],
-              selected: {_sort},
-              onSelectionChanged: (s) => setSheet(() => _sort = s.first),
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(context);
-                _reload();
-              },
-              child: Text(tr('Показать')),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-                apply();
-              },
-              child: Text(tr('Сбросить')),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 12 + MediaQuery.viewInsetsOf(context).bottom),
+                child: FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(tr('Показать')),
+                ),
+              ),
             ),
           ]),
         );
       }),
     );
+    if (mounted) _reload();
+  }
+
+  Widget _head(String text) => Padding(
+        padding: const EdgeInsets.only(top: 18, bottom: 8),
+        child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+      );
+
+  /// One choice of several, as chips; null is «any».
+  Widget _choices(Map<String?, String> options, String? selected, void Function(String?) onPick) => Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final e in options.entries)
+            ChoiceChip(
+              label: Text(e.value),
+              selected: selected == e.key,
+              onSelected: (_) => onPick(e.key),
+              labelStyle: TextStyle(fontWeight: FontWeight.w700, color: selected == e.key ? Colors.white : AppColors.text),
+            ),
+        ],
+      );
+
+  Widget _range(String? lo, String? hi, void Function(String, String) onChange, {String key = 'price'}) {
+    var a = lo ?? '', b = hi ?? '';
+    InputDecoration deco(String hint) => InputDecoration(hintText: hint, isDense: true);
+    return Row(children: [
+      Expanded(
+        child: TextFormField(
+          key: ValueKey('$key-min'),
+          initialValue: a,
+          keyboardType: TextInputType.number,
+          decoration: deco(tr('от')),
+          onChanged: (v) => onChange(a = v.trim(), b),
+        ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: TextFormField(
+          key: ValueKey('$key-max'),
+          initialValue: b,
+          keyboardType: TextInputType.number,
+          decoration: deco(tr('до')),
+          onChanged: (v) => onChange(a, b = v.trim()),
+        ),
+      ),
+    ]);
+  }
+
+  /// A characteristic of the category: options as chips (any of), a from–to range, or free text.
+  List<Widget> _attr(FilterAttr a, StateSetter setSheet) {
+    if (a.type == 'range') {
+      final r = _f.ranges[a.name] ?? ('', '');
+      return [
+        _head(a.label),
+        _range(r.$1, r.$2, (lo, hi) => _f.ranges[a.name] = (lo, hi), key: '$_category-${a.name}'),
+      ];
+    }
+    if (a.type == 'text') {
+      return [
+        _head(a.label),
+        TextFormField(
+          key: ValueKey('$_category-${a.name}'),
+          initialValue: _f.texts[a.name] ?? '',
+          decoration: const InputDecoration(isDense: true),
+          onChanged: (v) => _f.texts[a.name] = v,
+        ),
+      ];
+    }
+    final picked = _f.attrs[a.name] ?? {};
+    return [
+      _head(a.label),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final o in a.options)
+          FilterChip(
+            label: Text(o.label),
+            selected: picked.contains(o.value),
+            labelStyle: TextStyle(
+                fontWeight: FontWeight.w700, color: picked.contains(o.value) ? Colors.white : AppColors.text),
+            onSelected: (on) => setSheet(() {
+              final set = _f.attrs.putIfAbsent(a.name, () => <String>{});
+              on ? set.add(o.value) : set.remove(o.value);
+            }),
+          ),
+      ]),
+    ];
   }
 
   @override
@@ -117,9 +293,17 @@ class CatalogScreenState extends State<CatalogScreen> {
         child: CustomScrollView(slivers: [
           SliverAppBar(
             pinned: true,
-            title: Text(cat?.name ?? tr('Каталог')),
+            title: Text(cat == null ? tr('Каталог') : (appLang.value == 'kk' ? cat.nameKk : cat.name)),
             actions: [
-              IconButton(onPressed: _openFilters, icon: const Icon(Icons.tune_rounded), tooltip: tr('Фильтры')),
+              IconButton(
+                onPressed: _openFilters,
+                tooltip: tr('Фильтры'),
+                icon: Badge(
+                  isLabelVisible: _f.count > 0,
+                  label: Text('${_f.count}'),
+                  child: const Icon(Icons.tune_rounded),
+                ),
+              ),
             ],
             bottom: PreferredSize(
               preferredSize: const Size.fromHeight(116),

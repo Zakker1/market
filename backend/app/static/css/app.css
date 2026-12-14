@@ -1399,3 +1399,15 @@ main > .wrap > .section__head:first-child { margin-top: 24px; }
   .page-receipt { padding: 0 !important; background: #fff; }
   .page-receipt .receipt__card { box-shadow: none; }
 }
+
+/* Catalog facets: options as checkboxes (any of), long lists folded, applied filters as removable chips. */
+.facet__list { display: grid; gap: 8px; }
+.facet__list .check input { width: 18px; height: 18px; min-height: 0; padding: 0; box-shadow: none; flex: none; }
+.facet__more { display: grid; gap: 8px; }
+.facet__more summary { cursor: pointer; font-size: 14px; font-weight: 700; color: var(--sky); list-style: none; }
+.facet__more[open] summary { order: 99; }
+.facet__more summary::-webkit-details-marker { display: none; }
+.activefilters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+.activefilters .chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 99px;
+  background: var(--sky); color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; }
+.activefilters .chip .ic { width: 14px; height: 14px; stroke-width: 2.6; }

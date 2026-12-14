@@ -189,6 +189,7 @@ class ListingRow(Base):
     seller_name: Mapped[str] = mapped_column(String(80))
     owner_id: Mapped[str | None] = mapped_column(ForeignKey("accounts.id"), nullable=True, index=True)
     seller_type: Mapped[str] = mapped_column(String(16), default="private")
+    delivery: Mapped[bool] = mapped_column(default=False, server_default=false())
     status: Mapped[str] = mapped_column(String(12), default="active", index=True)
     attributes: Mapped[dict] = mapped_column(JSON, default=dict)
     hue: Mapped[int] = mapped_column(Integer, default=210)
