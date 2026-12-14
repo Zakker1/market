@@ -1,1 +1,4 @@
 #include "Generated.xcconfig"
+
+// Site domain for Universal Links (https://<host>/listing/...). CI replaces it; see docs/RELEASE.md.
+SAUDA_HOST = sauda.local

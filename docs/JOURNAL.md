@@ -4,6 +4,23 @@
 Новые записи добавляются сверху. Граф знаний о проекте лежит в `docs/memory/knowledge-graph.jsonl`
 (MCP-сервер `memory`, см. `.mcp.json`).
 
+## 14.12.2026. Приложение для iPhone (iOS)
+
+На этом компьютере Windows: Xcode и Mac нет, собрать и подписать iOS-приложение локально нельзя. Решение: сборка
+на macOS-машине GitHub Actions (`.github/workflows/ios.yml`, запуск вручную). Подпись облачная: Xcode сам создаёт
+сертификат и профиль по ключу App Store Connect API, сертификаты вручную не нужны. Без секретов workflow только
+проверяет, что приложение собирается (`--no-codesign`).
+Доделана iOS-часть проекта:
+- иконка из `backend/app/static/icons/icon.svg` во всю площадь (iOS сам скругляет углы), все размеры, без
+  прозрачности; экран запуска тёмный (#0B1530) с логотипом;
+- подписи к запросам камеры, фото и Face ID на русском и казахском (InfoPlist.strings, добавлены в проект Xcode);
+- Universal Links: `Runner.entitlements` с `applinks:$(SAUDA_HOST)`, домен в `Flutter/Debug|Release.xcconfig`
+  (CI подставляет `SAUDA_HOST`), сервер уже отдаёт apple-app-site-association;
+- `ITSAppUsesNonExemptEncryption=false`, `NSAllowsLocalNetworking` для локального API при разработке.
+PIN и Face ID уже работали через local_auth, переходы по ссылкам через `deep_link.dart`, менять Dart-код не
+пришлось. Push на телефон не подключены (нет Firebase/APNs), записано в RELEASE.md.
+Проверить сборку можно только на macOS: первый запуск workflow покажет результат.
+
 ## 13.12.2026. Сверка с ТЗ: партия от нескольких продавцов (BOT-004) и квитанции (PAY-002)
 
 Все 47 требований ТЗ v0.1 сверены с кодом. Два пробела закрыты:

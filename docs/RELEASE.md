@@ -34,11 +34,27 @@
 6. SHA-256 ключа подписи приложения из Play Console (App signing) записать в `SAUDA_ANDROID_SHA256`.
 
 ## iOS (App Store)
-1. Нужен Mac с Xcode и аккаунт Apple Developer (Team ID).
-2. В Xcode: Signing & Capabilities, команда, Associated Domains `applinks:<домен>`, Push Notifications
-   (для FCM/APNs).
-3. `flutter build ipa --release --dart-define=API_URL=https://<домен>/api/v1`, загрузка через Transporter.
-4. `SAUDA_IOS_APP_ID=<TEAMID>.kz.sauda.sauda` на сервере. TestFlight для пилота.
+Уже в проекте (14.12.2026): иконка и экран запуска в фирменных цветах, подписи к запросам камеры, фото и Face ID
+на русском и казахском (`ios/Runner/ru.lproj`, `kk.lproj`), Universal Links через `Runner.entitlements`
+(`applinks:$(SAUDA_HOST)`, домен в `ios/Flutter/*.xcconfig`), отметка об отсутствии собственного шифрования
+(TestFlight не спрашивает про экспорт), минимальная iOS 15.
+
+Mac не нужен: сборка идёт на macOS-машине GitHub (`.github/workflows/ios.yml`, запуск вручную во вкладке Actions).
+1. Аккаунт Apple Developer (99 $ в год), Team ID в Membership.
+2. App Store Connect → Apps → «+»: новое приложение с Bundle ID `kz.sauda.sauda` (сначала зарегистрировать его в
+   Certificates, Identifiers & Profiles, включить Associated Domains).
+3. App Store Connect → Users and Access → Integrations → App Store Connect API: ключ с ролью Admin. Скачать `.p8`
+   (скачивается один раз), записать Key ID и Issuer ID.
+4. GitHub → Settings → Secrets and variables → Actions. Secrets: `APPLE_TEAM_ID`, `APPSTORE_KEY_ID`,
+   `APPSTORE_ISSUER_ID`, `APPSTORE_KEY_P8` (содержимое `.p8` в base64: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("AuthKey_XXXX.p8"))`).
+   Variables: `SAUDA_API_URL=https://<домен>/api/v1`, `SAUDA_HOST=<домен>`.
+5. Actions → iOS → Run workflow, галочка «Sign and upload to TestFlight». Номер сборки = номер запуска.
+   Без галочки: проверка, что приложение собирается, без аккаунта Apple.
+6. `SAUDA_IOS_APP_ID=<TEAMID>.kz.sauda.sauda` на сервере (файл apple-app-site-association для ссылок).
+7. TestFlight: добавить тестировщиков, установить приложение TestFlight на iPhone.
+
+Push-уведомления на телефон пока не подключены (нет Firebase/APNs): когда появятся, добавить в entitlements
+`aps-environment` и включить Push Notifications у идентификатора приложения.
 
 ## Перед пилотом (сервер)
 - `SAUDA_ENVIRONMENT=production`, свой `SAUDA_PUBLIC_URL`, HTTPS, PostgreSQL, `SAUDA_METRICS_TOKEN`.

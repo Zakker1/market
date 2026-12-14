@@ -1,0 +1,88 @@
+# iOS build on a GitHub macOS runner (no Mac needed locally).
+# Run by hand: Actions → iOS → Run workflow.
+#   testflight = false: unsigned build, only checks that the iOS app compiles (no Apple account needed).
+#   testflight = true:  signed build uploaded to App Store Connect / TestFlight. Needs repository secrets
+#     APPLE_TEAM_ID, APPSTORE_KEY_ID, APPSTORE_ISSUER_ID, APPSTORE_KEY_P8 (base64 of AuthKey_XXXX.p8, role Admin)
+#   and repository variables SAUDA_API_URL (https://<domain>/api/v1) and SAUDA_HOST (<domain>). See docs/RELEASE.md.
+# Signing is "cloud signing": Xcode creates the certificate and profile itself through the API key.
+name: iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: "Sign and upload to TestFlight"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      API_URL: ${{ vars.SAUDA_API_URL }}
+      SAUDA_HOST: ${{ vars.SAUDA_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.2"
+          cache: true
+      - run: flutter pub get
+
+      - name: Unsigned build (compile check)
+        if: ${{ !inputs.testflight }}
+        run: flutter build ios --release --no-codesign ${API_URL:+--dart-define=API_URL=$API_URL}
+
+      - name: Prepare signing
+        if: ${{ inputs.testflight }}
+        env:
+          KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          test -n "$KEY_P8" && test -n "$KEY_ID" && test -n "$TEAM_ID" || { echo "Apple secrets are not set"; exit 1; }
+          test -n "$API_URL" && test -n "$SAUDA_HOST" || { echo "Set variables SAUDA_API_URL and SAUDA_HOST"; exit 1; }
+          echo "$KEY_P8" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+          sed -i '' "s/^SAUDA_HOST = .*/SAUDA_HOST = $SAUDA_HOST/" ios/Flutter/Release.xcconfig
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+
+      - name: Archive and upload to TestFlight
+        if: ${{ inputs.testflight }}
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $RUNNER_TEMP/AuthKey.p8 -authenticationKeyID $KEY_ID -authenticationKeyIssuerID $ISSUER_ID"
+          flutter build ios --release --config-only --build-number=${{ github.run_number }} --dart-define=API_URL=$API_URL
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" $AUTH archive
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" $AUTH
+
+      - name: Remove key
+        if: ${{ always() }}
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"

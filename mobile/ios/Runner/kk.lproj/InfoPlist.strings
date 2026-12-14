@@ -1,0 +1,5 @@
+/* Жүйелік рұқсат сұрауларының мәтіндері (қазақша). */
+"CFBundleDisplayName" = "Sauda";
+"NSPhotoLibraryUsageDescription" = "Хабарландыруға фото қосу үшін";
+"NSCameraUsageDescription" = "Хабарландыруға тауарды суретке түсіру үшін";
+"NSFaceIDUsageDescription" = "Қолданбаны PIN-код орнына Face ID арқылы ашу үшін";

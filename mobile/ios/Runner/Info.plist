@@ -10,6 +10,18 @@
 	<string>Чтобы сфотографировать товар для объявления</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Чтобы открывать приложение по Face ID вместо PIN-кода</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>ru</string>
+		<string>kk</string>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

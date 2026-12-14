@@ -1,0 +1,5 @@
+/* Подписи к системным запросам разрешений (русский). */
+"CFBundleDisplayName" = "Sauda";
+"NSPhotoLibraryUsageDescription" = "Чтобы добавить фото к объявлению";
+"NSCameraUsageDescription" = "Чтобы сфотографировать товар для объявления";
+"NSFaceIDUsageDescription" = "Чтобы открывать приложение по Face ID вместо PIN-кода";
