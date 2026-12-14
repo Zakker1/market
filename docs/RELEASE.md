@@ -15,7 +15,11 @@
 - Адрес API: `--dart-define=API_URL=https://<домен>/api/v1`.
 
 ## Android (Google Play)
-1. Установить Android Studio (SDK, build-tools), `flutter doctor` без ошибок по Android.
+1. Android SDK на компьютере DEV уже стоит (14.12.2026): `C:\Android\Sdk`, JDK 17, подробности и обходы ошибок
+   в JOURNAL.md. Перед сборкой в новом терминале: `$env:JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=C:\Android\tmp"`.
+   Тестовый APK против API на этом компьютере:
+   `flutter build apk --release --dart-define=API_URL=http://<IP компьютера>:8010/api/v1 --android-project-arg=saudaCleartext=true`.
+   Для Google Play: `flutter build appbundle --dart-define=API_URL=https://<домен>/api/v1 --android-project-arg=saudaHost=<домен>` (без cleartext).
 2. Создать ключ загрузки:
    `keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`
    Хранить ключ и пароли вне репозитория (менеджер паролей, секреты CI).

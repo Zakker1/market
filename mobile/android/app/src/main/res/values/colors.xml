@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand background: the same dark blue as the site icon and the iOS launch screen. -->
+    <color name="sauda_bg">#0B1530</color>
+</resources>

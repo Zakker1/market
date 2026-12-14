@@ -30,6 +30,8 @@ android {
         minSdk = flutter.minSdkVersion
         // Site host for App Links (https://<host>/listing/...). Pass -PsaudaHost=<domain> once the domain is chosen.
         manifestPlaceholders["saudaHost"] = (project.findProperty("saudaHost") as String?) ?: "sauda.local"
+        // Plain HTTP for a test build against http://<computer IP>:8010: -PsaudaCleartext=true. Off by default.
+        manifestPlaceholders["saudaCleartext"] = (project.findProperty("saudaCleartext") as String?) ?: "false"
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
@@ -50,6 +52,12 @@ android {
         }
     }
 
+    lint {
+        // lintVitalAnalyzeRelease crashes inside Lint itself (NoSuchMethodError in JavaDocParser) on this
+        // AGP/JDK pair: a tool bug, not a finding. Release builds skip it; `gradlew lint` still works.
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             // Without key.properties the build falls back to debug keys: fine for testing, rejected by Google Play.
@@ -67,4 +75,9 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // LaunchTheme inherits Theme.AppCompat: local_auth crashes on Android 8 and below otherwise.
+    implementation("androidx.appcompat:appcompat:1.7.1")
 }

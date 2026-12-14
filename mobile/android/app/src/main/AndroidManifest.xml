@@ -2,10 +2,12 @@
     <!-- Release builds need it too: the debug manifest adds it only for development. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- Plain HTTP is off; -PsaudaCleartext=true turns it on for a test build against the API on the local network. -->
     <application
         android:label="Sauda"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="${saudaCleartext}">
         <activity
             android:name=".MainActivity"
             android:exported="true"

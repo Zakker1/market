@@ -4,6 +4,30 @@
 Новые записи добавляются сверху. Граф знаний о проекте лежит в `docs/memory/knowledge-graph.jsonl`
 (MCP-сервер `memory`, см. `.mcp.json`).
 
+## 14.12.2026. Приложение для Android: первая сборка APK на этом компьютере
+
+Установлены Microsoft OpenJDK 17 (winget) и Android SDK в `C:\Android\Sdk` без Android Studio: command-line tools
+24 (сверены по SHA-1 из манифеста Google), platform-tools, platforms/android-36, build-tools/36.0.0,
+ndk/28.2.13676358. Заданы `JAVA_HOME`, `ANDROID_HOME`, `flutter config --android-sdk/--jdk-dir`.
+Проблемы и решения:
+- Java падала с `Unable to establish loopback connection` (Selector на Windows открывает AF_UNIX-сокет во временной
+  папке, а она недоступна). Решение: `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\Android\tmp`.
+- Новый `sdkmanager.bat` стал обёрткой над Android CLI и режет имена пакетов по `;` («Package ndk not found»),
+  поэтому Gradle не мог сам поставить NDK. Решение: ставить через `android.exe sdk install ndk/28.2.13676358 ...`
+  (имена через `/`).
+- `lintVitalAnalyzeRelease` падает внутри Lint (NoSuchMethodError в JavaDocParser). Это ошибка инструмента,
+  в `build.gradle.kts` отключено `lint.checkReleaseBuilds`.
+Настройка Android:
+- иконка из `icon.svg`: обычная (все плотности) и адаптивная (фон #0B1530, логотип в безопасной зоне, monochrome
+  для тематических иконок Android 13);
+- заставка: тёмный фон с логотипом до Android 12, `windowSplashScreen*` для Android 12+ (`values-v31`);
+- `LaunchTheme` на `Theme.AppCompat.DayNight.NoActionBar` и зависимость appcompat: этого требует local_auth
+  (иначе вылет на Android 8 и ниже); PIN и отпечаток через `FlutterFragmentActivity` уже были;
+- HTTP без TLS запрещён, для тестовой сборки против API на компьютере в локальной сети включается
+  `--android-project-arg=saudaCleartext=true`. App Links (`/listing/`, `/user/`, `/chats/`) уже были настроены.
+Собран `app-release.apk` (52,6 МБ, minSdk 24, targetSdk 36) с `API_URL=http://192.168.1.71:8010/api/v1`, подписан
+отладочным ключом (для Google Play нужен ключ из `key.properties`, см. RELEASE.md).
+
 ## 14.12.2026. Приложение для iPhone (iOS)
 
 На этом компьютере Windows: Xcode и Mac нет, собрать и подписать iOS-приложение локально нельзя. Решение: сборка
