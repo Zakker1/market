@@ -41,6 +41,7 @@ dependencies:
   local_auth: ^3.0.3
   crypto: ^3.0.8
   lucide_icons_flutter: ^4.0.5
+  flutter_svg: ^2.6.0
 
 dev_dependencies:
   flutter_test:

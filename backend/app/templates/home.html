@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/card.html" import icon, listing_card with context %}
+{% from "partials/category_art.html" import cat_art %}
 {% block body_class %}page-home{% endblock %}
 {% block content %}
 
@@ -99,7 +100,7 @@
     <div class="cats">
       {% for c in top_categories %}
       <a class="cat reveal" href="/catalog?category={{ c.slug }}" style="--i:{{ loop.index0 }}">
-        <span class="cat__ic">{{ icon(c.icon) }}</span>
+        <span class="cat__art">{{ cat_art(c.slug) }}</span>
         <span class="cat__name">{{ c.name|t }}</span>
         <span class="cat__kk">{{ c.name_kk }}</span>
       </a>

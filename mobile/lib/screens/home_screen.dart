@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../category_art.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -241,39 +242,56 @@ class _Categories extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 112,
+      height: 148,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: cats.length,
         separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, i) {
-          final c = cats[i];
-          return Material(
-            color: AppColors.card,
-            borderRadius: BorderRadius.circular(18),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(18),
-              onTap: () => Shell.openCatalog(context, category: c.slug),
-              child: SizedBox(
-                width: 104,
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Container(
-                    width: 46, height: 46,
-                    decoration: BoxDecoration(color: AppColors.accentTint, borderRadius: BorderRadius.circular(14)),
-                    child: Icon(categoryIcons[c.icon] ?? LucideIcons.package, color: AppColors.accent),
-                  ),
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Text(c.name, maxLines: 2, textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, height: 1.2)),
-                  ),
-                ]),
-              ),
+        itemBuilder: (context, i) => _CategoryTile(cats[i]),
+      ),
+    );
+  }
+}
+
+/// Category card with its animated illustration; a tap plays the picture faster, then opens the catalog.
+class _CategoryTile extends StatefulWidget {
+  const _CategoryTile(this.c);
+  final Category c;
+
+  @override
+  State<_CategoryTile> createState() => _CategoryTileState();
+}
+
+class _CategoryTileState extends State<_CategoryTile> {
+  final _art = GlobalKey<CategoryArtState>();
+
+  Category get c => widget.c;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTapDown: (_) => _art.currentState?.boost(),
+        onTap: () => Shell.openCatalog(context, category: c.slug),
+        child: SizedBox(
+          width: 118,
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            if (CategoryArt.has(c.slug))
+              CategoryArt(key: _art, slug: c.slug, width: 92)
+            else
+              SizedBox(height: 69, child: Icon(categoryIcons[c.icon] ?? LucideIcons.package, color: AppColors.accent, size: 32)),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Text(c.name, maxLines: 2, textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, height: 1.2)),
             ),
-          );
-        },
+          ]),
+        ),
       ),
     );
   }

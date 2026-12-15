@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "partials/card.html" import icon, listing_card with context %}
 {% from "partials/forms.html" import category_options with context %}
+{% from "partials/category_art.html" import cat_art %}
 {% block title %}{{ current_category.name|t if current_category else _("Каталог") }} · {{ app_name }}{% endblock %}
 {% macro attr_hidden() %}{% for name, vs in chosen.items() %}{% for v in vs %}<input type="hidden" name="attr" value="{{ name }}:{{ v }}">{% endfor %}{% endfor %}{% for name, (lo, hi) in ranges_in.items() %}<input type="hidden" name="range" value="{{ name }}:{{ lo }}-{{ hi }}">{% endfor %}{% endmacro %}
 {% block content %}
@@ -115,7 +116,7 @@
     <div class="catgroups">
       {% for top, children in sections if children %}
       <div class="catgroup">
-        <h2><a href="/catalog?category={{ top.slug }}">{{ icon(top.icon) }}{{ top.name|t }}</a></h2>
+        <h2><a href="/catalog?category={{ top.slug }}"><span class="catgroup__art">{{ cat_art(top.slug) }}</span>{{ top.name|t }}</a></h2>
         <ul>{% for c in children[:6] %}<li><a href="/catalog?category={{ c.slug }}">{{ c.name|t }}</a></li>{% endfor %}
         {% if children|length > 6 %}<li><a href="/catalog?category={{ top.slug }}">{{ _("Ещё") }} {{ children|length - 6 }}…</a></li>{% endif %}</ul>
       </div>
