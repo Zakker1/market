@@ -12,8 +12,11 @@ import 'widgets.dart';
 /// (tools/gen_category_art.py). A still base plus moving parts; a tap makes everything move twice as fast
 /// for a moment and the picture hops. With the system's "remove animations" setting the picture stands still.
 class CategoryArt extends StatefulWidget {
-  const CategoryArt({super.key, required this.slug, this.width = 96, this.playing = true});
+  const CategoryArt({super.key, required this.slug, this.width = 96, this.playing = true, this.scene = false});
   final String slug;
+
+  /// True takes the drawing from the scenes of the home page blocks (sale, buy, exchange, fair, ...).
+  final bool scene;
   final double width;
 
   /// False keeps the picture still (for example while its list is not on screen).
@@ -33,7 +36,7 @@ class CategoryArtState extends State<CategoryArt> with SingleTickerProviderState
   double _boostLeft = 0;
   bool _still = false;
 
-  ArtSpec get _spec => categoryArt[widget.slug] ?? categoryArt['other']!;
+  ArtSpec get _spec => widget.scene ? sceneArt[widget.slug]! : categoryArt[widget.slug] ?? categoryArt['other']!;
 
   void _tick(Duration now) {
     final dt = (now - _last).inMicroseconds / 1e6;
@@ -83,11 +86,11 @@ class CategoryArtState extends State<CategoryArt> with SingleTickerProviderState
 
   @override
   Widget build(BuildContext context) {
-    final w = widget.width, h = w * artViewHeight / artViewWidth, k = w / artViewWidth;
+    final spec = _spec;
+    final w = widget.width, h = w * spec.height / spec.width, k = w / spec.width;
     // Outlines and the ground shadow follow the text colour, as on the website (currentColor)
     final theme = SvgTheme(currentColor: context.pal.text);
-    Widget layer(String body) => SvgPicture.string(artSvg(body), width: w, height: h, theme: theme, allowDrawingOutsideViewBox: true);
-    final spec = _spec;
+    Widget layer(String body) => SvgPicture.string(artSvg(body, spec.width, spec.height), width: w, height: h, theme: theme, allowDrawingOutsideViewBox: true);
     return ExcludeSemantics(
       child: SizedBox(
         width: w,
@@ -113,10 +116,10 @@ class CategoryArtState extends State<CategoryArt> with SingleTickerProviderState
       return child; // drawn in its resting place, fully visible
     }
     final f = (((t - p.delay) / p.dur) % 1 + 1) % 1;
-    final m = _Motion.of(p.kind, f, p.amp);
+    final m = _Motion.of(p.kind, f, p.amp, p.dx);
     final ox = p.ox * k, oy = p.oy * k;
     final matrix = Matrix4.identity()
-      ..translateByDouble(ox, oy + m.dy * k, 0, 1)
+      ..translateByDouble(ox + m.dx * k, oy + m.dy * k, 0, 1)
       ..rotateZ(m.angle * math.pi / 180)
       ..scaleByDouble(m.sx, m.sy, 1, 1)
       ..translateByDouble(-ox, -oy, 0, 1);
@@ -127,8 +130,8 @@ class CategoryArtState extends State<CategoryArt> with SingleTickerProviderState
 
 /// One frame of a motion kind at phase [f] (0..1): the same curves as the CSS keyframes.
 class _Motion {
-  const _Motion({this.angle = 0, this.dy = 0, this.sx = 1, this.sy = 1, this.opacity = 1});
-  final double angle, dy, sx, sy, opacity;
+  const _Motion({this.angle = 0, this.dx = 0, this.dy = 0, this.sx = 1, this.sy = 1, this.opacity = 1});
+  final double angle, dx, dy, sx, sy, opacity;
 
   static double _wave(double f) => (1 - math.cos(2 * math.pi * f)) / 2; // 0 → 1 → 0
 
@@ -142,15 +145,24 @@ class _Motion {
     return stops.last.$2;
   }
 
-  static _Motion of(String kind, double f, double amp) {
+  static _Motion of(String kind, double f, double amp, double dx) {
     switch (kind) {
       case 'spin':
         return _Motion(angle: 360 * f);
       case 'swing':
         return _Motion(angle: -amp * math.cos(2 * math.pi * f));
       case 'bob':
-      case 'slide':
         return _Motion(dy: amp * _wave(f));
+      case 'slide':
+        return _Motion(dx: dx * _wave(f), dy: amp * _wave(f));
+      case 'swap':
+        // Over one arc to the other place, a pause, and back along the opposite arc (as the CSS keyframes)
+        if (f < .12 || f >= .94) return const _Motion();
+        if (f >= .44 && f < .62) return _Motion(dx: dx);
+        final there = f < .44;
+        final t = Curves.easeInOut.transform(there ? (f - .12) / .32 : (f - .62) / .32);
+        final arc = math.sin(math.pi * t);
+        return there ? _Motion(dx: dx * t, dy: amp * arc) : _Motion(dx: dx * (1 - t), dy: -amp * arc);
       case 'hop':
         return _Motion(
           dy: amp * _keys(f, [(0, 0), (.55, 0), (.7, 1), (.85, .3), (1, 0)]),

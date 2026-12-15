@@ -254,18 +254,152 @@ ART: dict[str, dict] = {
 
 VIEW = "0 0 120 90"
 
+# ---------------------------------------------------------------------------------------------------------------
+# Scenes of the home page blocks (directions and perks), 160x110 view box, same style and motion kinds.
+SCENE_VIEW = "0 0 160 110"
+TXT = 'font-family="Onest, sans-serif" font-weight="800" text-anchor="middle"'
 
-def web_svg(slug: str) -> str:
-    a = ART[slug]
+
+def tag(x: float, y: float, color: str = SUN) -> str:
+    """Price tag with the tenge sign hanging from (x, y)."""
+    return (f'<path d="M{x} {y}v8" {T}/><path d="M{x - 11} {y + 14}l11-7 11 7v20a3 3 0 0 1-3 3h-16a3 3 0 0 1-3-3z" fill="{color}" {S}/>'
+            f'<circle cx="{x}" cy="{y + 13}" r="1.8" fill="currentColor"/>'
+            f'<text x="{x}" y="{y + 31}" font-size="13" fill="{INK}" {TXT}>₸</text>')
+
+
+def scallops(x: float, y: float, n: int, w: float) -> str:
+    out = []
+    for i in range(n):
+        c = CORAL if i % 2 == 0 else WHITE
+        out.append(f'<path d="M{x + i * w} {y}a{w / 2} 8 0 0 0 {w} 0z" fill="{c}" {T}/>')
+    return "".join(out)
+
+
+SCENES: dict[str, dict] = {
+    # Sale: a market stall, a price tag swinging under the awning, steam over the kettle
+    "sale": {
+        "base": shadow(80, 62, 102) + f'<path d="M30 64V26M130 64V26" {S}/>'
+                f'<rect x="22" y="14" width="116" height="12" rx="3" fill="{CORAL}" {S}/>' + scallops(22, 26, 5, 23.2)
+                + f'<path d="M38 56c0-9 6-14 14-14s14 5 14 14z" fill="{SKY}" {S}/><path d="M46 42c0-4 12-4 12 0" fill="{SKY2}" {S}/>'
+                f'<path d="M66 50l9-6" stroke="currentColor" stroke-width="4.4" stroke-linecap="round"/><path d="M66 50l9-6" stroke="{SKY}" stroke-width="2" stroke-linecap="round"/>'
+                f'<rect x="84" y="38" width="32" height="20" rx="4" fill="{VIOLET}" {S}/><circle cx="94" cy="48" r="5" fill="{INK}" {T}/>'
+                f'<rect x="103" y="44" width="9" height="3" rx="1.5" fill="{WHITE}"/><rect x="103" y="50" width="6" height="3" rx="1.5" fill="{WHITE}"/>'
+                f'<path d="M110 38l6-9" {T}/>'
+                f'<rect x="20" y="58" width="120" height="38" rx="5" fill="{WOOD}" {S}/><path d="M21.2 68h117.6" stroke="{SUN}" stroke-width="4"/>'
+                + curl(48, 84, CORAL, 1.1) + curl(80, 84, CORAL, 1.1) + curl(112, 84, CORAL, 1.1),
+        "parts": [
+            part("swing", tag(124, 26), 124, 26, 2.6, a=10),
+            part("float", f'<path d="M77 38c-3-4 3-6 0-10" fill="none" stroke="{SKY2}" stroke-width="2.2" stroke-linecap="round"/>', 77, 38, 2.4),
+            part("float", f'<path d="M82 40c-3-4 3-6 0-10" fill="none" stroke="{SKY2}" stroke-width="2.2" stroke-linecap="round"/>', 82, 40, 2.4, 1.2),
+            part("twinkle", star(146, 44, 6), 146, 44, 2.2, .4),
+        ],
+    },
+    # Buy: a request bubble with a budget, a magnifier over the listings, replies popping up
+    "buy": {
+        "base": shadow(80, 64, 102)
+                + f'<path d="M12 14a8 8 0 0 1 8-8h60a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8H34l-10 8v-8h-4a8 8 0 0 1-8-8z" fill="{WHITE}" {S}/>'
+                f'<circle cx="26" cy="21" r="5" fill="none" {T}/><path d="M30 25l4 4" {T}/>'
+                f'<rect x="38" y="16" width="38" height="5" rx="2.5" fill="currentColor" opacity=".35"/><rect x="38" y="25" width="26" height="5" rx="2.5" fill="currentColor" opacity=".2"/>'
+                f'<rect x="20" y="34" width="34" height="9" rx="4.5" fill="{SUN}" {T}/><text x="37" y="41.6" font-size="8" fill="{INK}" {TXT}>₸ ₸ ₸</text>'
+                + "".join(f'<rect x="{x}" y="66" width="34" height="30" rx="4" fill="{STEEL}" {S}/><rect x="{x + 5}" y="71" width="24" height="12" rx="2" fill="{c}"/>'
+                          f'<rect x="{x + 5}" y="87" width="16" height="4" rx="2" fill="currentColor" opacity=".3"/>'
+                          for x, c in ((22, SKY), (63, CORAL), (104, MINT))),
+        "parts": [
+            part("pop", f'<rect x="100" y="8" width="44" height="14" rx="7" fill="{MINT}" {T}/><circle cx="108" cy="15" r="3.2" fill="{WHITE}"/><rect x="114" y="13" width="24" height="4" rx="2" fill="{WHITE}" opacity=".85"/>', 100, 22, 3.0),
+            part("pop", f'<rect x="108" y="27" width="44" height="14" rx="7" fill="{SKY}" {T}/><circle cx="116" cy="34" r="3.2" fill="{WHITE}"/><rect x="122" y="32" width="24" height="4" rx="2" fill="{WHITE}" opacity=".85"/>', 108, 41, 3.0, .5),
+            part("pop", f'<rect x="100" y="46" width="44" height="14" rx="7" fill="{VIOLET}" {T}/><circle cx="108" cy="53" r="3.2" fill="{WHITE}"/><rect x="114" y="51" width="24" height="4" rx="2" fill="{WHITE}" opacity=".85"/>', 100, 60, 3.0, 1.0),
+            part("slide", f'<circle cx="40" cy="76" r="13" fill="{ICE}" fill-opacity=".55" {S} stroke-width="3.2"/><path d="M49.5 85.5l10 10" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>'
+                          f'<path d="M50 86l9.5 9.5" stroke="{SUN}" stroke-width="2.6" stroke-linecap="round"/>', 40, 76, 3.6, dx=80),
+        ],
+    },
+    # Exchange: two things swap places around a circle of arrows, a coin for the surcharge in the middle
+    "exchange": {
+        "base": shadow(80, 64, 102)
+                + f'<path d="M40 38C52 18 108 18 120 38" fill="none" stroke="{SKY2}" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 7"/>'
+                f'<path d="M113 33l7 5 1-9" fill="none" stroke="{SKY2}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
+                f'<path d="M120 88C108 108 52 108 40 88" fill="none" stroke="{CORAL}" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 7"/>'
+                f'<path d="M47 93l-7-5-1 9" fill="none" stroke="{CORAL}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+        "parts": [
+            part("twinkle", f'<circle cx="80" cy="63" r="9" fill="{SUN}" {S}/><text x="80" y="67.5" font-size="12" fill="{INK}" {TXT}>₸</text>', 80, 63, 4.0, 2.0),
+            part("swap", f'<rect x="22" y="52" width="36" height="24" rx="5" fill="{SKY}" {S}/><rect x="28" y="47" width="10" height="6" rx="2" fill="{SKY2}" {T}/>'
+                         f'<circle cx="40" cy="64" r="8" fill="{INK}" {T}/><circle cx="40" cy="64" r="3.4" fill="{STEEL}"/><circle cx="52" cy="57" r="1.8" fill="{SUN}"/>',
+                 40, 63, 4.0, sx=80, sy=-24),
+            part("swap", f'<rect x="100" y="52" width="40" height="22" rx="11" fill="{VIOLET}" {S}/><path d="M110 59v8M106 63h8" stroke="{WHITE}" stroke-width="2.4" stroke-linecap="round"/>'
+                         f'<circle cx="128" cy="60" r="2.4" fill="{SUN}"/><circle cx="133" cy="66" r="2.4" fill="{CORAL}"/>',
+                 120, 63, 4.0, sx=-80, sy=24),
+        ],
+    },
+    # Fair results: scales in balance with two equal listings, and a crossed-out crown
+    "fair": {
+        "base": shadow(80, 46, 102) + f'<path d="M80 30v64" {S} stroke-width="3.4"/><rect x="56" y="92" width="48" height="8" rx="4" fill="{INK}" {S}/>'
+                f'<path d="M124 30l-3-17 10 8 7-12 7 12 10-8-3 17z" fill="{SUN}" {S}/><circle cx="138" cy="9" r="2.4" fill="{CORAL}" {T}/>'
+                f'<path d="M118 34l40-30" stroke="currentColor" stroke-width="6.4" stroke-linecap="round"/><path d="M118 34l40-30" stroke="{CORAL}" stroke-width="3.2" stroke-linecap="round"/>' + curl(80, 84, SUN, 1),
+        "parts": [
+            part("swing", f'<rect x="28" y="30" width="104" height="6" rx="3" fill="{SKY2}" {S}/><circle cx="80" cy="30" r="5" fill="{SUN}" {S}/>'
+                          f'<path d="M36 34l-12 30M36 34l12 30M124 34l-12 30M124 34l12 30" {T}/>'
+                          f'<path d="M18 64h36a18 10 0 0 1-36 0z" fill="{SUN}" {S}/><path d="M106 64h36a18 10 0 0 1-36 0z" fill="{SUN}" {S}/>'
+                          f'<rect x="27" y="50" width="18" height="14" rx="2" fill="{CORAL}" {T}/><rect x="31" y="53" width="10" height="5" rx="1" fill="{WHITE}" opacity=".85"/>'
+                          f'<rect x="115" y="50" width="18" height="14" rx="2" fill="{MINT}" {T}/><rect x="119" y="53" width="10" height="5" rx="1" fill="{WHITE}" opacity=".85"/>',
+                 80, 32, 3.4, a=4),
+        ],
+    },
+    # Safety: a phone with an SMS code typing in, a shield, and a blurred spot instead of the exact address
+    "safety": {
+        "base": shadow(80, 60, 102) + f'<rect x="24" y="10" width="46" height="86" rx="8" fill="{INK}" {S}/><rect x="29" y="18" width="36" height="66" rx="3" fill="{ICE}"/>'
+                f'<path d="M33 26a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H41l-5 4v-4h0a3 3 0 0 1-3-3z" fill="{SKY}"/>'
+                f'<rect x="38" y="27" width="18" height="3" rx="1.5" fill="{WHITE}"/><rect x="38" y="32" width="11" height="3" rx="1.5" fill="{WHITE}" opacity=".7"/>'
+                f'<rect x="33" y="52" width="28" height="13" rx="3" fill="{WHITE}" {T}/><rect x="42" y="88" width="10" height="3" rx="1.5" fill="{WHITE}" opacity=".5"/>'
+                f'<circle cx="136" cy="82" r="15" fill="{SKY}" opacity=".22"/><circle cx="136" cy="82" r="15" fill="none" stroke="{SKY2}" stroke-width="1.8" stroke-dasharray="3 4"/>',
+        "parts": [
+            *[part("blink", f'<circle cx="{x}" cy="58.5" r="2.6" fill="{INK}"/>', x, 58.5, 2.8, d) for x, d in ((39, 0), (45.5, .3), (52, .6), (58.5, .9))],
+            part("bob", f'<path d="M100 26l24 8v18c0 18-10 30-24 36-14-6-24-18-24-36V34z" fill="{MINT}" {S}/><path d="M100 32l18 6v14c0 14-8 23-18 28z" fill="{MINT2}" opacity=".55"/>'
+                        f'<path d="M89 56l8 8 15-16" fill="none" stroke="{WHITE}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>', 100, 88, 3.0, dy=-4),
+            part("pop", f'<path d="M136 92c-7-8-10-13-10-17a10 10 0 0 1 20 0c0 4-3 9-10 17z" fill="{CORAL}" {S}/><circle cx="136" cy="75" r="3.4" fill="{WHITE}"/>', 136, 92, 2.6, .8),
+        ],
+    },
+    # Price watch: the price line goes down, a tag shows the new price and a bell rings
+    "price": {
+        "base": shadow(76, 60, 102) + f'<rect x="12" y="18" width="96" height="74" rx="8" fill="{WHITE}" {S}/>'
+                f'<path d="M22 36h76M22 52h76M22 68h76" stroke="currentColor" stroke-width="1.2" opacity=".15"/>'
+                f'<path d="M22 34l18 6 16-2 18 18 22 10" fill="none" stroke="{CORAL}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>'
+                f'<path d="M22 34l18 6 16-2 18 18 22 10V84H22z" fill="{CORAL}" opacity=".12"/>'
+                f'<circle cx="22" cy="34" r="3" fill="{WHITE}" {T}/><circle cx="40" cy="40" r="3" fill="{WHITE}" {T}/><circle cx="56" cy="38" r="3" fill="{WHITE}" {T}/><circle cx="74" cy="56" r="3" fill="{WHITE}" {T}/>',
+        "parts": [
+            part("pop", f'<circle cx="96" cy="66" r="5.5" fill="{CORAL}" {S}/>', 96, 66, 2.4),
+            part("swing", tag(128, 52, MINT), 128, 52, 2.8, a=9),
+            part("swing", f'<path d="M136 10v5" {S}/><path d="M124 36c0-14 4-21 12-21s12 7 12 21l3 4h-30z" fill="{SUN}" {S}/><circle cx="136" cy="43" r="3.6" fill="{SUN2}" {S}/>',
+                 136, 10, 1.6, a=16),
+        ],
+    },
+    # Two languages: «Сәлем» and «Привет» bubbles above one search line with a blinking cursor
+    "lang": {
+        "base": shadow(80, 64, 102)
+                + f'<path d="M44 44c0 10 14 10 20 22M116 52c0 8-10 8-16 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2 5" stroke-linecap="round" opacity=".5"/>'
+                f'<rect x="14" y="68" width="132" height="26" rx="13" fill="{WHITE}" {S}/><circle cx="30" cy="80" r="5" fill="none" {T}/><path d="M34 84l4 4" {T}/>'
+                f'<text x="82" y="85" font-size="12" fill="{INK}" {TXT}>сәлем, привет</text>',
+        "parts": [
+            part("bob", f'<path d="M10 18a12 12 0 0 1 12-12h44a12 12 0 0 1 12 12 12 12 0 0 1-12 12H40l-8 8v-8h-10a12 12 0 0 1-12-12z" fill="{SKY}" {S}/>'
+                        f'<text x="44" y="23" font-size="13" fill="{INK}" {TXT}>Сәлем</text>', 44, 38, 2.8, dy=-4),
+            part("bob", f'<path d="M82 34a12 12 0 0 1 12-12h44a12 12 0 0 1 12 12 12 12 0 0 1-12 12h-10v8l-8-8H94a12 12 0 0 1-12-12z" fill="{SUN}" {S}/>'
+                        f'<text x="116" y="39" font-size="13" fill="{INK}" {TXT}>Привет</text>', 116, 54, 2.8, 1.4, dy=-4),
+            part("blink", f'<rect x="129" y="73" width="2.4" height="15" rx="1.2" fill="{SKY2}"/>', 130, 80, 1.1),
+        ],
+    },
+}
+
+
+def web_svg(slug: str, art: dict | None = None, view: str = VIEW) -> str:
+    a = (art or ART)[slug]
     parts = []
     for p in a["parts"]:
         style = f"--ox:{p['ox']}px;--oy:{p['oy']}px;--d:{p['dur']}s;--dl:{p['delay']}s"
         if "a" in p:
             style += f";--a:{p['a']}deg"
-        if "dy" in p:
-            style += f";--dy:{p['dy']}px"
+        for k in ("dy", "dx", "sx", "sy"):
+            if k in p:
+                style += f";--{k}:{p[k]}px"
         parts.append(f'<g class="ca-m ca-{p["kind"]}" style="{style}">{p["svg"]}</g>')
-    return (f'<svg class="ca" viewBox="{VIEW}" aria-hidden="true" focusable="false">{a["base"]}{"".join(parts)}</svg>')
+    return (f'<svg class="ca" viewBox="{view}" aria-hidden="true" focusable="false">{a["base"]}{"".join(parts)}</svg>')
 
 
 def write_web() -> None:
@@ -276,6 +410,13 @@ def write_web() -> None:
         lines.append(("{%- if" if first else "{%- elif") + f' slug == "{slug}" -%}}' + web_svg(slug))
         first = False
     lines.append('{%- else -%}' + web_svg("other") + "{%- endif -%}")
+    lines.append("{%- endmacro %}")
+    lines.append("{% macro scene_art(name) -%}")
+    first = True
+    for name in SCENES:
+        lines.append(("{%- if" if first else "{%- elif") + f' name == "{name}" -%}}' + web_svg(name, SCENES, SCENE_VIEW))
+        first = False
+    lines.append("{%- endif -%}")
     lines.append("{%- endmacro %}")
     (ROOT / "backend/app/templates/partials/category_art.html").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -294,6 +435,7 @@ CSS = """/* Generated by tools/gen_category_art.py. Motion of the category illus
 .ca-twinkle { animation-name: ca-twinkle; }
 .ca-float { animation-name: ca-float; animation-timing-function: ease-out; }
 .ca-slide { animation-name: ca-slide; }
+.ca-swap { animation-name: ca-swap; }
 .ca-grow { animation-name: ca-grow; }
 .ca-hammer { animation-name: ca-hammer; }
 .ca-still { animation: none; }
@@ -306,7 +448,11 @@ CSS = """/* Generated by tools/gen_category_art.py. Motion of the category illus
 @keyframes ca-blink { 0%, 40%, 100% { opacity: .2; } 50%, 90% { opacity: 1; } }
 @keyframes ca-twinkle { 0%, 100% { transform: scale(.45); opacity: .35; } 50% { transform: scale(1.1); opacity: 1; } }
 @keyframes ca-float { 0% { transform: translateY(6px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-12px); opacity: 0; } }
-@keyframes ca-slide { 0%, 100% { transform: none; } 50% { transform: translateY(var(--dy)); } }
+@keyframes ca-slide { 0%, 100% { transform: none; } 50% { transform: translate(var(--dx, 0px), var(--dy, 0px)); } }
+@keyframes ca-swap { 0%, 12% { transform: none; } 20% { transform: translate(calc(var(--sx) * .15), calc(var(--sy) * .6)); } 28% { transform: translate(calc(var(--sx) * .5), var(--sy)); }
+  36% { transform: translate(calc(var(--sx) * .85), calc(var(--sy) * .6)); } 44%, 62% { transform: translate(var(--sx), 0); }
+  70% { transform: translate(calc(var(--sx) * .85), calc(var(--sy) * -.6)); } 78% { transform: translate(calc(var(--sx) * .5), calc(var(--sy) * -1)); }
+  86% { transform: translate(calc(var(--sx) * .15), calc(var(--sy) * -.6)); } 94%, 100% { transform: none; } }
 @keyframes ca-grow { 0%, 100% { transform: scaleY(.55); } 50% { transform: none; } }
 @keyframes ca-hammer { 0%, 100% { transform: rotate(-22deg); } 55% { transform: rotate(-22deg); } 70% { transform: rotate(8deg); } 76% { transform: rotate(2deg); } 82% { transform: rotate(8deg); } }
 
@@ -340,30 +486,38 @@ def write_dart() -> None:
     out = ["// Generated by tools/gen_category_art.py: the category illustrations of the website, for Flutter.",
            "// Do not edit by hand.", "",
            "class ArtPart {",
-           "  const ArtPart(this.kind, this.svg, this.ox, this.oy, this.dur, {this.delay = 0, this.amp = 0});",
+           "  const ArtPart(this.kind, this.svg, this.ox, this.oy, this.dur, {this.delay = 0, this.amp = 0, this.dx = 0});",
            "  final String kind, svg;",
-           "  /// Pivot in the 120x90 view box, duration and delay in seconds, amplitude in degrees or view-box units.",
-           "  final double ox, oy, dur, delay, amp;",
+           "  /// Pivot in the view box, duration and delay in seconds, amplitude in degrees or view-box units,",
+           "  /// dx the horizontal travel (slide, swap).",
+           "  final double ox, oy, dur, delay, amp, dx;",
            "}", "",
            "class ArtSpec {",
-           "  const ArtSpec(this.base, this.parts);",
+           "  const ArtSpec(this.base, this.parts, {this.width = 120, this.height = 90});",
            "  final String base;",
+           "  final double width, height;",
            "  final List<ArtPart> parts;",
            "}", "",
-           "const artViewWidth = 120.0;", "const artViewHeight = 90.0;", "",
-           "String artSvg(String body) => '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"" + VIEW + "\">$body</svg>';", "",
-           "const categoryArt = <String, ArtSpec>{"]
-    for slug, a in ART.items():
-        out.append(f"  '{slug}': ArtSpec(")
-        out.append(f"    {dart_str(a['base'])},")
-        out.append("    [")
-        for p in a["parts"]:
-            amp = p.get("a", p.get("dy", 0))
-            out.append(f"      ArtPart('{p['kind']}', {dart_str(p['svg'])}, {float(p['ox'])}, {float(p['oy'])}, {float(p['dur'])}, "
-                       f"delay: {float(p['delay'])}, amp: {float(amp)}),")
-        out.append("    ],")
-        out.append("  ),")
-    out.append("};")
+           "String artSvg(String body, double w, double h) => '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 $w $h\">$body</svg>';", ""]
+
+    def dump(name: str, art: dict, size: str) -> None:
+        out.append(f"const {name} = <String, ArtSpec>{{")
+        for slug, a in art.items():
+            out.append(f"  '{slug}': ArtSpec(")
+            out.append(f"    {dart_str(a['base'])},")
+            out.append("    [")
+            for p in a["parts"]:
+                amp = p.get("a", p.get("dy", p.get("sy", 0)))
+                dx = p.get("dx", p.get("sx", 0))
+                out.append(f"      ArtPart('{p['kind']}', {dart_str(p['svg'])}, {float(p['ox'])}, {float(p['oy'])}, {float(p['dur'])}, "
+                           f"delay: {float(p['delay'])}, amp: {float(amp)}, dx: {float(dx)}),")
+            out.append(f"    ]{size},")
+            out.append("  ),")
+        out.append("};")
+        out.append("")
+
+    dump("categoryArt", ART, "")
+    dump("sceneArt", SCENES, ", width: 160, height: 110")
     (ROOT / "mobile/lib/category_art_data.dart").write_text("\n".join(out) + "\n", encoding="utf-8")
 
 
@@ -371,4 +525,4 @@ if __name__ == "__main__":
     write_web()
     write_css()
     write_dart()
-    print("category art:", ", ".join(ART), json.dumps(len(ART)))
+    print("category art:", ", ".join(ART), json.dumps(len(ART)), "scenes:", ", ".join(SCENES))

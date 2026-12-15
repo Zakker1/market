@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../category_art.dart';
+import 'home_blocks.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -19,13 +20,15 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late Future<(List<Listing>, List<Listing>, List<Category>)> _data = _load();
+  late Future<(List<Listing>, List<Listing>, List<Category>, List<Listing>)> _data = _load();
 
-  Future<(List<Listing>, List<Listing>, List<Category>)> _load() async {
+  Future<(List<Listing>, List<Listing>, List<Category>, List<Listing>)> _load() async {
     final cats = await Api.instance.categories();
     final fresh = await Api.instance.search(direction: 'sale');
     final wants = await Api.instance.search(direction: 'buy');
-    return (fresh.take(8).toList(), wants.take(3).toList(), cats);
+    final swaps = await Api.instance.search(direction: 'exchange');
+    // fresh listings only by freshness (no VIP or promotion): the newest large, then 6 more
+    return (fresh.take(7).toList(), wants.take(3).toList(), cats, swaps.take(1).toList());
   }
 
   @override
@@ -44,8 +47,16 @@ class _HomeScreenState extends State<HomeScreen> {
             else ...[
               _title(tr('Категории')),
               SliverToBoxAdapter(child: _Categories(snap.data!.$3.where((c) => c.parent == null).toList())),
+              _title(tr('Три направления на одной площадке')),
+              SliverToBoxAdapter(
+                child: DirectionsBlock(
+                  sale: _example(snap.data!.$1),
+                  buy: _example(snap.data!.$2),
+                  exchange: snap.data!.$4.firstOrNull,
+                ),
+              ),
               _title(tr('Свежие объявления'), action: () => Shell.openCatalog(context, direction: 'sale')),
-              ListingGrid(items: snap.data!.$1, padding: const EdgeInsets.fromLTRB(16, 0, 16, 8)),
+              FreshFeed(items: snap.data!.$1),
               _title(tr('Покупатели ищут'), action: () => Shell.openCatalog(context, direction: 'buy')),
               SliverList.list(children: [for (final w in snap.data!.$2) _WantTile(w)]),
               const SliverToBoxAdapter(child: _BotPromo()),
@@ -56,6 +67,10 @@ class _HomeScreenState extends State<HomeScreen> {
       },
     );
   }
+
+  /// A live example for a direction card: the newest one with a price and a real title.
+  static Listing? _example(List<Listing> items) =>
+      items.where((x) => x.price > 0 && x.title.length > 6).firstOrNull ?? items.firstOrNull;
 
   Widget _title(String text, {VoidCallback? action}) => SliverToBoxAdapter(
         child: Padding(

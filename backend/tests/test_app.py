@@ -1212,3 +1212,12 @@ def test_section_filter_offers_only_its_own_categories():
     assert page.count("<optgroup") == 1 and "Ноутбуки" in page and 'value="cars"' not in page
     assert client.get("/catalog").text.count("<optgroup") >= 15
     assert "data-totop" in page  # back-to-top arrow on every page
+
+
+def test_home_blocks_drawn_as_scenes():
+    # Three directions, fresh listings and perks: scenes instead of icon tiles, fresh ones by freshness only
+    html = client.get("/").text
+    assert 'class="dirs2"' in html and html.count('class="dir2 ') == 3
+    assert 'class="feed"' in html and "fc--lead" in html
+    assert html.count('class="perk2__art"') == 4
+    assert "VIP" not in html.split('class="feed"')[1].split("</section>")[0]

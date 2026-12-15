@@ -167,6 +167,22 @@ templates.env.globals["breadcrumbs_jsonld"] = breadcrumbs_jsonld
 templates.env.globals["listing_jsonld"] = listing_jsonld
 templates.env.filters["local"] = local_time
 templates.env.filters["ago"] = ago
+
+
+def top_slug(slug: str | None) -> str:
+    """Top-level category of a listing's category, for its animated picture."""
+    cat = repo.category_by_slug(slug)
+    while cat and cat.parent:
+        cat = repo.category_by_slug(cat.parent)
+    return cat.slug if cat else "other"
+
+
+def is_new(dt: datetime) -> bool:
+    """Published within the last hour: the card says «только что»."""
+    return (datetime.now(UTC) - dt).total_seconds() < 3600
+
+
+templates.env.globals.update(top_slug=top_slug, is_new=is_new)
 templates.env.globals.update(
     app_name=settings.app_name,
     cities=repo.CITIES,
@@ -227,14 +243,22 @@ def _dec(raw: str | None) -> Decimal | None:
 
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request):
-    fresh = search_listings(direction=Direction.sale)[:8]
+    # «Свежие объявления»: only by freshness (no VIP or promotion), the newest one shown large
+    fresh = search_listings(direction=Direction.sale)[:9]
     requests_ = search_listings(direction=Direction.buy)[:3]
+    swaps = search_listings(direction=Direction.exchange)[:1]
+    # one live example for each direction card
+    # one live example for each direction card: the newest one with a price and a real title
+    def example(items):
+        return next((x for x in items if x.price > 0 and len(x.title) > 6), items[0] if items else None)
+
+    examples = {"sale": example(fresh), "buy": example(requests_), "exchange": swaps[0] if swaps else None}
     stats = {
         "listings": len(search_listings()),
         "cities": len(repo.CITIES),
         "categories": len(repo.categories()),
     }
-    return render(request, "home.html", fresh=fresh, requests=requests_, stats=stats)
+    return render(request, "home.html", fresh=fresh, requests=requests_, stats=stats, examples=examples)
 
 
 @router.get("/catalog", response_class=HTMLResponse)

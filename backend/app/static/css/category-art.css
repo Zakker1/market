@@ -12,6 +12,7 @@
 .ca-twinkle { animation-name: ca-twinkle; }
 .ca-float { animation-name: ca-float; animation-timing-function: ease-out; }
 .ca-slide { animation-name: ca-slide; }
+.ca-swap { animation-name: ca-swap; }
 .ca-grow { animation-name: ca-grow; }
 .ca-hammer { animation-name: ca-hammer; }
 .ca-still { animation: none; }
@@ -24,7 +25,11 @@
 @keyframes ca-blink { 0%, 40%, 100% { opacity: .2; } 50%, 90% { opacity: 1; } }
 @keyframes ca-twinkle { 0%, 100% { transform: scale(.45); opacity: .35; } 50% { transform: scale(1.1); opacity: 1; } }
 @keyframes ca-float { 0% { transform: translateY(6px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-12px); opacity: 0; } }
-@keyframes ca-slide { 0%, 100% { transform: none; } 50% { transform: translateY(var(--dy)); } }
+@keyframes ca-slide { 0%, 100% { transform: none; } 50% { transform: translate(var(--dx, 0px), var(--dy, 0px)); } }
+@keyframes ca-swap { 0%, 12% { transform: none; } 20% { transform: translate(calc(var(--sx) * .15), calc(var(--sy) * .6)); } 28% { transform: translate(calc(var(--sx) * .5), var(--sy)); }
+  36% { transform: translate(calc(var(--sx) * .85), calc(var(--sy) * .6)); } 44%, 62% { transform: translate(var(--sx), 0); }
+  70% { transform: translate(calc(var(--sx) * .85), calc(var(--sy) * -.6)); } 78% { transform: translate(calc(var(--sx) * .5), calc(var(--sy) * -1)); }
+  86% { transform: translate(calc(var(--sx) * .15), calc(var(--sy) * -.6)); } 94%, 100% { transform: none; } }
 @keyframes ca-grow { 0%, 100% { transform: scaleY(.55); } 50% { transform: none; } }
 @keyframes ca-hammer { 0%, 100% { transform: rotate(-22deg); } 55% { transform: rotate(-22deg); } 70% { transform: rotate(8deg); } 76% { transform: rotate(2deg); } 82% { transform: rotate(8deg); } }
 
