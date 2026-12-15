@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show Uint8List;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -122,9 +123,9 @@ class _PostScreenState extends State<PostScreen> {
             child: ListView(padding: EdgeInsets.all(16), children: [
               SegmentedButton<String>(
                 segments: [
-                  ButtonSegment(value: 'sale', label: Text(tr('Продать')), icon: Icon(Icons.sell_outlined)),
-                  ButtonSegment(value: 'buy', label: Text(tr('Купить')), icon: Icon(Icons.shopping_bag_outlined)),
-                  ButtonSegment(value: 'exchange', label: Text(tr('Обмен')), icon: Icon(Icons.swap_horiz)),
+                  ButtonSegment(value: 'sale', label: Text(tr('Продать')), icon: Icon(LucideIcons.tag)),
+                  ButtonSegment(value: 'buy', label: Text(tr('Купить')), icon: Icon(LucideIcons.shoppingBag)),
+                  ButtonSegment(value: 'exchange', label: Text(tr('Обмен')), icon: Icon(LucideIcons.arrowLeftRight)),
                 ],
                 selected: {_direction},
                 onSelectionChanged: (s) => setState(() => _direction = s.first),
@@ -269,19 +270,19 @@ class _PostScreenState extends State<PostScreen> {
                 decoration: InputDecoration(labelText: tr('Описание'), alignLabelWithHint: true),
               ),
               InkWell(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(12),
                 onTap: _busy || _photos.length >= _maxPhotos ? null : _pickPhotos,
                 child: Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: AppColors.line, width: 2),
                   ),
                   child: Column(children: [
-                    const Icon(Icons.add_a_photo_outlined, color: AppColors.sky, size: 30),
+                    Icon(LucideIcons.imagePlus, color: AppColors.accent, size: 30),
                     const SizedBox(height: 6),
                     Text(tr('Добавить фото'), style: TextStyle(fontWeight: FontWeight.w700)),
-                    Text(trf('{a} из {b}', {'a': _photos.length, 'b': _maxPhotos}), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                    Text(trf('{a} из {b}', {'a': _photos.length, 'b': _maxPhotos}), style: TextStyle(color: AppColors.muted, fontSize: 12)),
                     if (_photos.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
@@ -301,7 +302,7 @@ class _PostScreenState extends State<PostScreen> {
                                 constraints: const BoxConstraints.tightFor(width: 40, height: 40),
                                 padding: EdgeInsets.zero,
                                 icon: const CircleAvatar(radius: 11, backgroundColor: Colors.black54,
-                                    child: Icon(Icons.close, size: 14, color: Colors.white)),
+                                    child: Icon(LucideIcons.x, size: 14, color: Colors.white)),
                               ),
                             ),
                           ]),

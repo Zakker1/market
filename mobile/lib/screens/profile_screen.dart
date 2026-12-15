@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n.dart';
@@ -22,9 +23,9 @@ class ProfileScreen extends StatelessWidget {
       valueListenable: Api.instance.account,
       builder: (context, account, _) {
         if (account == null) {
-          return Center(
-            child: EmptyView(
-              icon: Icons.person_outline,
+          return ListView(padding: const EdgeInsets.fromLTRB(16, 80, 16, 32), children: [
+            EmptyView(
+              icon: LucideIcons.userRound,
               title: tr('Войдите в аккаунт'),
               text: tr('Чтобы подавать объявления, писать продавцам и получать уведомления от бота.'),
               action: FilledButton(
@@ -33,7 +34,9 @@ class ProfileScreen extends StatelessWidget {
                 child: Text(tr('Войти по номеру')),
               ),
             ),
-          );
+            const SizedBox(height: 16),
+            const AppearanceSettings(),
+          ]);
         }
         return _ProfileView(account: account);
       },
@@ -77,54 +80,54 @@ class _ProfileViewState extends State<_ProfileView> {
         Center(
           child: CircleAvatar(
             radius: 44,
-            backgroundColor: AppColors.sky,
-            child: Text(a.name.isEmpty ? tr('П') : a.name[0], style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800)),
+            backgroundColor: AppColors.accent,
+            child: Text(a.name.isEmpty ? tr('П') : a.name[0], style: TextStyle(color: AppColors.onAccent, fontSize: 34, fontWeight: FontWeight.w700)),
           ),
         ),
         const SizedBox(height: 12),
         Text(a.name.isEmpty ? tr('Новый пользователь') : a.name,
-            textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-        Text('$masked · ${a.city}', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+            textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+        Text('$masked · ${a.city}', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 16),
         FilledButton.tonalIcon(
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyListingsScreen())),
-          icon: const Icon(Icons.inventory_2_outlined),
+          icon: const Icon(LucideIcons.package),
           label: Text(tr('Мои объявления')),
         ),
         const SizedBox(height: 8),
         FilledButton.tonalIcon(
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatsScreen())),
-          icon: const Icon(Icons.chat_bubble_outline),
+          icon: const Icon(LucideIcons.messageCircle),
           label: Text(tr('Сообщения')),
         ),
         const SizedBox(height: 8),
         FilledButton.tonalIcon(
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FavoritesScreen())),
-          icon: const Icon(Icons.favorite_border),
+          icon: const Icon(LucideIcons.heart),
           label: Text(tr('Избранное')),
         ),
         const SizedBox(height: 8),
         FilledButton.tonalIcon(
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TasksScreen())),
-          icon: const Icon(Icons.smart_toy_outlined),
+          icon: const Icon(LucideIcons.bot),
           label: Text(tr('Мои поиски')),
         ),
         const SizedBox(height: 8),
         FilledButton.tonalIcon(
           onPressed: () => showFeedbackDialog(context),
-          icon: const Icon(Icons.feedback_outlined),
+          icon: const Icon(LucideIcons.messageSquareWarning),
           label: Text(tr('Обратная связь')),
         ),
         const SizedBox(height: 8),
         FilledButton.tonalIcon(
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccessScreen())),
-          icon: const Icon(Icons.workspace_premium_outlined),
+          icon: const Icon(LucideIcons.badgeCheck),
           label: Text(tr('Доступ и платежи')),
         ),
         const SizedBox(height: 8),
         FilledButton.tonalIcon(
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
-          icon: const Icon(Icons.notifications_none),
+          icon: const Icon(LucideIcons.bell),
           label: Text(tr('Уведомления')),
         ),
         const SizedBox(height: 16),
@@ -143,14 +146,10 @@ class _ProfileViewState extends State<_ProfileView> {
         const SizedBox(height: 16),
         const LockSettings(),
         const SizedBox(height: 8),
-        SegmentedButton<String>(
-          segments: [for (final e in appLangs.entries) ButtonSegment(value: e.key, label: Text(e.value))],
-          selected: {appLang.value},
-          onSelectionChanged: (s) => setLang(s.first),
-        ),
+        const AppearanceSettings(),
         const SizedBox(height: 8),
         OutlinedButton(
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), shape: const StadiumBorder()),
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
           onPressed: Api.instance.logout,
           child: Text(tr('Выйти')),
         ),
@@ -197,5 +196,37 @@ Future<void> showFeedbackDialog(BuildContext context) async {
     }
   } catch (e) {
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+  }
+}
+
+/// Theme (system, light, dark) and interface language.
+class AppearanceSettings extends StatelessWidget {
+  const AppearanceSettings({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(tr('Оформление'), style: TextStyle(color: AppColors.muted, fontSize: 13, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 6),
+      SegmentedButton<ThemeMode>(
+        segments: [
+          ButtonSegment(value: ThemeMode.system, icon: const Icon(LucideIcons.sunMoon, size: 16), label: Text(tr('Как в системе'))),
+          ButtonSegment(value: ThemeMode.light, icon: const Icon(LucideIcons.sun, size: 16), label: Text(tr('Светлая'))),
+          ButtonSegment(value: ThemeMode.dark, icon: const Icon(LucideIcons.moon, size: 16), label: Text(tr('Тёмная'))),
+        ],
+        showSelectedIcon: false,
+        selected: {appThemeMode.value},
+        onSelectionChanged: (s) => setThemeMode(s.first),
+      ),
+      const SizedBox(height: 12),
+      Text(tr('Язык'), style: TextStyle(color: AppColors.muted, fontSize: 13, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 6),
+      SegmentedButton<String>(
+        segments: [for (final e in appLangs.entries) ButtonSegment(value: e.key, label: Text(e.value))],
+        showSelectedIcon: false,
+        selected: {appLang.value},
+        onSelectionChanged: (s) => setLang(s.first),
+      ),
+    ]);
   }
 }

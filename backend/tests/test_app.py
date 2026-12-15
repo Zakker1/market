@@ -1117,18 +1117,15 @@ def test_monitoring_and_feedback():
     assert r.status_code == 200 and "Спасибо" in r.text
 
 
-def test_home_3d_background_switch(monkeypatch):
-    from app.web.routes import templates
-
+def test_home_is_plain_and_static_is_cached():
+    # ADR 0008: the home page shows real listings instead of a 3D scene; app.js no longer loads one
     page = client.get("/").text
-    assert "data-hero3d" in page  # app.js fetches the scene only after load and only on a capable device
-    assert "/static/js/hero3d.js" in client.get("/static/js/app.js").text
-    three = client.get("/static/vendor/three/three.module.min.js", headers={"Accept-Encoding": "gzip"})
-    assert three.headers["content-encoding"] == "gzip"
-    assert "immutable" in three.headers["cache-control"]
-    assert client.get("/static/css/app.css").headers["cache-control"] == "public, max-age=3600"
-    monkeypatch.setitem(templates.env.globals, "hero_3d", False)
-    assert "data-hero3d" not in client.get("/").text
+    assert "data-hero3d" not in page and "board" in page
+    assert "/static/js/hero3d.js" not in client.get("/static/js/app.js").text
+    css = client.get("/static/css/app.css", headers={"Accept-Encoding": "gzip"})
+    assert css.headers["cache-control"] == "public, max-age=3600"
+    font = client.get("/static/fonts/golos-text-cyrillic-wght-normal.woff2")
+    assert font.status_code == 200 and "immutable" in font.headers["cache-control"]
 
 
 def test_installable_web_app():

@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n.dart';
@@ -20,7 +21,7 @@ class CompareButton extends StatelessWidget {
         return Row(children: [
           Expanded(
             child: OutlinedButton.icon(
-              icon: Icon(on ? Icons.check_box : Icons.check_box_outline_blank),
+              icon: Icon(on ? LucideIcons.squareCheck : LucideIcons.square),
               label: Text(on ? tr('В сравнении') : tr('Сравнить')),
               onPressed: () {
                 if (on) {
@@ -88,7 +89,7 @@ class CompareScreen extends StatelessWidget {
                             '${c['listing']['title']}${c['cheapest'] == true ? tr('\n(самая низкая цена)') : ''}',
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
                       ),
@@ -97,9 +98,9 @@ class CompareScreen extends StatelessWidget {
                   rows: [
                     for (final r in rows)
                       DataRow(
-                        color: r['differs'] == true ? WidgetStatePropertyAll(Colors.blue.withValues(alpha: .05)) : null,
+                        color: r['differs'] == true ? WidgetStatePropertyAll(AppColors.accent.withValues(alpha: .05)) : null,
                         cells: [
-                          DataCell(Text('${r['label']}', style: const TextStyle(color: AppColors.muted))),
+                          DataCell(Text('${r['label']}', style: TextStyle(color: AppColors.muted))),
                           for (final v in r['values'] as List) DataCell(Text('$v')),
                         ],
                       ),

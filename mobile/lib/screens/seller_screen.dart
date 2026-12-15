@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n.dart';
@@ -21,20 +22,20 @@ class SellerScreen extends StatelessWidget {
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final p = snap.data!;
           return ListView(padding: const EdgeInsets.all(16), children: [
-            Text(p.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+            Text(p.name, style: heading(24)),
             Text('${p.business ? tr('Бизнес-продавец') : tr('Частное лицо')} · ${p.city}'
-                '${p.since != null ? ' · с ${p.since!.year}' : ''}', style: const TextStyle(color: AppColors.muted)),
+                '${p.since != null ? ' · с ${p.since!.year}' : ''}', style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              if (p.level != null) Chip(avatar: const Icon(Icons.workspace_premium, size: 18), label: Text(p.level!)),
+              if (p.level != null) Chip(avatar: const Icon(LucideIcons.badgeCheck, size: 18), label: Text(p.level!)),
               if (p.sales != null) Chip(label: Text('${tr('Продаж:')} ${p.sales}')),
               Chip(
-                avatar: const Icon(Icons.star, size: 18, color: Color(0xFFFFB020)),
+                avatar: Icon(LucideIcons.star, size: 18, color: AppColors.amber),
                 label: Text(p.rating == null ? tr('Рейтинг после трёх оценок') : '${p.rating} · ${p.ratingsCount}'),
               ),
             ]),
             const SizedBox(height: 16),
-            Text('${tr('Объявления')} · ${p.active.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text('${tr('Объявления')} · ${p.active.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             for (final x in p.active)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -45,12 +46,12 @@ class SellerScreen extends StatelessWidget {
               ),
             if (p.reviews.isNotEmpty) ...[
               const SizedBox(height: 16),
-              Text(tr('Отзывы'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text(tr('Отзывы'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               for (final r in p.reviews)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text('${'★' * r.rating}${'☆' * (5 - r.rating)}  ${r.author}',
-                      style: const TextStyle(color: Color(0xFFE09400))),
+                      style: TextStyle(color: AppColors.amber)),
                   subtitle: Text(r.text + (r.reply.isEmpty ? '' : '\n${tr('Ответ продавца:')} ${r.reply}')),
                 ),
             ],

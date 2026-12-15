@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n.dart';
@@ -78,7 +79,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             ),
             Expanded(
               child: shown.isEmpty
-                  ? EmptyView(icon: Icons.inventory_2_outlined, title: tr('Здесь пусто'), text: trf('Объявлений со статусом «{status}» нет.', {'status': statusLabels[_tab]}))
+                  ? EmptyView(icon: LucideIcons.package, title: tr('Здесь пусто'), text: trf('Объявлений со статусом «{status}» нет.', {'status': statusLabels[_tab]}))
                   : RefreshIndicator(
                       onRefresh: () async => _reload(),
                       child: ListView.separated(
@@ -102,10 +103,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       _ => ago(x.createdAt),
     };
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(12),
         onTap: () => openListing(context, x),
         child: Padding(
           padding: const EdgeInsets.all(10),
@@ -114,9 +115,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
                 Text(priceLabel(x), style: const TextStyle(fontWeight: FontWeight.w700)),
-                Text(note, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                Text(note, style: TextStyle(color: AppColors.muted, fontSize: 12)),
               ]),
             ),
             PopupMenuButton<int>(

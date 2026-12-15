@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n.dart';
@@ -53,7 +54,7 @@ class CatalogScreenState extends State<CatalogScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.card,
       builder: (context) => StatefulBuilder(builder: (context, setSheet) {
         void refreshSpec() => spec = Api.instance.filterSpec(category: _category, city: _f.city);
         return DraggableScrollableSheet(
@@ -65,7 +66,7 @@ class CatalogScreenState extends State<CatalogScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
               child: Row(children: [
-                Expanded(child: Text(tr('Фильтры'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+                Expanded(child: Text(tr('Фильтры'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
                 if (_f.count > 0)
                   TextButton(
                     onPressed: () => setSheet(() {
@@ -200,7 +201,7 @@ class CatalogScreenState extends State<CatalogScreen> {
 
   Widget _head(String text) => Padding(
         padding: const EdgeInsets.only(top: 18, bottom: 8),
-        child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+        child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
       );
 
   /// One choice of several, as chips; null is «any».
@@ -213,7 +214,7 @@ class CatalogScreenState extends State<CatalogScreen> {
               label: Text(e.value),
               selected: selected == e.key,
               onSelected: (_) => onPick(e.key),
-              labelStyle: TextStyle(fontWeight: FontWeight.w700, color: selected == e.key ? Colors.white : AppColors.text),
+              labelStyle: TextStyle(fontWeight: FontWeight.w700, color: selected == e.key ? AppColors.onStrong : AppColors.text),
             ),
         ],
       );
@@ -273,7 +274,7 @@ class CatalogScreenState extends State<CatalogScreen> {
             label: Text(o.label),
             selected: picked.contains(o.value),
             labelStyle: TextStyle(
-                fontWeight: FontWeight.w700, color: picked.contains(o.value) ? Colors.white : AppColors.text),
+                fontWeight: FontWeight.w700, color: picked.contains(o.value) ? AppColors.onStrong : AppColors.text),
             onSelected: (on) => setSheet(() {
               final set = _f.attrs.putIfAbsent(a.name, () => <String>{});
               on ? set.add(o.value) : set.remove(o.value);
@@ -301,7 +302,7 @@ class CatalogScreenState extends State<CatalogScreen> {
                 icon: Badge(
                   isLabelVisible: _f.count > 0,
                   label: Text('${_f.count}'),
-                  child: const Icon(Icons.tune_rounded),
+                  child: const Icon(LucideIcons.slidersHorizontal),
                 ),
               ),
             ],
@@ -316,10 +317,10 @@ class CatalogScreenState extends State<CatalogScreen> {
                     onSubmitted: (_) => _reload(),
                     decoration: InputDecoration(
                       hintText: tr('Поиск по объявлениям'),
-                      prefixIcon: const Icon(Icons.search),
+                      prefixIcon: const Icon(LucideIcons.search),
                       suffixIcon: _q.text.isEmpty
                           ? null
-                          : IconButton(tooltip: tr('Очистить'), icon: const Icon(Icons.close), onPressed: () { _q.clear(); _reload(); }),
+                          : IconButton(tooltip: tr('Очистить'), icon: const Icon(LucideIcons.x), onPressed: () { _q.clear(); _reload(); }),
                     ),
                   ),
                 ),
@@ -336,7 +337,7 @@ class CatalogScreenState extends State<CatalogScreen> {
                             label: Text(label),
                             selected: _direction == value,
                             onSelected: (_) { _direction = value; _reload(); },
-                            labelStyle: TextStyle(fontWeight: FontWeight.w700, color: _direction == value ? Colors.white : AppColors.text),
+                            labelStyle: TextStyle(fontWeight: FontWeight.w700, color: _direction == value ? AppColors.onStrong : AppColors.text),
                           ),
                         ),
                     ],
@@ -358,13 +359,13 @@ class CatalogScreenState extends State<CatalogScreen> {
               if (items.isEmpty) {
                 return SliverToBoxAdapter(
                   child: EmptyView(
-                    icon: Icons.search_off_rounded,
+                    icon: LucideIcons.searchX,
                     title: tr('Ничего не нашлось'),
                     text: tr('Измените фильтры или поручите поиск боту: он сообщит, когда появится подходящее объявление.'),
                     action: FilledButton.icon(
                       style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                       onPressed: () => Shell.openBot(context, _q.text.isEmpty ? null : _q.text),
-                      icon: const Icon(Icons.smart_toy_outlined),
+                      icon: const Icon(LucideIcons.bot),
                       label: Text(tr('Поручить боту')),
                     ),
                   ),
@@ -374,7 +375,7 @@ class CatalogScreenState extends State<CatalogScreen> {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: Text('${tr('Найдено:')} ${items.length}', style: const TextStyle(color: AppColors.muted)),
+                    child: Text('${tr('Найдено:')} ${items.length}', style: TextStyle(color: AppColors.muted)),
                   ),
                 ),
                 ListingGrid(items: items, padding: const EdgeInsets.fromLTRB(16, 10, 16, 32)),

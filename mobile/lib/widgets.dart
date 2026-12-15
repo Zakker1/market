@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'i18n.dart';
@@ -14,33 +15,66 @@ class ListingThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final h = listing.hue.toDouble();
+    final p = context.pal;
     final cat = Api.instance.categoryBySlug(listing.category);
+    final placeholder = Container(
+      decoration: BoxDecoration(color: p.bg, borderRadius: BorderRadius.circular(radius)),
+      alignment: Alignment.center,
+      child: Icon(categoryIcons[cat?.icon] ?? LucideIcons.package, color: p.muted, size: iconSize),
+    );
     if (listing.photos.isNotEmpty) {
-      final p = listing.photos.first;
+      final ph = listing.photos.first;
       return ClipRRect(
         borderRadius: BorderRadius.circular(radius),
-        child: Image.network(full ? p.url : p.thumbUrl, fit: BoxFit.cover, width: double.infinity, height: double.infinity,
+        child: Image.network(full ? ph.url : ph.thumbUrl, fit: BoxFit.cover, width: double.infinity, height: double.infinity,
             excludeFromSemantics: true, // the card reads out the title next to the photo
-            errorBuilder: (_, _, _) => ColoredBox(color: HSLColor.fromAHSL(1, h, .6, .5).toColor())),
+            errorBuilder: (_, _, _) => placeholder),
       );
     }
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            HSLColor.fromAHSL(1, h, .72, .56).toColor(),
-            HSLColor.fromAHSL(1, (h + 45) % 360, .70, .36).toColor(),
-          ],
-        ),
-      ),
-      alignment: Alignment.center,
-      child: Icon(categoryIcons[cat?.icon] ?? Icons.inventory_2_outlined, color: Colors.white.withValues(alpha: .92), size: iconSize),
+    return placeholder;
+  }
+}
+
+/// The Sauda mark: a rounded square with an S and a dot, as in the website's sprite.
+class SaudaMark extends StatelessWidget {
+  const SaudaMark({super.key, this.size = 28});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Semantics(
+      label: 'Sauda',
+      child: CustomPaint(size: Size.square(size), painter: _MarkPainter(p.text, p.bg)),
     );
   }
+}
+
+class _MarkPainter extends CustomPainter {
+  _MarkPainter(this.fill, this.on);
+  final Color fill, on;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 32);
+    canvas.drawRRect(RRect.fromLTRBR(1, 1, 31, 31, const Radius.circular(8)), Paint()..color = fill);
+    final s = Path()
+      ..moveTo(20.4, 11.2)
+      ..cubicTo(19.5, 9.7, 17.9, 8.9, 16, 8.9)
+      ..cubicTo(13.5, 8.9, 11.7, 10.3, 11.7, 12.2)
+      ..cubicTo(11.7, 16.7, 20.7, 14.5, 20.7, 19.4)
+      ..cubicTo(20.7, 21.5, 18.7, 23.1, 16, 23.1)
+      ..cubicTo(13.9, 23.1, 12.1, 22.2, 11.1, 20.6);
+    canvas.drawPath(s, Paint()
+      ..color = on
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round);
+    canvas.drawCircle(const Offset(25, 7), 2.2, Paint()..color = on);
+  }
+
+  @override
+  bool shouldRepaint(_MarkPainter old) => old.fill != fill || old.on != on;
 }
 
 class DirectionBadge extends StatelessWidget {
@@ -49,11 +83,12 @@ class DirectionBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (direction) { 'buy' => AppColors.violet, 'exchange' => const Color(0xFFD0601B), _ => const Color(0xFF036C86) };
+    final p = context.pal;
+    final color = switch (direction) { 'buy' => p.violet, 'exchange' => p.amber, _ => p.text };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .92), borderRadius: BorderRadius.circular(99)),
-      child: Text(directionLabels[direction] ?? direction, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w800)),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(6), border: Border.all(color: p.line)),
+      child: Text(directionLabels[direction] ?? direction, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
     );
   }
 }
@@ -109,8 +144,8 @@ class _ListingCardState extends State<ListingCard> with SingleTickerProviderStat
       child: SlideTransition(
         position: Tween(begin: const Offset(0, .12), end: Offset.zero).animate(anim),
         child: Material(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          color: AppColors.card,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: AppColors.line)),
           clipBehavior: Clip.antiAlias,
           elevation: 0,
           child: InkWell(
@@ -127,14 +162,14 @@ class _ListingCardState extends State<ListingCard> with SingleTickerProviderStat
                       right: 4,
                       top: 4,
                       child: IconButton(
-                        style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: .92)),
+                        style: IconButton.styleFrom(backgroundColor: AppColors.card, side: BorderSide(color: AppColors.line)),
                         iconSize: 18,
                         onPressed: () => setState(() => _fav = !_fav),
                         icon: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 250),
                           transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-                          child: Icon(_fav ? Icons.favorite : Icons.favorite_border,
-                              key: ValueKey(_fav), color: _fav ? const Color(0xFFFF4D6D) : AppColors.text),
+                          child: Icon(LucideIcons.heart,
+                              key: ValueKey(_fav), color: _fav ? AppColors.red : AppColors.text),
                         ),
                       ),
                     ),
@@ -143,22 +178,22 @@ class _ListingCardState extends State<ListingCard> with SingleTickerProviderStat
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(priceLabel(x), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    Text(priceLabel(x), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, fontFeatures: [FontFeature.tabularFigures()])),
                     if (x.priceDropped)
                       Container(
                         margin: const EdgeInsets.only(top: 4),
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(color: const Color(0xFFE3F6EE), borderRadius: BorderRadius.circular(99)),
+                        decoration: BoxDecoration(color: AppColors.greenTint, borderRadius: BorderRadius.circular(6)),
                         child: Text(tr('↓ цена снижена'), style: TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w700)),
                       ),
                     const SizedBox(height: 4),
                     Text(x.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, height: 1.3)),
                     const SizedBox(height: 6),
                     Row(children: [
-                      const Icon(Icons.place_outlined, size: 14, color: AppColors.muted),
+                      Icon(LucideIcons.mapPin, size: 13, color: AppColors.muted),
                       const SizedBox(width: 2),
-                      Expanded(child: Text(x.city, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.muted))),
-                      Text(ago(x.createdAt), style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                      Expanded(child: Text(x.city, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: AppColors.muted))),
+                      Text(ago(x.createdAt), style: TextStyle(fontSize: 12, color: AppColors.muted)),
                     ]),
                   ]),
                 ),
@@ -214,11 +249,11 @@ class ErrorView extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(32),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.muted),
+        Icon(LucideIcons.wifiOff, size: 44, color: AppColors.muted),
         const SizedBox(height: 12),
-        Text(tr('Нет связи с сервером'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+        Text(tr('Нет связи с сервером'), style: heading(18)),
         const SizedBox(height: 6),
-        Text('${tr('Нет связи с сервером. Попробуйте ещё раз.')}\n$error', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+        Text('${tr('Нет связи с сервером. Попробуйте ещё раз.')}\n$error', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 16),
         OutlinedButton(onPressed: onRetry, child: Text(tr('Повторить'))),
       ]),
@@ -239,20 +274,20 @@ class EmptyView extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Container(
           width: 64, height: 64,
-          decoration: BoxDecoration(color: const Color(0xFFE8F7FB), borderRadius: BorderRadius.circular(20)),
-          child: Icon(icon, color: AppColors.sky, size: 30),
+          decoration: BoxDecoration(color: AppColors.accentTint, borderRadius: BorderRadius.circular(12)),
+          child: Icon(icon, color: AppColors.accent, size: 28),
         ),
         const SizedBox(height: 14),
-        Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+        Text(title, style: heading(20)),
         const SizedBox(height: 6),
-        Text(text, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+        Text(text, textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
         if (action != null) ...[const SizedBox(height: 16), action!],
       ]),
     );
   }
 }
 
-/// Translucent pill button for dark headers.
+/// Small outlined suggestion button (search examples and shortcuts).
 class GlassChip extends StatelessWidget {
   const GlassChip({super.key, required this.label, required this.onTap, this.fontSize = 14});
   final String label;
@@ -261,15 +296,17 @@ class GlassChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: p.line2));
     return Material(
-      color: Colors.white.withValues(alpha: .1),
-      shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: .22))),
+      color: p.card,
+      shape: shape,
       child: InkWell(
-        customBorder: const StadiumBorder(),
+        customBorder: shape,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Text(label, style: TextStyle(color: Colors.white, fontSize: fontSize, fontWeight: FontWeight.w700)),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Text(label, style: TextStyle(color: p.text, fontSize: fontSize, fontWeight: FontWeight.w500)),
         ),
       ),
     );

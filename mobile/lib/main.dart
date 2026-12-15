@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
@@ -15,25 +16,60 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Api.instance.restore();
   await loadLang();
+  await loadThemeMode();
+  LucideIcons.forceCompileTimeTreeShaking();
   runApp(const SaudaApp());
 }
 
-class SaudaApp extends StatelessWidget {
+class SaudaApp extends StatefulWidget {
   const SaudaApp({super.key});
 
   @override
+  State<SaudaApp> createState() => _SaudaAppState();
+}
+
+class _SaudaAppState extends State<SaudaApp> with WidgetsBindingObserver {
+  final _light = buildTheme(Palette.light, Brightness.light);
+  final _dark = buildTheme(Palette.dark, Brightness.dark);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // The system switched between light and dark: rebuild with the other palette.
+  @override
+  void didChangePlatformBrightness() => setState(() {});
+
+  @override
   Widget build(BuildContext context) {
-    // A language switch rebuilds the whole tree, so every tr() call reads the new language.
-    return ValueListenableBuilder<String>(
-      valueListenable: appLang,
-      builder: (context, lang, _) => MaterialApp(
-        title: 'Sauda',
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(),
-        home: Shell(key: ValueKey(lang)),
-        builder: (context, child) => LockGate(child: child ?? const SizedBox()),
-        onGenerateRoute: routeForLink,
-      ),
+    // A language or theme switch rebuilds the whole tree, so every tr() call and AppColors read is current.
+    return ListenableBuilder(
+      listenable: Listenable.merge([appLang, appThemeMode]),
+      builder: (context, _) {
+        final mode = appThemeMode.value;
+        final system = WidgetsBinding.instance.platformDispatcher.platformBrightness;
+        final dark = mode == ThemeMode.dark || (mode == ThemeMode.system && system == Brightness.dark);
+        AppColors.current = dark ? Palette.dark : Palette.light;
+        return MaterialApp(
+          key: ValueKey(dark),
+          title: 'Sauda',
+          debugShowCheckedModeBanner: false,
+          theme: _light,
+          darkTheme: _dark,
+          themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+          home: Shell(key: ValueKey(appLang.value)),
+          builder: (context, child) => LockGate(child: child ?? const SizedBox()),
+          onGenerateRoute: routeForLink,
+        );
+      },
     );
   }
 }
@@ -87,30 +123,34 @@ class _ShellState extends State<Shell> {
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: FloatingActionButton(
         onPressed: _openPost,
-        backgroundColor: AppColors.sun,
-        foregroundColor: AppColors.ink,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        backgroundColor: AppColors.accent,
+        foregroundColor: AppColors.onAccent,
+        elevation: 0,
+        highlightElevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         tooltip: tr('Подать объявление'),
-        child: const Icon(Icons.add_rounded, size: 30),
+        child: const Icon(LucideIcons.plus, size: 26),
       ),
       bottomNavigationBar: BottomAppBar(
-        color: Colors.white,
+        color: AppColors.card,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         shape: const CircularNotchedRectangle(),
-        notchMargin: 8,
+        notchMargin: 6,
         padding: EdgeInsets.zero,
         height: 68,
         child: Row(children: [
-          _tab(0, Icons.home_outlined, Icons.home_rounded, tr('Главная')),
-          _tab(1, Icons.grid_view_outlined, Icons.grid_view_rounded, tr('Каталог')),
+          _tab(0, LucideIcons.house, tr('Главная')),
+          _tab(1, LucideIcons.layoutGrid, tr('Каталог')),
           const SizedBox(width: 64),
-          _tab(2, Icons.smart_toy_outlined, Icons.smart_toy, tr('Бот')),
-          _tab(3, Icons.person_outline, Icons.person, tr('Профиль')),
+          _tab(2, LucideIcons.bot, tr('Бот')),
+          _tab(3, LucideIcons.userRound, tr('Профиль')),
         ]),
       ),
     );
   }
 
-  Widget _tab(int i, IconData icon, IconData active, String label) {
+  Widget _tab(int i, IconData icon, String label) {
     final on = _index == i;
     return Expanded(
       child: Semantics(
@@ -119,13 +159,9 @@ class _ShellState extends State<Shell> {
         child: InkWell(
         onTap: () => setState(() => _index = i),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          AnimatedScale(
-            scale: on ? 1.12 : 1,
-            duration: const Duration(milliseconds: 200),
-            child: Icon(on ? active : icon, color: on ? AppColors.skyInk : AppColors.muted),
-          ),
+          Icon(icon, size: 22, color: on ? AppColors.accent : AppColors.muted),
           const SizedBox(height: 2),
-          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: on ? AppColors.skyInk : AppColors.muted)),
+          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: on ? AppColors.accent : AppColors.muted)),
         ]),
       ),
       ),

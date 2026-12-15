@@ -3,161 +3,102 @@
 {% block body_class %}page-home{% endblock %}
 {% block content %}
 
-<section class="hero"{% if hero_3d %} data-hero3d{% endif %}>
-  <div class="hero__bg" aria-hidden="true">
-    <span class="blob blob--1"></span><span class="blob blob--2"></span><span class="blob blob--3"></span>
-    <span class="hero__grid"></span>
-    <canvas class="hero__stars" data-stars></canvas>
-  </div>
+{# Hero: the headline says the product rule, the right column is the real board of the latest listings. #}
+<section class="lead">
+  <div class="wrap lead__in">
+    <div class="lead__copy">
+      <h1 class="lead__title">{{ _("Объявления без платных поднятий") }}</h1>
+      <p class="lead__text">{{ _("Продавайте, покупайте и меняйтесь по всему Казахстану. Выше в выдаче то, что ближе к запросу, а не то, за что заплатили.") }}</p>
 
-  <div class="wrap hero__in">
-    <div class="hero__copy">
-      <span class="pill pill--glass rise" style="--d:0">{{ icon("spark") }} {{ _("Умный поиск по всему Казахстану") }}</span>
-      <h1 class="hero__title rise" style="--d:1">
-        {{ _("Найдём то, что вы") }}
-        <span class="rotator" data-rotator>
-          <span class="is-on">{{ _("ищете") }}</span><span>{{ _("продаёте") }}</span><span>{{ _("меняете") }}</span>
-        </span>
-      </h1>
-      <p class="hero__lead rise" style="--d:2">{{ _("Опишите товар своими словами на русском или казахском. Бот сам подберёт объявления, соберёт партию из нескольких продавцов и сообщит, когда появится новое.") }}</p>
-
-      <form class="hsearch rise" style="--d:3" action="/catalog" data-hsearch>
+      <form class="hsearch" action="/catalog" data-hsearch>
         <div class="hsearch__tabs" role="tablist" aria-label="{{ _("Направление") }}">
-          <button type="button" role="tab" class="is-on" data-dir="sale">{{ _("Купить") }}</button>
-          <button type="button" role="tab" data-dir="buy">{{ _("Продать") }}</button>
-          <button type="button" role="tab" data-dir="exchange">{{ _("Обменять") }}</button>
-          <span class="hsearch__ink" aria-hidden="true"></span>
+          <button type="button" role="tab" class="is-on" aria-selected="true" data-dir="sale">{{ _("Купить") }}</button>
+          <button type="button" role="tab" aria-selected="false" data-dir="buy">{{ _("Продать") }}</button>
+          <button type="button" role="tab" aria-selected="false" data-dir="exchange">{{ _("Обменять") }}</button>
         </div>
         <input type="hidden" name="direction" value="sale">
         <div class="hsearch__row">
-          {{ icon("search") }}
-          <input name="q" data-voice placeholder="{{ _("iPhone 15 Pro, диван, шины R17…") }}" aria-label="{{ _("Что ищете") }}">
+          <label class="hsearch__q">{{ icon("search") }}
+            <input name="q" data-voice placeholder="{{ _("iPhone 15 Pro, диван, шины R17…") }}" aria-label="{{ _("Что ищете") }}">
+          </label>
           <select name="city" aria-label="{{ _("Город") }}">
             <option value="">{{ _("Весь Казахстан") }}</option>
             {% for c in cities %}<option value="{{ c }}">{{ c|t }}</option>{% endfor %}
           </select>
-          <button class="btn btn--accent btn--lg" type="submit">{{ _("Найти") }}</button>
+          <button class="btn btn--primary btn--lg" type="submit">{{ _("Найти") }}</button>
         </div>
       </form>
 
-      <div class="hero__chips rise" style="--d:4">
-        <span>{{ _("Часто ищут:") }}</span>
+      <p class="lead__often">{{ _("Часто ищут:") }}
         <a href="/catalog?category=phones">{{ _("Смартфоны") }}</a>
         <a href="/catalog?category=laptops">{{ _("Ноутбуки") }}</a>
         <a href="/catalog?category=gaming">PS5</a>
         <a href="/catalog?category=free">{{ _("Отдам даром") }}</a>
+      </p>
+    </div>
+
+    <aside class="board" aria-labelledby="board-h">
+      <div class="board__head">
+        <h2 id="board-h">{{ _("Только что выложили") }}</h2>
+        <a class="link" href="/catalog?sort=new">{{ _("Все") }}</a>
       </div>
-    </div>
-
-    <div class="stage rise" style="--d:2" aria-label="{{ _("Пример работы умного поиска") }}" data-stage>
-      <div class="stage__glow" aria-hidden="true"></div>
-      <div class="req">
-        <div class="req__head">{{ icon("bot") }} <b>{{ _("Запрос покупателя") }}</b><span class="req__live">{{ _("онлайн") }}</span></div>
-        <p class="req__text"><span data-type="Куплю 15 ноутбуков ThinkPad до 2,7 млн ₸"></span><i class="caret"></i></p>
-        <div class="req__tags">
-          <span style="--i:0">{{ _("ноутбуки") }}</span><span style="--i:1">{{ _("15 шт.") }}</span><span style="--i:2">{{ _("до 2,7 млн ₸") }}</span><span style="--i:3">{{ _("весь Казахстан") }}</span>
-        </div>
-      </div>
-
-      <svg class="stage__wires" viewBox="0 0 400 220" preserveAspectRatio="none" aria-hidden="true">
-        <defs><linearGradient id="wire" x1="0" x2="1"><stop offset="0" stop-color="#00c2e0"/><stop offset="1" stop-color="#ffc83d"/></linearGradient></defs>
-        <path d="M200 0 C200 60 70 60 70 120" /><path d="M200 0 C200 60 200 60 200 120" /><path d="M200 0 C200 60 330 60 330 120" />
-      </svg>
-
-      <div class="offers">
-        <div class="offer" style="--i:0"><div class="offer__th" style="--h:150">{{ icon("laptop") }}</div><b>ThinkPad T14</b><span>{{ _("Караганда · 10 шт.") }}</span><em>180 000 ₸</em></div>
-        <div class="offer" style="--i:1"><div class="offer__th" style="--h:170">{{ icon("laptop") }}</div><b>ThinkPad T14 G2</b><span>{{ _("Алматы · 5 шт.") }}</span><em>175 000 ₸</em></div>
-        <div class="offer offer--dim" style="--i:2"><div class="offer__th" style="--h:214">{{ icon("laptop") }}</div><b>MacBook Air</b><span>{{ _("Алматы · 1 шт.") }}</span><em>610 000 ₸</em></div>
-      </div>
-
-      <div class="verdict">
-        <span class="verdict__ic">{{ icon("check") }}</span>
-        <div><b>{{ _("Совокупная партия: 15 из 15") }}</b><span>{{ _("2 продавца · итого 2 675 000 ₸") }}</span></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="ornament-band" aria-hidden="true"></div>
-</section>
-
-
-<section class="stats">
-  <div class="wrap stats__in">
-    <div class="stat reveal"><b data-count="{{ stats.listings }}">0</b><span>{{ _("объявлений в демо") }}</span></div>
-    <div class="stat reveal"><b data-count="{{ stats.cities }}">0</b><span>{{ _("городов на старте") }}</span></div>
-    <div class="stat reveal"><b data-count="{{ stats.categories }}">0</b><span>{{ _("категорий") }}</span></div>
-    <div class="stat reveal"><b>0&nbsp;₸</b><span>{{ _("за платное продвижение: его нет") }}</span></div>
-  </div>
-</section>
-
-<section class="section">
-  <div class="wrap">
-    <div class="section__head reveal">
-      <h2>{{ _("Категории") }}</h2>
-      <a class="link" href="/catalog">{{ _("Весь каталог") }} {{ icon("arrow") }}</a>
-    </div>
-    <div class="cats">
-      {% for c in top_categories %}
-      <a class="cat reveal" href="/catalog?category={{ c.slug }}" style="--i:{{ loop.index0 }}">
-        <span class="cat__ic">{{ icon(c.icon) }}</span>
-        <span class="cat__name">{{ c.name|t }}</span>
-        <span class="cat__kk">{{ c.name_kk }}</span>
-      </a>
-      {% endfor %}
-    </div>
-  </div>
-</section>
-
-<section class="section section--tint">
-  <div class="wrap">
-    <div class="section__head reveal"><h2>{{ _("Три направления на одной площадке") }}</h2></div>
-    <div class="dirs">
-      <a class="dir dir--sale reveal" href="/catalog?direction=sale" data-tilt>
-        <span class="dir__ic">{{ icon("tag") }}</span>
-        <h3>{{ _("Продажа") }}</h3><p>{{ _("Обычные объявления продавцов: частных и бизнеса. История цены видна всем.") }}</p>
-        <span class="dir__go">{{ _("Смотреть") }} {{ icon("arrow") }}</span>
-      </a>
-      <a class="dir dir--buy reveal" href="/catalog?direction=buy" data-tilt>
-        <span class="dir__ic">{{ icon("bag") }}</span>
-        <h3>{{ _("Покупка") }}</h3><p>{{ _("Покупатель публикует запрос с бюджетом, а продавцы откликаются сами. Запрос живёт 72 часа.") }}</p>
-        <span class="dir__go">{{ _("Запросы покупателей") }} {{ icon("arrow") }}</span>
-      </a>
-      <a class="dir dir--exchange reveal" href="/catalog?direction=exchange" data-tilt>
-        <span class="dir__ic">{{ icon("swap") }}</span>
-        <h3>{{ _("Обмен") }}</h3><p>{{ _("Меняйтесь вещами с доплатой или без. Бот найдёт взаимовыгодные варианты.") }}</p>
-        <span class="dir__go">{{ _("Варианты обмена") }} {{ icon("arrow") }}</span>
-      </a>
-    </div>
-  </div>
-</section>
-
-<section class="section how" data-how>
-  <div class="wrap how__in">
-    <div class="how__copy reveal">
-      <span class="pill">{{ icon("bot") }} {{ _("Как работает бот") }}</span>
-      <h2>{{ _("Вы описываете, бот ищет. Днём и ночью.") }}</h2>
-      <ol class="steps">
-        <li><b>{{ _("Пишете как удобно") }}</b><span>{{ _("«Куплю 15 ноутбуков до 2,7 млн» или «PS5 сатып аламын».") }}</span></li>
-        <li><b>{{ _("Проверяете параметры") }}</b><span>{{ _("Бот показывает, что понял: категорию, количество, бюджет, город. Всё можно поправить.") }}</span></li>
-        <li><b>{{ _("Получаете совпадения") }}</b><span>{{ _("Каждое помечено честно: полное, частичное, совокупное или неопределённое.") }}</span></li>
-        <li><b>{{ _("Узнаёте о новых первым") }}</b><span>{{ _("Бот следит за новыми объявлениями и снижением цены и не присылает повторов.") }}</span></li>
+      <ol class="board__list">
+        {% for item in fresh[:6] %}{% set cat = category_by_slug(item.category) %}
+        <li style="--i:{{ loop.index0 }}">
+          <a href="/listing/{{ item.id }}">
+            <span class="board__ic">{{ icon(cat.icon if cat else "box") }}</span>
+            <span class="board__t">{{ item.title }}<small>{{ item.city|t }}, {{ item.created_at|ago }}</small></span>
+            <b class="board__p">{{ item.price|money }}</b>
+          </a>
+        </li>
+        {% endfor %}
       </ol>
-      <a class="btn btn--primary btn--lg" href="/bot">{{ _("Попробовать умный поиск") }} {{ icon("arrow") }}</a>
+    </aside>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section__head">
+      <h2>{{ _("Категории") }}</h2>
+      <a class="link" href="/catalog">{{ _("Весь каталог") }}</a>
     </div>
-    <div class="types reveal">
-      <div class="type type--full"><i></i><b>{{ _("Полное") }}</b><span>{{ _("Все критерии совпали") }}</span></div>
-      <div class="type type--aggregate"><i></i><b>{{ _("Совокупное") }}</b><span>{{ _("Партия из нескольких продавцов") }}</span></div>
-      <div class="type type--partial"><i></i><b>{{ _("Частичное") }}</b><span>{{ _("Близко, отклонения показаны") }}</span></div>
-      <div class="type type--undetermined"><i></i><b>{{ _("Неопределённое") }}</b><span>{{ _("Данных мало, бот не обещает") }}</span></div>
+    <ul class="catlist">
+      {% for c in top_categories %}
+      <li><a href="/catalog?category={{ c.slug }}">{{ icon(c.icon) }}<span>{{ c.name|t }}</span></a></li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+
+<section class="section section--line">
+  <div class="wrap">
+    <h2 class="section__title">{{ _("Три направления на одной площадке") }}</h2>
+    <div class="ways">
+      <a class="way" href="/catalog?direction=sale">
+        <h3>{{ icon("tag") }} {{ _("Продажа") }}</h3>
+        <p>{{ _("Обычные объявления продавцов: частных и бизнеса. История цены видна всем.") }}</p>
+        <span class="way__go">{{ _("Смотреть") }}</span>
+      </a>
+      <a class="way" href="/catalog?direction=buy">
+        <h3>{{ icon("bag") }} {{ _("Покупка") }}</h3>
+        <p>{{ _("Покупатель публикует запрос с бюджетом, а продавцы откликаются сами. Запрос живёт 72 часа.") }}</p>
+        <span class="way__go">{{ _("Запросы покупателей") }}</span>
+      </a>
+      <a class="way" href="/catalog?direction=exchange">
+        <h3>{{ icon("swap") }} {{ _("Обмен") }}</h3>
+        <p>{{ _("Меняйтесь вещами с доплатой или без. Бот найдёт взаимовыгодные варианты.") }}</p>
+        <span class="way__go">{{ _("Варианты обмена") }}</span>
+      </a>
     </div>
   </div>
 </section>
 
 <section class="section">
   <div class="wrap">
-    <div class="section__head reveal">
+    <div class="section__head">
       <h2>{{ _("Свежие объявления") }}</h2>
-      <a class="link" href="/catalog?direction=sale">{{ _("Все объявления") }} {{ icon("arrow") }}</a>
+      <a class="link" href="/catalog?direction=sale">{{ _("Все объявления") }}</a>
     </div>
     <div class="grid">
       {% for item in fresh %}{{ listing_card(item) }}{% endfor %}
@@ -165,78 +106,68 @@
   </div>
 </section>
 
-<section class="section section--tint">
+{% if requests %}
+<section class="section section--line">
   <div class="wrap">
-    <div class="section__head reveal">
+    <div class="section__head">
       <h2>{{ _("Покупатели ищут") }}</h2>
-      <a class="link" href="/catalog?direction=buy">{{ _("Все запросы") }} {{ icon("arrow") }}</a>
+      <a class="link" href="/catalog?direction=buy">{{ _("Все запросы") }}</a>
     </div>
-    <div class="wants">
+    <ul class="wants">
       {% for r in requests %}
-      <a class="want reveal" href="/listing/{{ r.id }}" style="--i:{{ loop.index0 }}">
-        <span class="want__ic">{{ icon("bag") }}</span>
-        <div><b>{{ r.title }}</b><span>{{ r.city|t }} {{ _("· бюджет до") }} {{ r.price|money }}{% if r.quantity > 1 %} · {{ r.quantity }} {{ _("шт.") }}{% endif %}</span></div>
-        <span class="want__go">{{ _("Предложить") }} {{ icon("arrow") }}</span>
-      </a>
+      <li><a class="want" href="/listing/{{ r.id }}">
+        <span class="want__t"><b>{{ r.title }}</b><span>{{ r.city|t }}{% if r.quantity > 1 %}, {{ r.quantity }} {{ _("шт.") }}{% endif %}</span></span>
+        <span class="want__p">{{ _("до") }} {{ r.price|money }}</span>
+        <span class="want__go">{{ _("Предложить") }}</span>
+      </a></li>
       {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+
+<section class="section section--line">
+  <div class="wrap how">
+    <div class="how__copy">
+      <h2>{{ _("Вы описываете, бот ищет. Днём и ночью.") }}</h2>
+      <ol class="steps">
+        <li><b>{{ _("Пишете как удобно") }}</b><span>{{ _("«Куплю 15 ноутбуков до 2,7 млн» или «PS5 сатып аламын».") }}</span></li>
+        <li><b>{{ _("Проверяете параметры") }}</b><span>{{ _("Бот показывает, что понял: категорию, количество, бюджет, город. Всё можно поправить.") }}</span></li>
+        <li><b>{{ _("Получаете совпадения") }}</b><span>{{ _("Каждое помечено честно: полное, частичное, совокупное или неопределённое.") }}</span></li>
+        <li><b>{{ _("Узнаёте о новых первым") }}</b><span>{{ _("Бот следит за новыми объявлениями и снижением цены и не присылает повторов.") }}</span></li>
+      </ol>
+      <a class="btn btn--primary btn--lg" href="/bot">{{ icon("bot") }} {{ _("Попробовать умный поиск") }}</a>
     </div>
+    <dl class="types">
+      <div class="type type--full"><dt>{{ _("Полное") }}</dt><dd>{{ _("Все критерии совпали") }}</dd></div>
+      <div class="type type--aggregate"><dt>{{ _("Совокупное") }}</dt><dd>{{ _("Партия из нескольких продавцов") }}</dd></div>
+      <div class="type type--partial"><dt>{{ _("Частичное") }}</dt><dd>{{ _("Близко, отклонения показаны") }}</dd></div>
+      <div class="type type--undetermined"><dt>{{ _("Неопределённое") }}</dt><dd>{{ _("Данных мало, бот не обещает") }}</dd></div>
+    </dl>
   </div>
 </section>
 
-<section class="section">
+<section class="section section--line">
   <div class="wrap">
-    <div class="perks">
-      <div class="perk reveal"><span>{{ icon("layers") }}</span><h3>{{ _("Честная выдача") }}</h3><p>{{ _("Никаких VIP и поднятий. Объявления ранжируются по релевантности и свежести.") }}</p></div>
-      <div class="perk reveal"><span>{{ icon("shield") }}</span><h3>{{ _("Безопасность") }}</h3><p>{{ _("Вход по SMS, модерация, жалобы и блокировки. Точный адрес не показывается.") }}</p></div>
-      <div class="perk reveal"><span>{{ icon("bell") }}</span><h3>{{ _("Слежение за ценой") }}</h3><p>{{ _("Публичная история цены и уведомление, когда понравившийся товар подешевеет.") }}</p></div>
-      <div class="perk reveal"><span>{{ icon("chat") }}</span><h3>{{ _("Қазақша және орысша") }}</h3><p>{{ _("Интерфейс и умный поиск на двух языках, включая смешанную речь.") }}</p></div>
-    </div>
+    <h2 class="section__title">{{ _("Правила площадки") }}</h2>
+    <ul class="rules">
+      <li><h3>{{ icon("layers") }} {{ _("Честная выдача") }}</h3><p>{{ _("Никаких VIP и поднятий. Объявления ранжируются по релевантности и свежести.") }}</p></li>
+      <li><h3>{{ icon("shield") }} {{ _("Безопасность") }}</h3><p>{{ _("Вход по SMS, модерация, жалобы и блокировки. Точный адрес не показывается.") }}</p></li>
+      <li><h3>{{ icon("bell") }} {{ _("Слежение за ценой") }}</h3><p>{{ _("Публичная история цены и уведомление, когда понравившийся товар подешевеет.") }}</p></li>
+      <li><h3>{{ icon("chat") }} {{ _("Қазақша және орысша") }}</h3><p>{{ _("Интерфейс и умный поиск на двух языках, включая смешанную речь.") }}</p></li>
+    </ul>
   </div>
 </section>
 
-<section class="section app-promo">
-  <div class="wrap app-promo__in">
-    <div class="app-promo__copy reveal">
-      <span class="pill pill--glass">{{ _("Скоро в App Store и Google Play") }}</span>
-      <h2>{{ _("Всё то же самое в кармане") }}</h2>
-      <p>{{ _("Мобильное приложение для iOS и Android с тем же аккаунтом, черновиками и уведомлениями от бота.") }}</p>
-      <ul class="ticks">
-        <li>{{ icon("check") }} {{ _("Черновики синхронизируются с сайтом") }}</li>
-        <li>{{ icon("check") }} {{ _("Push о новых совпадениях") }}</li>
-        <li>{{ icon("check") }} {{ _("Чат с продавцом в одно касание") }}</li>
-      </ul>
+<section class="sell">
+  <div class="wrap sell__in">
+    <div>
+      <h2>{{ _("Продайте ненужное сегодня") }}</h2>
+      <p>{{ _("Объявление публикуется за минуту и сразу попадает в поиск бота у покупателей.") }}</p>
     </div>
-    <div class="phone reveal" aria-hidden="true">
-      <div class="phone__screen">
-        <div class="phone__bar"><span>9:41</span><span>●●●</span></div>
-        <div class="phone__search">{{ icon("search") }} {{ _("Найти на") }} {{ app_name }}</div>
-        <div class="phone__match">{{ icon("bell") }}<div><b>{{ _("Новое совпадение") }}</b><span>iPhone 15 Pro · 465 000 ₸</span></div></div>
-        <div class="phone__cards">
-          {% for img, price, title in [("phone", "289 000 ₸", _("Смартфон, 128 ГБ")), ("headphones", "54 000 ₸", _("Наушники с шумоподавлением")),
-                                      ("armchair", "38 000 ₸", _("Кресло, как новое")), ("bike", "95 000 ₸", _("Городской велосипед"))] %}
-          <figure><img src="/static/img/promo/{{ img }}.webp" alt="" width="240" height="320" loading="lazy" decoding="async">
-            <figcaption><b>{{ price }}</b><span>{{ title }}</span></figcaption></figure>
-          {% endfor %}
-        </div>
-        <div class="phone__tab">
-          <span class="is-on">{{ icon("home") }}<em>{{ _("Главная") }}</em></span>
-          <span>{{ icon("grid") }}<em>{{ _("Каталог") }}</em></span>
-          <b>{{ icon("plus") }}</b>
-          <span>{{ icon("bot") }}<em>{{ _("Бот") }}</em></span>
-          <span>{{ icon("user") }}<em>{{ _("Профиль") }}</em></span>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="cta">
-  <div class="wrap cta__in reveal">
-    <h2>{{ _("Продайте ненужное сегодня") }}</h2>
-    <p>{{ _("Объявление публикуется за минуту и сразу попадает в поиск бота у покупателей.") }}</p>
-    <div class="cta__btns">
-      <a class="btn btn--accent btn--lg" href="/post">{{ icon("plus") }} {{ _("Подать объявление") }}</a>
-      <a class="btn btn--ghost btn--lg" href="/bot">{{ icon("bot") }} {{ _("Найти через бота") }}</a>
+    <div class="sell__btns">
+      <a class="btn btn--primary btn--lg" href="/post">{{ icon("plus") }} {{ _("Подать объявление") }}</a>
+      <a class="btn btn--outline btn--lg" href="/bot">{{ icon("bot") }} {{ _("Найти через бота") }}</a>
     </div>
   </div>
 </section>

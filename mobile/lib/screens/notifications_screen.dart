@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n.dart';
@@ -7,11 +8,11 @@ import '../widgets.dart';
 import 'chat_screen.dart';
 
 const _icons = {
-  'chat': Icons.chat_bubble_outline,
-  'moderation': Icons.verified_user_outlined,
-  'listing': Icons.sell_outlined,
-  'price': Icons.favorite_border,
-  'search': Icons.search,
+  'chat': LucideIcons.messageCircle,
+  'moderation': LucideIcons.shieldCheck,
+  'listing': LucideIcons.tag,
+  'price': LucideIcons.heart,
+  'search': LucideIcons.search,
 };
 
 /// The notification list; opening it marks everything read. The gear opens channel settings.
@@ -51,7 +52,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       appBar: AppBar(title: Text(tr('Уведомления')), actions: [
         IconButton(
           tooltip: tr('Настройки'),
-          icon: const Icon(Icons.tune),
+          icon: const Icon(LucideIcons.slidersHorizontal),
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotifySettingsScreen())),
         ),
       ]),
@@ -75,11 +76,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             itemBuilder: (context, i) {
               final n = items[i];
               return ListTile(
-                tileColor: n.read ? null : const Color(0xFFEEF9FC),
-                leading: Icon(_icons[n.kind] ?? Icons.notifications_none, color: AppColors.sky),
+                tileColor: n.read ? null : AppColors.accentTint,
+                leading: Icon(_icons[n.kind] ?? LucideIcons.bell, color: AppColors.accent),
                 title: Text(n.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: n.body.isEmpty ? null : Text(n.body, maxLines: 2, overflow: TextOverflow.ellipsis),
-                trailing: Text(ago(n.createdAt), style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                trailing: Text(ago(n.createdAt), style: TextStyle(fontSize: 12, color: AppColors.muted)),
                 onTap: () => _open(n),
               );
             },
@@ -138,7 +139,7 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> {
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(16), children: [
               for (final k in s.kinds.entries) ...[
-                Text(k.value, style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(k.value, style: const TextStyle(fontWeight: FontWeight.w700)),
                 Wrap(spacing: 8, children: [
                   for (final c in s.channels.entries)
                     FilterChip(

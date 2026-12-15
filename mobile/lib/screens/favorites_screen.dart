@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n.dart';
@@ -73,14 +74,14 @@ class _FavoriteButtonsState extends State<FavoriteButtons> {
       IconButton.outlined(
         tooltip: _fav ? tr('Убрать из избранного') : tr('В избранное'),
         onPressed: _busy ? null : () => _toggle(watch: false),
-        icon: Icon(_fav ? Icons.favorite : Icons.favorite_border, color: _fav ? const Color(0xFFFF4D6D) : null),
+        icon: Icon(_fav ? LucideIcons.heart : LucideIcons.heart, color: _fav ? AppColors.red : null),
       ),
       const SizedBox(width: 8),
       IconButton.outlined(
         tooltip: _watch ? tr('Не следить за ценой') : tr('Следить за ценой'),
         onPressed: _busy ? null : () => _toggle(watch: true),
-        icon: Icon(_watch ? Icons.notifications_active : Icons.notifications_none,
-            color: _watch ? AppColors.sun : null),
+        icon: Icon(_watch ? LucideIcons.bellRing : LucideIcons.bell,
+            color: _watch ? AppColors.accent : null),
       ),
     ]);
   }

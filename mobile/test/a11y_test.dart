@@ -10,14 +10,18 @@ double _contrast(Color a, Color b) {
 }
 
 void main() {
-  test('Text colours reach WCAG AA (4.5:1) on white and on the page background', () {
-    final primary = buildTheme().colorScheme.primary;
-    for (final c in [primary, AppColors.skyInk, AppColors.green, AppColors.muted]) {
-      expect(_contrast(c, Colors.white), greaterThanOrEqualTo(4.5), reason: '$c on white');
-      expect(_contrast(c, AppColors.bg), greaterThanOrEqualTo(4.5), reason: '$c on bg');
-    }
-    expect(_contrast(Colors.white, primary), greaterThanOrEqualTo(4.5), reason: 'white text on primary');
-  });
+  for (final (name, p) in [('light', Palette.light), ('dark', Palette.dark)]) {
+    test('$name palette: text colours reach WCAG AA (4.5:1) on cards and on the page background', () {
+      final primary = buildTheme(p, name == 'dark' ? Brightness.dark : Brightness.light).colorScheme.primary;
+      for (final c in [primary, p.text, p.muted, p.accent, p.green, p.amber, p.violet, p.red]) {
+        expect(_contrast(c, p.card), greaterThanOrEqualTo(4.5), reason: '$c on card');
+        expect(_contrast(c, p.bg), greaterThanOrEqualTo(4.5), reason: '$c on bg');
+      }
+      for (final (fg, bg) in [(p.onAccent, p.accent), (p.onStrong, p.strong), (p.green, p.greenTint), (p.accent, p.accentTint), (p.amber, p.amberTint)]) {
+        expect(_contrast(fg, bg), greaterThanOrEqualTo(4.5), reason: '$fg on $bg');
+      }
+    });
+  }
 
   testWidgets('reduceMotion follows the system setting', (tester) async {
     late bool off, on;
@@ -36,7 +40,7 @@ void main() {
   testWidgets('Photo remove button has a spoken label', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(MaterialApp(
-      theme: buildTheme(),
+      theme: buildTheme(Palette.light, Brightness.light),
       home: Scaffold(
         body: Center(
           child: IconButton(tooltip: 'Удалить фото', onPressed: () {}, icon: const Icon(Icons.close),

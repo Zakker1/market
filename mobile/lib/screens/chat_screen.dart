@@ -1,6 +1,7 @@
 import '../i18n.dart';
 import 'dart:async';
 
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
@@ -50,8 +51,8 @@ class _ChatsScreenState extends State<ChatsScreen> {
                 final c = items[i];
                 return ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: AppColors.sky,
-                    foregroundColor: Colors.white,
+                    backgroundColor: AppColors.accent,
+                    foregroundColor: AppColors.onAccent,
                     child: Text(c.otherName.isEmpty ? '?' : c.otherName[0]),
                   ),
                   title: Text(c.otherName, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -61,7 +62,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
                   trailing: c.unread > 0
                       ? Badge(label: Text('${c.unread}'))
                       : Text(c.lastMessageAt == null ? '' : shortDate(c.lastMessageAt!),
-                          style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                          style: TextStyle(fontSize: 12, color: AppColors.muted)),
                   onTap: () async {
                     await Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(id: c.id)));
                     _reload();
@@ -158,10 +159,10 @@ class _ChatScreenState extends State<ChatScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(c?.otherName ?? '', style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text(c?.otherName ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
           if (c != null)
             Text('${c.listingTitle}${c.listingPrice == null ? '' : ' · ${money(c.listingPrice!)}'}',
-                style: const TextStyle(fontSize: 12, color: AppColors.muted), overflow: TextOverflow.ellipsis),
+                style: TextStyle(fontSize: 12, color: AppColors.muted), overflow: TextOverflow.ellipsis),
         ]),
         actions: [
           if (c != null)
@@ -176,9 +177,9 @@ class _ChatScreenState extends State<ChatScreen> {
       body: Column(children: [
         Container(
           width: double.infinity,
-          color: const Color(0xFFFFF8E6),
+          color: AppColors.amberTint,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Text(tr('Не переводите предоплату и не переходите по ссылкам на оплату. Sauda не принимает деньги за товары.'), style: TextStyle(fontSize: 12, color: Color(0xFF8A5A00))),
+          child: Text(tr('Не переводите предоплату и не переходите по ссылкам на оплату. Sauda не принимает деньги за товары.'), style: TextStyle(fontSize: 12, color: AppColors.amber)),
         ),
         if (_error != null) Padding(padding: const EdgeInsets.all(8), child: Text(_error!)),
         Expanded(
@@ -193,7 +194,7 @@ class _ChatScreenState extends State<ChatScreen> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(c.blockedByMe ? tr('Вы заблокировали собеседника.') : tr('Собеседник ограничил переписку.'),
-                style: const TextStyle(color: AppColors.muted)),
+                style: TextStyle(color: AppColors.muted)),
           )
         else
           SafeArea(
@@ -215,7 +216,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 const SizedBox(width: 8),
                 IconButton.filled(
                   onPressed: _sending ? null : _send,
-                  icon: const Icon(Icons.send_rounded),
+                  icon: const Icon(LucideIcons.send),
                 ),
               ]),
             ),
@@ -238,21 +239,21 @@ class _Bubble extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
         decoration: BoxDecoration(
-          color: m.mine ? AppColors.ink : Colors.white,
+          color: m.mine ? AppColors.strong : AppColors.card,
           borderRadius: BorderRadius.circular(16),
-          border: m.warning ? Border.all(color: const Color(0xFFE09400), width: 2) : null,
+          border: m.warning ? Border.all(color: AppColors.amber, width: 2) : null,
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(m.body, style: TextStyle(color: m.mine ? Colors.white : AppColors.ink)),
+          Text(m.body, style: TextStyle(color: m.mine ? AppColors.onStrong : AppColors.text)),
           if (m.warning)
             Padding(
               padding: EdgeInsets.only(top: 4),
               child: Text(tr('Похоже на просьбу о предоплате. Будьте осторожны.'),
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF8A5A00))),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.amber)),
             ),
           const SizedBox(height: 2),
           Text(shortDate(m.createdAt) + (m.mine && m.readAt != null ? tr(' · прочитано') : ''),
-              style: TextStyle(fontSize: 11, color: m.mine ? Colors.white70 : AppColors.muted)),
+              style: TextStyle(fontSize: 11, color: m.mine ? AppColors.onStrong.withValues(alpha: .75) : AppColors.muted)),
         ]),
       ),
     );

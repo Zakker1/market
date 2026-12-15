@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n.dart';
@@ -29,7 +30,7 @@ class _TasksScreenState extends State<TasksScreen> {
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final list = snap.data!;
           if (list.isEmpty) {
-            return EmptyView(icon: Icons.smart_toy_outlined, title: tr('Заданий пока нет'),
+            return EmptyView(icon: LucideIcons.bot, title: tr('Заданий пока нет'),
                 text: tr('Опишите в умном поиске, что ищете, и нажмите «Следить».'));
           }
           return RefreshIndicator(
@@ -37,8 +38,8 @@ class _TasksScreenState extends State<TasksScreen> {
             child: ListView(children: [
               for (final t in list)
                 ListTile(
-                  leading: Icon(Icons.circle, size: 12,
-                      color: t.active && !t.pausedNoAccess ? Colors.green : AppColors.muted),
+                  leading: Icon(LucideIcons.circle, size: 12,
+                      color: t.active && !t.pausedNoAccess ? AppColors.green : AppColors.muted),
                   title: Text(t.name, maxLines: 2, overflow: TextOverflow.ellipsis),
                   subtitle: Text('${t.results} ${tr('совпад.')} · ${t.pausedNoAccess ? tr('нет доступа') : t.active ? tr('ищет') : tr('на паузе')}'),
                   onTap: () async {
@@ -74,7 +75,7 @@ class _TaskScreenState extends State<TaskScreen> {
       appBar: AppBar(title: Text(_task.name, overflow: TextOverflow.ellipsis), actions: [
         IconButton(
           tooltip: _task.active ? tr('Пауза') : tr('Возобновить'),
-          icon: Icon(_task.active ? Icons.pause : Icons.play_arrow),
+          icon: Icon(_task.active ? LucideIcons.pause : LucideIcons.play),
           onPressed: () async {
             final t = await Api.instance.setTaskActive(_task.id, !_task.active);
             setState(() => _task = t);
@@ -82,7 +83,7 @@ class _TaskScreenState extends State<TaskScreen> {
         ),
         IconButton(
           tooltip: tr('Удалить'),
-          icon: const Icon(Icons.delete_outline),
+          icon: const Icon(LucideIcons.trash2),
           onPressed: () async {
             await Api.instance.deleteTask(_task.id);
             if (context.mounted) Navigator.pop(context);
@@ -102,7 +103,7 @@ class _TaskScreenState extends State<TaskScreen> {
                 child: Text(tr('Поиск приостановлен: платный доступ закончился. Задание и результаты сохранены.')),
               ),
             if (list.isEmpty)
-              EmptyView(icon: Icons.search, title: tr('Пока ничего'),
+              EmptyView(icon: LucideIcons.search, title: tr('Пока ничего'),
                   text: tr('Бот пришлёт уведомление, когда появится подходящее объявление.')),
             for (final r in list)
               ListTile(
@@ -111,7 +112,7 @@ class _TaskScreenState extends State<TaskScreen> {
                 subtitle: Text('${money(r.listing.price)} · ${r.isNew ? tr('новое · ') : ''}${_labels[r.matchType] ?? r.matchType}'),
                 trailing: IconButton(
                   tooltip: tr('Скрыть из всех поисков'),
-                  icon: const Icon(Icons.visibility_off_outlined),
+                  icon: const Icon(LucideIcons.eyeOff),
                   onPressed: () async {
                     await Api.instance.hideFromSearches(r.listing.id);
                     _reload();

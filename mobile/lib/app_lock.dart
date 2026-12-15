@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -123,7 +124,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return Stack(children: [
       widget.child,
-      if (_covered && !_locked) const Positioned.fill(child: ColoredBox(color: AppColors.sky)),
+      if (_covered && !_locked) Positioned.fill(child: ColoredBox(color: AppColors.accent)),
       if (_locked) Positioned.fill(child: LockScreen(onUnlocked: () => setState(() => _locked = false))),
     ]);
   }
@@ -185,7 +186,7 @@ class _LockScreenState extends State<LockScreen> {
         width: 76,
         height: 76,
         child: TextButton(
-          style: TextButton.styleFrom(shape: const CircleBorder(), foregroundColor: AppColors.ink),
+          style: TextButton.styleFrom(shape: const CircleBorder(), foregroundColor: AppColors.text),
           onPressed: onTap ?? () => _digit(label),
           child: icon != null ? Icon(icon, size: 28) : Text(label, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w600)),
         ),
@@ -194,10 +195,10 @@ class _LockScreenState extends State<LockScreen> {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: AppColors.card,
       child: SafeArea(
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const Icon(Icons.lock_outline, size: 40, color: AppColors.sky),
+          Icon(LucideIcons.lock, size: 40, color: AppColors.accent),
           const SizedBox(height: 12),
           Text(tr('Введите PIN-код'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
           const SizedBox(height: 16),
@@ -209,18 +210,18 @@ class _LockScreenState extends State<LockScreen> {
                 height: 14,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: i < _pin.length ? AppColors.sky : Colors.transparent,
+                  color: i < _pin.length ? AppColors.accent : Colors.transparent,
                   border: Border.all(color: AppColors.muted),
                 ),
               ),
           ]),
-          SizedBox(height: 24, child: Text(_error, style: const TextStyle(color: Colors.red))),
+          SizedBox(height: 24, child: Text(_error, style: TextStyle(color: AppColors.red))),
           for (final row in const [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']])
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (final d in row) _key(d)]),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            _bio ? _key('', icon: Icons.fingerprint, onTap: _tryBio) : const SizedBox(width: 76),
+            _bio ? _key('', icon: LucideIcons.fingerprint, onTap: _tryBio) : const SizedBox(width: 76),
             _key('0'),
-            _key('', icon: Icons.backspace_outlined, onTap: () {
+            _key('', icon: LucideIcons.delete, onTap: () {
               if (_pin.isNotEmpty) setState(() => _pin = _pin.substring(0, _pin.length - 1));
             }),
           ]),

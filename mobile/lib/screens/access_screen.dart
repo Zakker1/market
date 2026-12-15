@@ -84,7 +84,7 @@ class _AccessScreenState extends State<AccessScreen> {
                 ),
               ),
             const SizedBox(height: 16),
-            Text(tr('Мои платежи'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(tr('Мои платежи'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             if (d.payments.isEmpty)
               Padding(padding: EdgeInsets.all(8), child: Text(tr('Платежей пока нет'))),
             for (final p in d.payments)
@@ -92,7 +92,7 @@ class _AccessScreenState extends State<AccessScreen> {
                 title: Text('${p.name} · ${p.amount} ₸'),
                 subtitle: Text(shortDate(p.createdAt)),
                 trailing: Text(_statuses[p.status] ?? p.status,
-                    style: TextStyle(color: p.status == 'paid' ? Colors.green.shade700 : AppColors.muted)),
+                    style: TextStyle(color: p.status == 'paid' ? AppColors.green : AppColors.muted)),
               ),
           ]);
         },

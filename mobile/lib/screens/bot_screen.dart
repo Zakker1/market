@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n.dart';
@@ -56,21 +57,16 @@ class BotScreenState extends State<BotScreen> {
     return CustomScrollView(slivers: [
       SliverToBoxAdapter(
         child: Container(
-          padding: EdgeInsets.fromLTRB(20, top + 20, 20, 24),
-          decoration: const BoxDecoration(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-                colors: [AppColors.ink, Color(0xFF1D1A5C)]),
-          ),
+          padding: EdgeInsets.fromLTRB(16, top + 16, 16, 20),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Icon(Icons.smart_toy, color: AppColors.sky2),
-              SizedBox(width: 8),
-              Text(tr('Умный поиск'), style: TextStyle(color: Color(0xFFD8F6FF), fontWeight: FontWeight.w700)),
+              Icon(LucideIcons.bot, size: 18, color: AppColors.accent),
+              const SizedBox(width: 8),
+              Text(tr('Умный поиск'), style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.w600)),
             ]),
             const SizedBox(height: 12),
-            Text(tr('Опишите, что нужно,\nа бот найдёт'),
-                style: TextStyle(color: Colors.white, fontSize: 28, height: 1.15, fontWeight: FontWeight.w900)),
+            Text(tr('Опишите, что нужно,\nа бот найдёт'), style: heading(28)),
             const SizedBox(height: 18),
             TextField(
               controller: _text,
@@ -82,8 +78,8 @@ class BotScreenState extends State<BotScreen> {
             FilledButton.icon(
               onPressed: _busy ? null : run,
               icon: _busy
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.ink))
-                  : const Icon(Icons.auto_awesome),
+                  ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.onAccent))
+                  : const Icon(LucideIcons.search, size: 18),
               label: Text(tr('Найти')),
             ),
             const SizedBox(height: 12),
@@ -100,12 +96,12 @@ class BotScreenState extends State<BotScreen> {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-            child: Text('${tr('Совпадения:')} ${_matches!.length}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            child: Text('${tr('Совпадения:')} ${_matches!.length}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
           ),
         ),
         if (_matches!.isEmpty)
           SliverToBoxAdapter(
-            child: EmptyView(icon: Icons.search, title: tr('Пока ничего'),
+            child: EmptyView(icon: LucideIcons.search, title: tr('Пока ничего'),
                 text: tr('Включите слежение: бот пришлёт уведомление, когда появится подходящее объявление.')),
           ),
         SliverList.builder(
@@ -135,9 +131,9 @@ class _ParamsCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+      decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(tr('Бот понял так'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text(tr('Бот понял так'), style: heading(18)),
         const SizedBox(height: 4),
         Text(tr('Проверьте параметры перед запуском слежения.'), style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 12),
@@ -154,15 +150,15 @@ class _ParamsCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text(k, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-                  Text(v, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text(k, style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  Text(v, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
                 ]),
               ),
           ],
         ),
         const SizedBox(height: 12),
         FilledButton.tonalIcon(
-          icon: const Icon(Icons.notifications_active_outlined),
+          icon: const Icon(LucideIcons.bellRing),
           label: Text(tr('Следить и уведомлять о новых')),
           onPressed: () async {
             final messenger = ScaffoldMessenger.of(context);
@@ -197,14 +193,14 @@ class _MatchCard extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(12),
           border: Border(left: BorderSide(color: color, width: 5)),
         ),
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Expanded(child: Text(matchLabels[m.type] ?? m.type, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 16))),
+            Expanded(child: Text(matchLabels[m.type] ?? m.type, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 16))),
             SizedBox(
               width: 60,
               child: TweenAnimationBuilder<double>(
@@ -215,10 +211,10 @@ class _MatchCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text('${(m.confidence * 100).round()}%', style: const TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
+            Text('${(m.confidence * 100).round()}%', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
           ]),
           const SizedBox(height: 6),
-          Text(reasonTr(m.reason), style: const TextStyle(color: AppColors.muted)),
+          Text(reasonTr(m.reason), style: TextStyle(color: AppColors.muted)),
           const SizedBox(height: 10),
           for (final (i, x) in m.listings.indexed)
             Padding(
@@ -238,10 +234,10 @@ class _MatchCard extends StatelessWidget {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
                           Text('${x.city} · ${x.quantity} ${tr('шт.')} · ${money(x.price)}${x.quantity > 1 ? tr(' за шт.') : ''}',
-                              style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                              style: TextStyle(color: AppColors.muted, fontSize: 12)),
                           if (m.listings.length > 1 && i < m.take.length)
                             Text('${tr('берём')} ${m.take[i]} ${tr('шт.')}',
-                                style: const TextStyle(color: AppColors.skyInk, fontSize: 12, fontWeight: FontWeight.w700)),
+                                style: TextStyle(color: AppColors.accent, fontSize: 12, fontWeight: FontWeight.w700)),
                         ]),
                       ),
                     ]),
@@ -249,14 +245,14 @@ class _MatchCard extends StatelessWidget {
                 ),
               ),
             ),
-          const Divider(color: AppColors.line),
+          Divider(color: AppColors.line),
           Row(children: [
             Expanded(
               child: Text(
                   '${m.totalQuantity} ${tr('шт.')}${m.totalQuantity > 1 ? ' · ${tr('в среднем')} ${money(m.unitPrice)}${tr(' за шт.')}' : ''}',
-                  style: const TextStyle(color: AppColors.muted)),
+                  style: TextStyle(color: AppColors.muted)),
             ),
-            Text('${tr('Итого')} ${money(m.totalPrice)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text('${tr('Итого')} ${money(m.totalPrice)}', style: const TextStyle(fontWeight: FontWeight.w700)),
           ]),
         ]),
       ),
