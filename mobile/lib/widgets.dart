@@ -15,12 +15,20 @@ class ListingThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
+    final h = listing.hue.toDouble();
     final cat = Api.instance.categoryBySlug(listing.category);
+    // Bright tile in the listing's own hue with the category icon, as the cards on the website
     final placeholder = Container(
-      decoration: BoxDecoration(color: p.bg, borderRadius: BorderRadius.circular(radius)),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [HSLColor.fromAHSL(1, h, .72, .56).toColor(), HSLColor.fromAHSL(1, (h + 45) % 360, .70, .36).toColor()],
+        ),
+      ),
       alignment: Alignment.center,
-      child: Icon(categoryIcons[cat?.icon] ?? LucideIcons.package, color: p.muted, size: iconSize),
+      child: Icon(categoryIcons[cat?.icon] ?? LucideIcons.package, color: Colors.white.withValues(alpha: .92), size: iconSize),
     );
     if (listing.photos.isNotEmpty) {
       final ph = listing.photos.first;
@@ -37,15 +45,16 @@ class ListingThumb extends StatelessWidget {
 
 /// The Sauda mark: a rounded square with an S and a dot, as in the website's sprite.
 class SaudaMark extends StatelessWidget {
-  const SaudaMark({super.key, this.size = 28});
+  const SaudaMark({super.key, this.size = 28, this.fill, this.on});
   final double size;
+  final Color? fill, on;
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
     return Semantics(
       label: 'Sauda',
-      child: CustomPaint(size: Size.square(size), painter: _MarkPainter(p.text, p.bg)),
+      child: CustomPaint(size: Size.square(size), painter: _MarkPainter(fill ?? p.text, on ?? p.bg)),
     );
   }
 }
@@ -83,12 +92,13 @@ class DirectionBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
-    final color = switch (direction) { 'buy' => p.violet, 'exchange' => p.amber, _ => p.text };
+    // Always on a white pill over the bright thumbnail, so the light-theme colours are used in both themes
+    const p = Palette.light;
+    final color = switch (direction) { 'buy' => p.violet, 'exchange' => p.amber, _ => p.accent };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(6), border: Border.all(color: p.line)),
-      child: Text(directionLabels[direction] ?? direction, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .94), borderRadius: BorderRadius.circular(99)),
+      child: Text(directionLabels[direction] ?? direction, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w800)),
     );
   }
 }
@@ -145,7 +155,7 @@ class _ListingCardState extends State<ListingCard> with SingleTickerProviderStat
         position: Tween(begin: const Offset(0, .12), end: Offset.zero).animate(anim),
         child: Material(
           color: AppColors.card,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: AppColors.line)),
+          borderRadius: BorderRadius.circular(18),
           clipBehavior: Clip.antiAlias,
           elevation: 0,
           child: InkWell(
@@ -162,14 +172,14 @@ class _ListingCardState extends State<ListingCard> with SingleTickerProviderStat
                       right: 4,
                       top: 4,
                       child: IconButton(
-                        style: IconButton.styleFrom(backgroundColor: AppColors.card, side: BorderSide(color: AppColors.line)),
+                        style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: .92)),
                         iconSize: 18,
                         onPressed: () => setState(() => _fav = !_fav),
                         icon: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 250),
                           transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
                           child: Icon(LucideIcons.heart,
-                              key: ValueKey(_fav), color: _fav ? AppColors.red : AppColors.text),
+                              key: ValueKey(_fav), color: _fav ? Palette.light.red : Palette.light.text),
                         ),
                       ),
                     ),
@@ -183,7 +193,7 @@ class _ListingCardState extends State<ListingCard> with SingleTickerProviderStat
                       Container(
                         margin: const EdgeInsets.only(top: 4),
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(color: AppColors.greenTint, borderRadius: BorderRadius.circular(6)),
+                        decoration: BoxDecoration(color: AppColors.greenTint, borderRadius: BorderRadius.circular(99)),
                         child: Text(tr('↓ цена снижена'), style: TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w700)),
                       ),
                     const SizedBox(height: 4),
@@ -287,7 +297,7 @@ class EmptyView extends StatelessWidget {
   }
 }
 
-/// Small outlined suggestion button (search examples and shortcuts).
+/// Translucent pill button for the night hero.
 class GlassChip extends StatelessWidget {
   const GlassChip({super.key, required this.label, required this.onTap, this.fontSize = 14});
   final String label;
@@ -296,17 +306,15 @@ class GlassChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: p.line2));
     return Material(
-      color: p.card,
-      shape: shape,
+      color: Colors.white.withValues(alpha: .1),
+      shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: .22))),
       child: InkWell(
-        customBorder: shape,
+        customBorder: const StadiumBorder(),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Text(label, style: TextStyle(color: p.text, fontSize: fontSize, fontWeight: FontWeight.w500)),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Text(label, style: TextStyle(color: Colors.white, fontSize: fontSize, fontWeight: FontWeight.w700)),
         ),
       ),
     );

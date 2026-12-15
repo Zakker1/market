@@ -16,6 +16,15 @@
   const weak = cores <= 2 || mem <= 2;
   if (slowNet || weak || cores <= 4 || mem <= 4) document.documentElement.classList.add("is-lite");
 
+  /* Live 3D background of the home hero: fetched only after the page has loaded and the browser is idle,
+     never on a slow or metered connection or a very weak device (the CSS background stays there) */
+  const hero3d = $("[data-hero3d]");
+  if (hero3d && !slowNet && !weak && window.WebGLRenderingContext) {
+    const go = () => import("/static/js/hero3d.js?v=17").catch(() => {});
+    const idle = () => ("requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 600));
+    if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true });
+  }
+
   /* Light or dark theme: the attribute switches at once, the cookie keeps the choice for the server-rendered pages */
   const themeBtn = $("[data-theme-toggle]");
   if (themeBtn) {
@@ -23,7 +32,7 @@
     if (document.documentElement.dataset.theme === "dark") {
       themeBtn.setAttribute("aria-pressed", "true");
       const meta = $('meta[name="theme-color"]');
-      if (meta) meta.content = "#141716";
+      if (meta) meta.content = "#0a1122";
     }
     themeBtn.addEventListener("click", () => {
       const root = document.documentElement;
@@ -33,7 +42,7 @@
       themeBtn.setAttribute("aria-pressed", String(dark));
       document.cookie = `theme=${dark ? "dark" : "light"}; path=/; max-age=31536000; samesite=lax`;
       const meta = $('meta[name="theme-color"]');
-      if (meta) meta.content = dark ? "#141716" : "#f4f5f2";
+      if (meta) meta.content = dark ? "#0a1122" : "#0b1530";
       dispatchEvent(new CustomEvent("themechange", { detail: { dark } }));
       setTimeout(() => root.classList.remove("theme-anim"), 400);
     });
@@ -336,24 +345,33 @@
     }, 2600);
   }
 
-  /* Hero search: direction tabs (click, or arrow keys inside the tab list) */
+  /* Hero search: direction tabs with a sliding indicator */
   const hs = $("[data-hsearch]");
   if (hs) {
-    const input = $('input[name="direction"]', hs);
+    const ink = $(".hsearch__ink", hs), input = $('input[name="direction"]', hs);
     const tabs = $$("[data-dir]", hs);
+    const place = (b) => {
+      ink.style.width = b.offsetWidth + "px";
+      ink.style.transform = `translateX(${b.offsetLeft - 4}px)`;
+    };
     const pick = (b) => {
       tabs.forEach((x) => { x.classList.toggle("is-on", x === b); x.setAttribute("aria-selected", x === b); x.tabIndex = x === b ? 0 : -1; });
       input.value = b.dataset.dir;
+      place(b);
     };
     tabs.forEach((b, i) => {
       b.tabIndex = b.classList.contains("is-on") ? 0 : -1;
       b.addEventListener("click", () => pick(b));
-      b.addEventListener("keydown", (e) => {
+      b.addEventListener("keydown", (e) => { // arrow keys move between the tabs
         if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
         const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
         pick(next); next.focus(); e.preventDefault();
       });
     });
+    const settle = () => place($(".is-on", hs));
+    settle();
+    document.fonts?.ready.then(settle);
+    addEventListener("resize", settle);
   }
 
   /* Matching demo: type the request, then show tags, wires, offers and the verdict. Loops. */

@@ -57,16 +57,20 @@ class BotScreenState extends State<BotScreen> {
     return CustomScrollView(slivers: [
       SliverToBoxAdapter(
         child: Container(
-          padding: EdgeInsets.fromLTRB(16, top + 16, 16, 20),
-          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+          padding: EdgeInsets.fromLTRB(20, top + 20, 20, 24),
+          decoration: BoxDecoration(
+            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.ink, AppColors.ink2]),
+          ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Icon(LucideIcons.bot, size: 18, color: AppColors.accent),
+              Icon(LucideIcons.bot, color: AppColors.glow),
               const SizedBox(width: 8),
-              Text(tr('Умный поиск'), style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.w600)),
+              Text(tr('Умный поиск'), style: const TextStyle(color: Color(0xFFD8F6FF), fontWeight: FontWeight.w700)),
             ]),
             const SizedBox(height: 12),
-            Text(tr('Опишите, что нужно,\nа бот найдёт'), style: heading(28)),
+            Text(tr('Опишите, что нужно,\nа бот найдёт'),
+                style: const TextStyle(color: Colors.white, fontSize: 28, height: 1.15, fontWeight: FontWeight.w900)),
             const SizedBox(height: 18),
             TextField(
               controller: _text,
@@ -78,8 +82,8 @@ class BotScreenState extends State<BotScreen> {
             FilledButton.icon(
               onPressed: _busy ? null : run,
               icon: _busy
-                  ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.onAccent))
-                  : const Icon(LucideIcons.search, size: 18),
+                  ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.onSun))
+                  : const Icon(LucideIcons.sparkles),
               label: Text(tr('Найти')),
             ),
             const SizedBox(height: 12),

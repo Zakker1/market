@@ -64,15 +64,21 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # Brand fonts (OFL 1.1, licences beside the files): Golos Text for the interface,
-  # Literata for headings. Both cover the Kazakh letters and the tenge sign.
+  # Brand font Onest, the same as the website (OFL 1.1, licence beside the files). Static weights cut from the
+  # website's variable font, all four subsets merged, so the Kazakh letters and the tenge sign are covered.
   fonts:
-    - family: Golos
+    - family: Onest
       fonts:
-        - asset: assets/fonts/GolosText.ttf
-    - family: Literata
-      fonts:
-        - asset: assets/fonts/Literata.ttf
+        - asset: assets/fonts/Onest-400.ttf
+          weight: 400
+        - asset: assets/fonts/Onest-500.ttf
+          weight: 500
+        - asset: assets/fonts/Onest-600.ttf
+          weight: 600
+        - asset: assets/fonts/Onest-700.ttf
+          weight: 700
+        - asset: assets/fonts/Onest-800.ttf
+          weight: 800
 
   # To add assets to your application, add an assets section, like this:
   # assets:

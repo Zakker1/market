@@ -11,6 +11,7 @@ import 'screens/home_screen.dart';
 import 'screens/post_screen.dart';
 import 'screens/profile_screen.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -123,20 +124,17 @@ class _ShellState extends State<Shell> {
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: FloatingActionButton(
         onPressed: _openPost,
-        backgroundColor: AppColors.accent,
-        foregroundColor: AppColors.onAccent,
-        elevation: 0,
-        highlightElevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        backgroundColor: AppColors.sun,
+        foregroundColor: AppColors.onSun,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         tooltip: tr('Подать объявление'),
         child: const Icon(LucideIcons.plus, size: 26),
       ),
       bottomNavigationBar: BottomAppBar(
         color: AppColors.card,
         surfaceTintColor: Colors.transparent,
-        elevation: 0,
         shape: const CircularNotchedRectangle(),
-        notchMargin: 6,
+        notchMargin: 8,
         padding: EdgeInsets.zero,
         height: 68,
         child: Row(children: [
@@ -159,7 +157,11 @@ class _ShellState extends State<Shell> {
         child: InkWell(
         onTap: () => setState(() => _index = i),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(icon, size: 22, color: on ? AppColors.accent : AppColors.muted),
+          AnimatedScale(
+            scale: on ? 1.12 : 1,
+            duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 200),
+            child: Icon(icon, size: 22, color: on ? AppColors.accent : AppColors.muted),
+          ),
           const SizedBox(height: 2),
           Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: on ? AppColors.accent : AppColors.muted)),
         ]),

@@ -4,9 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'i18n.dart';
 
-/// Brand palette, the same as the website (backend/app/static/css/app.css, ADR 0008):
-/// graphite text on light paper and one accent, the deep turquoise of tiled domes.
-/// Every text colour passes WCAG AA on [card] and [bg] in its theme.
+/// Brand palette, the same as the website (backend/app/static/css/app.css): night ink of the hero,
+/// sky turquoise and the sun yellow of the main actions. Light and dark, as on the website.
+/// Every text colour passes WCAG AA on [card] and [bg] in its theme (test/a11y_test.dart).
 @immutable
 class Palette extends ThemeExtension<Palette> {
   const Palette({
@@ -21,6 +21,11 @@ class Palette extends ThemeExtension<Palette> {
     required this.onAccent,
     required this.strong,
     required this.onStrong,
+    required this.sun,
+    required this.onSun,
+    required this.ink,
+    required this.ink2,
+    required this.glow,
     required this.green,
     required this.greenTint,
     required this.amber,
@@ -33,56 +38,74 @@ class Palette extends ThemeExtension<Palette> {
   });
 
   final Color bg, card, text, muted, line, line2;
+
+  /// Sky for text, links and small labels; [onAccent] is the text on an [accent] fill.
   final Color accent, accentTint, onAccent;
 
-  /// Selected chips, own chat bubbles: the text colour used as a fill.
+  /// Selected chips, own chat bubbles.
   final Color strong, onStrong;
+
+  /// Main actions: sun yellow with ink text, as the website's buttons.
+  final Color sun, onSun;
+
+  /// The night band of the hero (both themes) and the light glow on it.
+  final Color ink, ink2, glow;
   final Color green, greenTint, amber, amberTint, violet, violetTint, red, redTint, gray;
 
   static const light = Palette(
-    bg: Color(0xFFF4F5F2),
+    bg: Color(0xFFF4F6FB),
     card: Color(0xFFFFFFFF),
-    text: Color(0xFF1B1E1C),
-    muted: Color(0xFF5B625E),
-    line: Color(0xFFDFE2DC),
-    line2: Color(0xFFC4C9C2),
-    accent: Color(0xFF0B6E69), // 6.1:1 on white
-    accentTint: Color(0xFFE3EFEC),
+    text: Color(0xFF121A2E),
+    muted: Color(0xFF5F6B85),
+    line: Color(0xFFE2E7F1),
+    line2: Color(0xFFC9D1E0),
+    accent: Color(0xFF00728C), // 5.5:1 on white
+    accentTint: Color(0xFFE8F7FB),
     onAccent: Color(0xFFFFFFFF),
-    strong: Color(0xFF1B1E1C),
+    strong: Color(0xFF0B1530),
     onStrong: Color(0xFFFFFFFF),
-    green: Color(0xFF0A7A45),
-    greenTint: Color(0xFFE3F2EA),
-    amber: Color(0xFFA05A00),
-    amberTint: Color(0xFFFBF0DE),
-    violet: Color(0xFF3F557F),
-    violetTint: Color(0xFFE8ECF4),
-    red: Color(0xFFC5362B),
-    redTint: Color(0xFFFBE7E4),
-    gray: Color(0xFF6E7571),
+    sun: Color(0xFFFFC83D),
+    onSun: Color(0xFF0B1530),
+    ink: Color(0xFF0B1530),
+    ink2: Color(0xFF1D1A5C),
+    glow: Color(0xFF00C2E0),
+    green: Color(0xFF087A4B),
+    greenTint: Color(0xFFE3F6EE),
+    amber: Color(0xFF8F5600),
+    amberTint: Color(0xFFFFF4DC),
+    violet: Color(0xFF5B45E0),
+    violetTint: Color(0xFFEFECFF),
+    red: Color(0xFFC22D48),
+    redTint: Color(0xFFFDE8EC),
+    gray: Color(0xFF6B7690),
   );
 
   static const dark = Palette(
-    bg: Color(0xFF141716),
-    card: Color(0xFF1C201F),
-    text: Color(0xFFE9ECE9),
-    muted: Color(0xFFA2AAA6),
-    line: Color(0xFF2D3330),
-    line2: Color(0xFF414945),
-    accent: Color(0xFF5EC4B9),
-    accentTint: Color(0xFF17302D),
-    onAccent: Color(0xFF0E1312),
-    strong: Color(0xFFE9ECE9),
-    onStrong: Color(0xFF141716),
-    green: Color(0xFF63D09B),
-    greenTint: Color(0xFF16302A),
-    amber: Color(0xFFE7AA55),
-    amberTint: Color(0xFF362A16),
-    violet: Color(0xFFA9B8DA),
-    violetTint: Color(0xFF242C3D),
-    red: Color(0xFFF2857A),
-    redTint: Color(0xFF3A201D),
-    gray: Color(0xFF8E9692),
+    bg: Color(0xFF0A1122),
+    card: Color(0xFF121B30),
+    text: Color(0xFFE6EBF6),
+    muted: Color(0xFF9AA6C2),
+    line: Color(0xFF24314F),
+    line2: Color(0xFF33415F),
+    accent: Color(0xFF5CD3EA),
+    accentTint: Color(0xFF0F2A3A),
+    onAccent: Color(0xFF0A1122),
+    strong: Color(0xFFE6EBF6),
+    onStrong: Color(0xFF0A1122),
+    sun: Color(0xFFFFC83D),
+    onSun: Color(0xFF0B1530),
+    ink: Color(0xFF070D1C),
+    ink2: Color(0xFF17134A),
+    glow: Color(0xFF00C2E0),
+    green: Color(0xFF3FCF8E),
+    greenTint: Color(0xFF10302A),
+    amber: Color(0xFFFFBF47),
+    amberTint: Color(0xFF33280F),
+    violet: Color(0xFFA597FF),
+    violetTint: Color(0xFF221F45),
+    red: Color(0xFFFF8597),
+    redTint: Color(0xFF3A1F26),
+    gray: Color(0xFF8A96B0),
   );
 
   @override
@@ -120,6 +143,11 @@ abstract final class AppColors {
   static Color get red => current.red;
   static Color get redTint => current.redTint;
   static Color get gray => current.gray;
+  static Color get sun => current.sun;
+  static Color get onSun => current.onSun;
+  static Color get ink => current.ink;
+  static Color get ink2 => current.ink2;
+  static Color get glow => current.glow;
 }
 
 /// Light, dark or follow the system. Saved between launches.
@@ -135,11 +163,9 @@ Future<void> setThemeMode(ThemeMode mode) async {
   (await SharedPreferences.getInstance()).setString('theme', mode.name);
 }
 
-const headingFont = 'Literata';
-
-/// Heading style: Literata, as on the website.
+/// Heading style: Onest extra bold with tight tracking, as the website's headings.
 TextStyle heading(double size, {Color? color}) =>
-    TextStyle(fontFamily: headingFont, fontSize: size, height: 1.15, fontWeight: FontWeight.w600, letterSpacing: -.2, color: color);
+    TextStyle(fontSize: size, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: size >= 28 ? -.8 : -.3, color: color);
 
 ThemeData buildTheme(Palette p, Brightness brightness) {
   final scheme = ColorScheme.fromSeed(
@@ -147,6 +173,8 @@ ThemeData buildTheme(Palette p, Brightness brightness) {
     brightness: brightness,
     primary: p.accent,
     onPrimary: p.onAccent,
+    secondary: p.sun,
+    onSecondary: p.onSun,
     surface: p.card,
     onSurface: p.text,
     onSurfaceVariant: p.muted,
@@ -158,13 +186,13 @@ ThemeData buildTheme(Palette p, Brightness brightness) {
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
-    fontFamily: 'Golos',
+    fontFamily: 'Onest',
     scaffoldBackgroundColor: p.bg,
     dividerColor: p.line,
     extensions: [p],
   );
-  final radius = BorderRadius.circular(10);
-  OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: c, width: w));
+  OutlineInputBorder border(Color c, [double w = 1]) =>
+      OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c, width: w));
   return base.copyWith(
     textTheme: base.textTheme.apply(bodyColor: p.text, displayColor: p.text),
     appBarTheme: AppBarTheme(
@@ -173,25 +201,24 @@ ThemeData buildTheme(Palette p, Brightness brightness) {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      shape: Border(bottom: BorderSide(color: p.line)),
       titleTextStyle: heading(22, color: p.text),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: p.card,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       hintStyle: TextStyle(color: p.muted),
-      border: border(p.line2),
-      enabledBorder: border(p.line2),
-      focusedBorder: border(p.accent, 2),
+      border: border(p.line),
+      enabledBorder: border(p.line),
+      focusedBorder: border(p.glow, 2),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: p.accent,
-        foregroundColor: p.onAccent,
-        minimumSize: const Size.fromHeight(50),
-        textStyle: const TextStyle(fontFamily: 'Golos', fontWeight: FontWeight.w600, fontSize: 16),
-        shape: RoundedRectangleBorder(borderRadius: radius),
+        backgroundColor: p.sun,
+        foregroundColor: p.onSun,
+        minimumSize: const Size.fromHeight(52),
+        textStyle: const TextStyle(fontFamily: 'Onest', fontWeight: FontWeight.w800, fontSize: 16),
+        shape: const StadiumBorder(),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -199,23 +226,23 @@ ThemeData buildTheme(Palette p, Brightness brightness) {
         foregroundColor: p.text,
         side: BorderSide(color: p.line2),
         minimumSize: const Size(0, 46),
-        textStyle: const TextStyle(fontFamily: 'Golos', fontWeight: FontWeight.w600, fontSize: 15),
-        shape: RoundedRectangleBorder(borderRadius: radius),
+        textStyle: const TextStyle(fontFamily: 'Onest', fontWeight: FontWeight.w700, fontSize: 15),
+        shape: const StadiumBorder(),
       ),
     ),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: p.accent)),
     chipTheme: base.chipTheme.copyWith(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: p.line2)),
+      shape: StadiumBorder(side: BorderSide(color: p.line)),
       backgroundColor: p.card,
       selectedColor: p.strong,
-      labelStyle: TextStyle(fontWeight: FontWeight.w600, color: p.text),
-      secondaryLabelStyle: TextStyle(color: p.onStrong, fontWeight: FontWeight.w600),
+      labelStyle: TextStyle(fontWeight: FontWeight.w700, color: p.text),
+      secondaryLabelStyle: TextStyle(color: p.onStrong, fontWeight: FontWeight.w700),
       showCheckmark: false,
     ),
     cardTheme: CardThemeData(
       color: p.card,
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: p.line)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     ),
     listTileTheme: ListTileThemeData(iconColor: p.muted, textColor: p.text),
     dividerTheme: DividerThemeData(color: p.line, thickness: 1, space: 1),

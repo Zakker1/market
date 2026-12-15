@@ -1744,7 +1744,7 @@ def manifest(request: Request):
         "short_name": settings.app_name,
         "description": i18n.gettext("Маркетплейс объявлений с умным поиском: продавайте, покупайте и меняйте товары по всему Казахстану."),
         "lang": lang, "start_url": "/?source=pwa", "scope": "/", "display": "standalone",
-        "background_color": "#f4f5f2", "theme_color": "#f4f5f2",
+        "background_color": "#0b1530", "theme_color": "#0b1530",
         "icons": [
             {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
             {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},

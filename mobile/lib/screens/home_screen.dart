@@ -1,15 +1,15 @@
+import '../i18n.dart';
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
-import '../i18n.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// Home, the same structure as the website's: a plain headline with the search,
-/// the board of listings posted just now, categories as a list, the three directions,
-/// fresh listings and buyer requests.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -32,28 +32,22 @@ class _HomeScreenState extends State<HomeScreen> {
     return FutureBuilder(
       future: _data,
       builder: (context, snap) {
-        final d = snap.data;
         return RefreshIndicator(
           onRefresh: () async => setState(() => _data = _load()),
           child: CustomScrollView(slivers: [
-            const SliverToBoxAdapter(child: _Lead()),
+            const SliverToBoxAdapter(child: _Hero()),
             if (snap.hasError)
               SliverToBoxAdapter(child: ErrorView(error: snap.error!, onRetry: () => setState(() => _data = _load())))
-            else if (d == null)
+            else if (!snap.hasData)
               const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())))
             else ...[
-              SliverToBoxAdapter(child: _Board(d.$1.take(5).toList())),
-              _title(tr('Категории'), action: tr('Весь каталог'), onTap: () => Shell.openCatalog(context)),
-              SliverToBoxAdapter(child: _CategoryList(d.$3.where((c) => c.parent == null).toList())),
-              _title(tr('Три направления на одной площадке')),
-              const SliverToBoxAdapter(child: _Ways()),
-              _title(tr('Свежие объявления'), action: tr('Все объявления'), onTap: () => Shell.openCatalog(context, direction: 'sale')),
-              ListingGrid(items: d.$1, padding: const EdgeInsets.fromLTRB(16, 0, 16, 8)),
-              if (d.$2.isNotEmpty) ...[
-                _title(tr('Покупатели ищут'), action: tr('Все запросы'), onTap: () => Shell.openCatalog(context, direction: 'buy')),
-                SliverToBoxAdapter(child: _Wants(d.$2)),
-              ],
-              const SliverToBoxAdapter(child: _BotNote()),
+              _title(tr('Категории')),
+              SliverToBoxAdapter(child: _Categories(snap.data!.$3.where((c) => c.parent == null).toList())),
+              _title(tr('Свежие объявления'), action: () => Shell.openCatalog(context, direction: 'sale')),
+              ListingGrid(items: snap.data!.$1, padding: const EdgeInsets.fromLTRB(16, 0, 16, 8)),
+              _title(tr('Покупатели ищут'), action: () => Shell.openCatalog(context, direction: 'buy')),
+              SliverList.list(children: [for (final w in snap.data!.$2) _WantTile(w)]),
+              const SliverToBoxAdapter(child: _BotPromo()),
               const SliverToBoxAdapter(child: SizedBox(height: 32)),
             ],
           ]),
@@ -62,268 +56,282 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _title(String text, {String? action, VoidCallback? onTap}) => SliverToBoxAdapter(
+  Widget _title(String text, {VoidCallback? action}) => SliverToBoxAdapter(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 32, 8, 10),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Expanded(child: Text(text, style: heading(22))),
-            if (action != null) TextButton(onPressed: onTap, child: Text(action)),
+          padding: const EdgeInsets.fromLTRB(16, 24, 8, 12),
+          child: Row(children: [
+            Expanded(child: Text(text, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+            if (action != null) TextButton(onPressed: action, child: Text(tr('Все →'))),
           ]),
         ),
       );
 }
 
-class _Lead extends StatefulWidget {
-  const _Lead();
+/// Dark animated header: drifting colour blobs, a rotating word and a search field.
+class _Hero extends StatefulWidget {
+  const _Hero();
 
   @override
-  State<_Lead> createState() => _LeadState();
+  State<_Hero> createState() => _HeroState();
 }
 
-class _LeadState extends State<_Lead> {
+class _HeroState extends State<_Hero> with TickerProviderStateMixin {
+  late final _bg = AnimationController(vsync: this, duration: const Duration(seconds: 14))..repeat();
+  late final _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..forward();
+  static List<String> get _words => [tr('ищете'), tr('продаёте'), tr('меняете')];
+  int _word = 0;
+  Timer? _timer;
   final _search = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 2400), (_) => setState(() => _word = (_word + 1) % _words.length));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduce motion: the background stands still, the intro is shown at once and the word does not rotate
+    if (reduceMotion(context)) {
+      _bg.stop();
+      _intro.value = 1;
+      _timer?.cancel();
+    } else if (!_bg.isAnimating) {
+      _bg.repeat();
+    }
+  }
+
+  @override
   void dispose() {
+    _timer?.cancel();
+    _bg.dispose();
+    _intro.dispose();
     _search.dispose();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    final top = MediaQuery.paddingOf(context).top;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, top + 12, 16, 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const SaudaMark(size: 28),
-          const SizedBox(width: 8),
-          Text('Sauda', style: heading(20)),
-        ]),
-        const SizedBox(height: 28),
-        Text(tr('Объявления без платных поднятий'), style: heading(34).copyWith(height: 1.08, letterSpacing: -.6)),
-        const SizedBox(height: 12),
-        Text(
-          tr('Продавайте, покупайте и меняйтесь по всему Казахстану. Выше в выдаче то, что ближе к запросу, а не то, за что заплатили.'),
-          style: TextStyle(color: p.muted, fontSize: 15, height: 1.45),
-        ),
-        const SizedBox(height: 20),
-        TextField(
-          controller: _search,
-          textInputAction: TextInputAction.search,
-          onSubmitted: (q) => Shell.openCatalog(context, q: q),
-          decoration: InputDecoration(
-            hintText: tr('iPhone 15 Pro, диван, шины R17…'),
-            prefixIcon: Icon(LucideIcons.search, size: 20, color: p.muted),
-          ),
-        ),
-        const SizedBox(height: 10),
-        FilledButton(onPressed: () => Shell.openCatalog(context, q: _search.text), child: Text(tr('Найти'))),
-        const SizedBox(height: 12),
-        Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text(tr('Часто ищут:'), style: TextStyle(color: p.muted, fontSize: 13)),
-          for (final q in [tr('Смартфоны'), tr('Ноутбуки'), 'PS5', tr('Отдам даром')])
-            InkWell(
-              onTap: () => Shell.openCatalog(context, q: q),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(q, style: TextStyle(fontSize: 13, color: p.text, decoration: TextDecoration.underline, decorationColor: p.line2)),
-              ),
-            ),
-        ]),
-      ]),
+  Widget _rise(int step, Widget child) {
+    final a = CurvedAnimation(parent: _intro, curve: Interval(step * .12, math.min(1, .5 + step * .12), curve: Curves.easeOutCubic));
+    return FadeTransition(
+      opacity: a,
+      child: SlideTransition(position: Tween(begin: const Offset(0, .25), end: Offset.zero).animate(a), child: child),
     );
   }
-}
-
-/// "Posted just now": real listings as rows, like a market noticeboard.
-class _Board extends StatelessWidget {
-  const _Board(this.items);
-  final List<Listing> items;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
-    if (items.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-      child: DecoratedBox(
-        decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.line)),
-        child: Column(children: [
+    final top = MediaQuery.paddingOf(context).top;
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+      child: Container(
+        color: AppColors.ink,
+        child: Stack(children: [
+          Positioned.fill(
+            child: AnimatedBuilder(animation: _bg, builder: (_, _) => CustomPaint(painter: _BlobPainter(_bg.value))),
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 4, 6),
-            child: Row(children: [
-              Expanded(child: Text(tr('Только что выложили'), style: heading(16))),
-              TextButton(onPressed: () => Shell.openCatalog(context, direction: 'sale'), child: Text(tr('Все'))),
+            padding: EdgeInsets.fromLTRB(20, top + 16, 20, 28),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _rise(0, Row(children: [
+                SaudaMark(size: 30, fill: AppColors.glow, on: AppColors.ink),
+                const SizedBox(width: 8),
+                const Text('Sauda', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+                const Spacer(),
+                _pill(tr('Умный поиск')),
+              ])),
+              const SizedBox(height: 28),
+              _rise(1, Text(tr('Найдём то,\nчто вы'),
+                  style: TextStyle(color: Colors.white, fontSize: 36, height: 1.08, fontWeight: FontWeight.w900, letterSpacing: -1))),
+              _rise(1, ConstrainedBox(
+                // minHeight, not height: with large system text the word must not be cut off
+                constraints: const BoxConstraints(minHeight: 46),
+                child: AnimatedSwitcher(
+                  duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 500),
+                  transitionBuilder: (child, a) => FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(position: Tween(begin: const Offset(0, .5), end: Offset.zero).animate(a), child: child),
+                  ),
+                  layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
+                  child: Text(_words[_word],
+                      key: ValueKey(_word),
+                      style: TextStyle(color: AppColors.sun, fontSize: 36, height: 1.2, fontWeight: FontWeight.w900, letterSpacing: -1)),
+                ),
+              )),
+              const SizedBox(height: 12),
+              _rise(2, Text(tr('Опишите товар своими словами, а бот подберёт объявления по всему Казахстану.'),
+                  style: TextStyle(color: Colors.white.withValues(alpha: .78), fontSize: 15, height: 1.4))),
+              const SizedBox(height: 20),
+              _rise(3, TextField(
+                controller: _search,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (q) => Shell.openCatalog(context, q: q),
+                decoration: InputDecoration(
+                  hintText: tr('iPhone 15 Pro, диван, шины R17…'),
+                  prefixIcon: const Icon(LucideIcons.search, size: 20),
+                  suffixIcon: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: IconButton.filled(
+                      style: IconButton.styleFrom(backgroundColor: AppColors.sun, foregroundColor: AppColors.onSun),
+                      onPressed: () => Shell.openCatalog(context, q: _search.text),
+                      icon: const Icon(LucideIcons.arrowRight),
+                    ),
+                  ),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                ),
+              )),
+              const SizedBox(height: 14),
+              _rise(4, Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final (label, dir) in [(tr('Купить'), 'sale'), (tr('Запросы покупателей'), 'buy'), (tr('Обмен'), 'exchange')])
+                  GlassChip(label: label, onTap: () => Shell.openCatalog(context, direction: dir)),
+              ])),
             ]),
           ),
-          for (final x in items) ...[
-            Divider(height: 1, color: p.line),
-            InkWell(
-              onTap: () => openListing(context, x),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                child: Row(children: [
+        ]),
+      ),
+    );
+  }
+
+  Widget _pill(String text) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .1),
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: Colors.white.withValues(alpha: .2)),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(LucideIcons.sparkles, size: 14, color: AppColors.sun),
+          const SizedBox(width: 6),
+          Text(text, style: const TextStyle(color: Color(0xFFD8F6FF), fontSize: 12, fontWeight: FontWeight.w700)),
+        ]),
+      );
+}
+
+class _BlobPainter extends CustomPainter {
+  _BlobPainter(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final a = t * 2 * math.pi;
+    void blob(Color c, double x, double y, double r) {
+      canvas.drawCircle(
+        Offset(x * size.width, y * size.height),
+        r,
+        Paint()
+          ..color = c
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 60),
+      );
+    }
+
+    blob(const Color(0x990089B0), .1 + .15 * math.sin(a), .15 + .1 * math.cos(a), 160);
+    blob(const Color(0x775B3DF5), .9 - .15 * math.cos(a), .35 + .15 * math.sin(a), 150);
+    blob(const Color(0x55FFB020), .5 + .2 * math.sin(a + 1), 1.0 - .1 * math.cos(a), 140);
+  }
+
+  @override
+  bool shouldRepaint(_BlobPainter old) => old.t != t;
+}
+
+class _Categories extends StatelessWidget {
+  const _Categories(this.cats);
+  final List<Category> cats;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 112,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: cats.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, i) {
+          final c = cats[i];
+          return Material(
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => Shell.openCatalog(context, category: c.slug),
+              child: SizedBox(
+                width: 104,
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Container(
-                    width: 34, height: 34,
-                    decoration: BoxDecoration(color: p.bg, borderRadius: BorderRadius.circular(8)),
-                    child: Icon(categoryIcons[Api.instance.categoryBySlug(x.category)?.icon] ?? LucideIcons.package, size: 18, color: p.muted),
+                    width: 46, height: 46,
+                    decoration: BoxDecoration(color: AppColors.accentTint, borderRadius: BorderRadius.circular(14)),
+                    child: Icon(categoryIcons[c.icon] ?? LucideIcons.package, color: AppColors.accent),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                      Text('${x.city}, ${ago(x.createdAt)}', style: TextStyle(color: p.muted, fontSize: 12)),
-                    ]),
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(c.name, maxLines: 2, textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, height: 1.2)),
                   ),
-                  const SizedBox(width: 8),
-                  Text(priceLabel(x), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, fontFeatures: [FontFeature.tabularFigures()])),
                 ]),
               ),
             ),
-          ],
-        ]),
+          );
+        },
       ),
     );
   }
 }
 
-class _CategoryList extends StatelessWidget {
-  const _CategoryList(this.cats);
-  final List<Category> cats;
+class _WantTile extends StatelessWidget {
+  const _WantTile(this.x);
+  final Listing x;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: LayoutBuilder(builder: (context, c) {
-        final w = (c.maxWidth - 16) / 2;
-        return Wrap(spacing: 16, children: [
-          for (final cat in cats)
-            SizedBox(
-              width: w,
-              child: InkWell(
-                onTap: () => Shell.openCatalog(context, category: cat.slug),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.line))),
-                  child: Row(children: [
-                    Icon(categoryIcons[cat.icon] ?? LucideIcons.package, size: 18, color: p.accent),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(cat.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
-                  ]),
-                ),
-              ),
-            ),
-        ]);
-      }),
-    );
-  }
-}
-
-class _Ways extends StatelessWidget {
-  const _Ways();
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    final ways = [
-      (LucideIcons.tag, tr('Продажа'), tr('Обычные объявления продавцов: частных и бизнеса. История цены видна всем.'), tr('Смотреть'), 'sale'),
-      (LucideIcons.shoppingBag, tr('Покупка'),
-          tr('Покупатель публикует запрос с бюджетом, а продавцы откликаются сами. Запрос живёт 72 часа.'), tr('Запросы покупателей'), 'buy'),
-      (LucideIcons.arrowLeftRight, tr('Обмен'), tr('Меняйтесь вещами с доплатой или без. Бот найдёт взаимовыгодные варианты.'),
-          tr('Варианты обмена'), 'exchange'),
-    ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(children: [
-        for (final (icon, title, text, link, dir) in ways)
-          InkWell(
-            onTap: () => Shell.openCatalog(context, direction: dir),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.only(top: 12, bottom: 18),
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: p.text, width: 2))),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Icon(icon, size: 18, color: p.accent),
-                  const SizedBox(width: 8),
-                  Text(title, style: heading(18)),
-                ]),
-                const SizedBox(height: 6),
-                Text(text, style: TextStyle(color: p.muted, fontSize: 14, height: 1.45)),
-                const SizedBox(height: 6),
-                Text(link, style: TextStyle(color: p.accent, fontWeight: FontWeight.w600, decoration: TextDecoration.underline, decorationColor: p.accent)),
-              ]),
-            ),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Material(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(18),
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          leading: Container(
+            width: 44, height: 44,
+            decoration: BoxDecoration(color: AppColors.violetTint, borderRadius: BorderRadius.circular(14)),
+            child: Icon(LucideIcons.shoppingBag, color: AppColors.violet),
           ),
-      ]),
+          title: Text(x.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text('${x.city} · ${trf('бюджет до {price}', {'price': money(x.price)})}${x.quantity > 1 ? ' · ${x.quantity} ${tr('шт.')}' : ''}'),
+          onTap: () => openListing(context, x),
+        ),
+      ),
     );
   }
 }
 
-class _Wants extends StatelessWidget {
-  const _Wants(this.items);
-  final List<Listing> items;
+class _BotPromo extends StatelessWidget {
+  const _BotPromo();
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(children: [
-        for (final x in items)
-          InkWell(
-            onTap: () => openListing(context, x),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.line))),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(x.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    const SizedBox(height: 2),
-                    Text(x.quantity > 1 ? '${x.city}, ${x.quantity} ${tr('шт.')}' : x.city, style: TextStyle(color: p.muted, fontSize: 12)),
-                  ]),
-                ),
-                const SizedBox(width: 12),
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(priceLabel(x), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                  const SizedBox(height: 2),
-                  Text(tr('Предложить'), style: TextStyle(color: p.accent, fontSize: 12, fontWeight: FontWeight.w600)),
-                ]),
-              ]),
-            ),
-          ),
-      ]),
-    );
-  }
-}
-
-class _BotNote extends StatelessWidget {
-  const _BotNote();
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 32, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(color: p.accentTint, borderRadius: BorderRadius.circular(12)),
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(26),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.ink, AppColors.ink2]),
+        ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tr('Вы описываете, бот ищет. Днём и ночью.'), style: heading(20)),
+          Icon(LucideIcons.bot, color: AppColors.glow, size: 34),
+          const SizedBox(height: 10),
+          Text(tr('Поручите поиск боту'), style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
           const SizedBox(height: 6),
           Text(tr('Он соберёт партию из нескольких продавцов и честно покажет тип совпадения.'),
-              style: TextStyle(color: p.text, fontSize: 14, height: 1.45)),
-          const SizedBox(height: 14),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 46)),
+              style: TextStyle(color: Colors.white.withValues(alpha: .88))),
+          const SizedBox(height: 16),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
             onPressed: () => Shell.openBot(context, tr('Куплю 15 ноутбуков ThinkPad до 2,7 млн')),
-            icon: const Icon(LucideIcons.bot, size: 18),
-            label: Text(tr('Попробовать умный поиск')),
+            child: Text(tr('Попробовать')),
           ),
         ]),
       ),
