@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../i18n.dart';
 import '../api.dart';
@@ -319,7 +319,7 @@ class CatalogScreenState extends State<CatalogScreen> {
                       prefixIcon: const Icon(Icons.search),
                       suffixIcon: _q.text.isEmpty
                           ? null
-                          : IconButton(icon: const Icon(Icons.close), onPressed: () { _q.clear(); _reload(); }),
+                          : IconButton(tooltip: tr('Очистить'), icon: const Icon(Icons.close), onPressed: () { _q.clear(); _reload(); }),
                     ),
                   ),
                 ),

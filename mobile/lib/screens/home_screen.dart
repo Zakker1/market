@@ -2,7 +2,7 @@ import '../i18n.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../main.dart';
@@ -89,6 +89,19 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduce motion: the background stands still, the intro is shown at once and the word does not rotate
+    if (reduceMotion(context)) {
+      _bg.stop();
+      _intro.value = 1;
+      _timer?.cancel();
+    } else if (!_bg.isAnimating) {
+      _bg.repeat();
+    }
+  }
+
+  @override
   void dispose() {
     _timer?.cancel();
     _bg.dispose();
@@ -114,7 +127,7 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
         color: AppColors.ink,
         child: Stack(children: [
           Positioned.fill(
-            child: AnimatedBuilder(animation: _bg, builder: (_, __) => CustomPaint(painter: _BlobPainter(_bg.value))),
+            child: AnimatedBuilder(animation: _bg, builder: (_, _) => CustomPaint(painter: _BlobPainter(_bg.value))),
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(20, top + 16, 20, 28),
@@ -129,15 +142,16 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
               const SizedBox(height: 28),
               _rise(1, Text(tr('Найдём то,\nчто вы'),
                   style: TextStyle(color: Colors.white, fontSize: 36, height: 1.08, fontWeight: FontWeight.w900, letterSpacing: -1))),
-              _rise(1, SizedBox(
-                height: 46,
+              _rise(1, ConstrainedBox(
+                // minHeight, not height: with large system text the word must not be cut off
+                constraints: const BoxConstraints(minHeight: 46),
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 500),
+                  duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 500),
                   transitionBuilder: (child, a) => FadeTransition(
                     opacity: a,
                     child: SlideTransition(position: Tween(begin: const Offset(0, .5), end: Offset.zero).animate(a), child: child),
                   ),
-                  layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, if (cur != null) cur]),
+                  layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
                   child: ShaderMask(
                     key: ValueKey(_word),
                     shaderCallback: (r) => const LinearGradient(colors: [AppColors.sky2, Color(0xFF8EE9FF), AppColors.sun]).createShader(r),
@@ -234,7 +248,7 @@ class _Categories extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: cats.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
         itemBuilder: (context, i) {
           final c = cats[i];
           return Material(

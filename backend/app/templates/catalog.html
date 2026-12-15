@@ -42,7 +42,7 @@
         </select>
       </label>
       <div class="field"><span>{{ _("Цена, ₸") }}</span>
-        <div class="range"><input name="price_min" inputmode="numeric" placeholder="{{ _("от") }}" value="{{ filters.price_min }}"><input name="price_max" inputmode="numeric" placeholder="{{ _("до") }}" value="{{ filters.price_max }}"></div>
+        <div class="range"><input name="price_min" inputmode="numeric" aria-label="{{ _("Цена от, ₸") }}" placeholder="{{ _("от") }}" value="{{ filters.price_min }}"><input name="price_max" inputmode="numeric" aria-label="{{ _("Цена до, ₸") }}" placeholder="{{ _("до") }}" value="{{ filters.price_max }}"></div>
       </div>
       {% for f in attr_filters %}
       {% if f.type == "select" %}

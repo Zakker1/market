@@ -406,9 +406,9 @@ class Api {
   }) async {
     final query = <String, dynamic>{
       if (q != null && q.isNotEmpty) 'q': q,
-      if (direction != null) 'direction': direction,
-      if (category != null) 'category': category,
-      if (city != null) 'city': city,
+      'direction': ?direction,
+      'category': ?category,
+      'city': ?city,
       ...?filters?.toQuery(),
       'sort': sort,
     };
@@ -422,8 +422,8 @@ class Api {
   Future<FilterSpec> filterSpec({String? category, String? city}) async {
     final key = '${appLang.value}|$category|$city';
     return _specs[key] ??= FilterSpec.fromJson(Map<String, dynamic>.from(await _send('GET', '/search/filters', query: {
-      if (category != null) 'category': category,
-      if (city != null) 'city': city,
+      'category': ?category,
+      'city': ?city,
       'lang': appLang.value,
     })));
   }
@@ -460,8 +460,8 @@ class Api {
 
   Future<void> updateProfile({String? name, String? city}) async {
     account.value = Account.fromJson(await _send('PATCH', '/profile/me', body: {
-      if (name != null) 'name': name,
-      if (city != null) 'city': city,
+      'name': ?name,
+      'city': ?city,
     }));
   }
 

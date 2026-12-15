@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'i18n.dart';
 import 'api.dart';
@@ -21,6 +21,7 @@ class ListingThumb extends StatelessWidget {
       return ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: Image.network(full ? p.url : p.thumbUrl, fit: BoxFit.cover, width: double.infinity, height: double.infinity,
+            excludeFromSemantics: true, // the card reads out the title next to the photo
             errorBuilder: (_, _, _) => ColoredBox(color: HSLColor.fromAHSL(1, h, .6, .5).toColor())),
       );
     }
@@ -76,10 +77,18 @@ class ListingCard extends StatefulWidget {
 class _ListingCardState extends State<ListingCard> with SingleTickerProviderStateMixin {
   late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
   bool _fav = false;
+  bool _started = false;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    // With the system's reduce-motion setting the card is shown at once, without the slide-in.
+    if (reduceMotion(context)) {
+      _c.value = 1;
+      return;
+    }
     Future.delayed(Duration(milliseconds: 60 * (widget.index % 8)), () {
       if (mounted) _c.forward();
     });
@@ -191,7 +200,7 @@ class ListingGrid extends StatelessWidget {
 void openListing(BuildContext context, Listing x) {
   Navigator.of(context).push(PageRouteBuilder(
     transitionDuration: const Duration(milliseconds: 420),
-    pageBuilder: (_, a, __) => FadeTransition(opacity: a, child: ListingScreen(listing: x)),
+    pageBuilder: (_, a, _) => FadeTransition(opacity: a, child: ListingScreen(listing: x)),
   ));
 }
 
@@ -266,3 +275,6 @@ class GlassChip extends StatelessWidget {
     );
   }
 }
+
+/// True when the system asks for less motion (Android "Remove animations", iOS "Reduce Motion").
+bool reduceMotion(BuildContext context) => MediaQuery.disableAnimationsOf(context) || MediaQuery.reduceMotionOf(context);

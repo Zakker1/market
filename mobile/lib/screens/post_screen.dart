@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show Uint8List;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../i18n.dart';
@@ -292,11 +292,15 @@ class _PostScreenState extends State<PostScreen> {
                               child: Image.memory(_photos[i].$2, width: 72, height: 72, fit: BoxFit.cover),
                             ),
                             Positioned(
-                              right: 2,
-                              top: 2,
-                              child: GestureDetector(
-                                onTap: () => setState(() => _photos.removeAt(i)),
-                                child: const CircleAvatar(radius: 11, backgroundColor: Colors.black54,
+                              right: 0,
+                              top: 0,
+                              // A real button: reachable by TalkBack, VoiceOver and the keyboard, 40 dp to tap
+                              child: IconButton(
+                                tooltip: tr('Удалить фото'),
+                                onPressed: () => setState(() => _photos.removeAt(i)),
+                                constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                                padding: EdgeInsets.zero,
+                                icon: const CircleAvatar(radius: 11, backgroundColor: Colors.black54,
                                     child: Icon(Icons.close, size: 14, color: Colors.white)),
                               ),
                             ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../i18n.dart';
 import '../api.dart';
@@ -23,10 +23,12 @@ class _FavoriteButtonsState extends State<FavoriteButtons> {
     if (Api.instance.account.value != null) {
       Api.instance.favorites().then((items) {
         final f = items.where((f) => f.listing.id == widget.listing.id).firstOrNull;
-        if (mounted && f != null) setState(() {
+        if (mounted && f != null) {
+          setState(() {
           _fav = true;
           _watch = f.watch;
         });
+        }
       }).catchError((_) {});
     }
   }

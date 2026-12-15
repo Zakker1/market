@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'app_lock.dart';
@@ -113,17 +113,21 @@ class _ShellState extends State<Shell> {
   Widget _tab(int i, IconData icon, IconData active, String label) {
     final on = _index == i;
     return Expanded(
-      child: InkWell(
+      child: Semantics(
+        selected: on,
+        button: true,
+        child: InkWell(
         onTap: () => setState(() => _index = i),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           AnimatedScale(
             scale: on ? 1.12 : 1,
             duration: const Duration(milliseconds: 200),
-            child: Icon(on ? active : icon, color: on ? AppColors.sky : AppColors.muted),
+            child: Icon(on ? active : icon, color: on ? AppColors.skyInk : AppColors.muted),
           ),
           const SizedBox(height: 2),
-          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: on ? AppColors.sky : AppColors.muted)),
+          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: on ? AppColors.skyInk : AppColors.muted)),
         ]),
+      ),
       ),
     );
   }

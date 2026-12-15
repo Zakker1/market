@@ -28,6 +28,12 @@
   /* Light or dark theme: the attribute switches at once, the cookie keeps the choice for the server-rendered pages */
   const themeBtn = $("[data-theme-toggle]");
   if (themeBtn) {
+    // theme-init.js may have switched to the system's dark theme before the page rendered
+    if (document.documentElement.dataset.theme === "dark") {
+      themeBtn.setAttribute("aria-pressed", "true");
+      const meta = $('meta[name="theme-color"]');
+      if (meta) meta.content = "#0a1122";
+    }
     themeBtn.addEventListener("click", () => {
       const root = document.documentElement;
       const dark = root.dataset.theme !== "dark";

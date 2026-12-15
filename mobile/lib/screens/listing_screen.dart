@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../i18n.dart';
 import '../api.dart';
@@ -75,7 +75,8 @@ class ListingScreen extends StatelessWidget {
                 child: Text(statusText, style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w800, fontSize: 13)),
               ),
             ])),
-            GestureDetector(
+            InkWell(
+              borderRadius: BorderRadius.circular(20),
               onTap: x.ownerId == null
                   ? null
                   : () => Navigator.push(
@@ -194,14 +195,14 @@ Future<void> showReportSheet(BuildContext context, Listing x) async {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(tr('Пожаловаться'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
-          for (final e in reasons.entries)
-            RadioListTile<String>(
-              value: e.key,
-              groupValue: reason,
-              title: Text(e.value),
-              contentPadding: EdgeInsets.zero,
-              onChanged: (v) => setSheet(() => reason = v ?? reason),
-            ),
+          RadioGroup<String>(
+            groupValue: reason,
+            onChanged: (v) => setSheet(() => reason = v ?? reason),
+            child: Column(children: [
+              for (final e in reasons.entries)
+                RadioListTile<String>(value: e.key, title: Text(e.value), contentPadding: EdgeInsets.zero),
+            ]),
+          ),
           TextField(controller: text, maxLength: 1000, decoration: InputDecoration(labelText: tr('Подробности (необязательно)'))),
           FilledButton(
             onPressed: () async {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'i18n.dart';
 
@@ -8,12 +8,14 @@ class AppColors {
   static const ink2 = Color(0xFF16264D);
   static const sky = Color(0xFF0096B8);
   static const sky2 = Color(0xFF00C2E0);
+  /// Sky for text, small labels and buttons with white text: 5.5:1 on white (sky itself is 3.5:1).
+  static const skyInk = Color(0xFF00728C);
   static const sun = Color(0xFFFFC83D);
   static const bg = Color(0xFFF4F6FB);
   static const line = Color(0xFFE2E7F1);
   static const text = Color(0xFF121A2E);
   static const muted = Color(0xFF5F6B85);
-  static const green = Color(0xFF12A36B);
+  static const green = Color(0xFF087A4B); // 5.4:1 on white, as on the website
   static const amber = Color(0xFFE09400);
   static const violet = Color(0xFF6C55F5);
   static const gray = Color(0xFF8792A8);
@@ -22,7 +24,7 @@ class AppColors {
 ThemeData buildTheme() {
   final base = ThemeData(
     useMaterial3: true,
-    colorScheme: ColorScheme.fromSeed(seedColor: AppColors.sky, primary: AppColors.sky, surface: Colors.white),
+    colorScheme: ColorScheme.fromSeed(seedColor: AppColors.sky, primary: AppColors.skyInk, surface: Colors.white),
     scaffoldBackgroundColor: AppColors.bg,
   );
   return base.copyWith(

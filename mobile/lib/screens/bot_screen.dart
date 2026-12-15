@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../i18n.dart';
 import '../api.dart';
@@ -8,7 +8,7 @@ import 'tasks_screen.dart';
 
 /// Smart search: free text -> parameters to confirm -> classified matches.
 class BotScreen extends StatefulWidget {
-  BotScreen({super.key});
+  const BotScreen({super.key});
 
   @override
   State<BotScreen> createState() => BotScreenState();
@@ -191,7 +191,7 @@ class _MatchCard extends StatelessWidget {
     final color = matchColors[m.type] ?? AppColors.gray;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 450 + index * 90),
+      duration: reduceMotion(context) ? Duration.zero : Duration(milliseconds: 450 + index * 90),
       curve: Curves.easeOutCubic,
       builder: (context, t, child) => Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 24 * (1 - t)), child: child)),
       child: Container(
@@ -210,7 +210,7 @@ class _MatchCard extends StatelessWidget {
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: m.confidence),
                 duration: const Duration(milliseconds: 900),
-                builder: (_, v, __) => LinearProgressIndicator(
+                builder: (_, v, _) => LinearProgressIndicator(
                   value: v, color: color, backgroundColor: AppColors.bg, minHeight: 6, borderRadius: BorderRadius.circular(3)),
               ),
             ),
@@ -241,7 +241,7 @@ class _MatchCard extends StatelessWidget {
                               style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                           if (m.listings.length > 1 && i < m.take.length)
                             Text('${tr('берём')} ${m.take[i]} ${tr('шт.')}',
-                                style: const TextStyle(color: AppColors.sky, fontSize: 12, fontWeight: FontWeight.w700)),
+                                style: const TextStyle(color: AppColors.skyInk, fontSize: 12, fontWeight: FontWeight.w700)),
                         ]),
                       ),
                     ]),
