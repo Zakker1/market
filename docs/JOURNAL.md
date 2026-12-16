@@ -4,6 +4,24 @@
 Новые записи добавляются сверху. Граф знаний о проекте лежит в `docs/memory/knowledge-graph.jsonl`
 (MCP-сервер `memory`, см. `.mcp.json`).
 
+## 16.12.2026 — Установлены официальные скилы Anthropic (anthropics/skills)
+
+Что сделано:
+- Добавлен маркетплейс `anthropic-agent-skills` (github.com/anthropics/skills) командой
+  `claude plugin marketplace add anthropics/skills`.
+- Установлены плагины на уровне пользователя (`--scope user`, работают во всех проектах):
+  - `document-skills`: xlsx, docx, pptx, pdf;
+  - `example-skills`: algorithmic-art, brand-guidelines, canvas-design, doc-coauthoring, frontend-design,
+    internal-comms, mcp-builder, skill-creator, slack-gif-creator, theme-factory, web-artifacts-builder, webapp-testing;
+  - `claude-api`: claude-api;
+  - `academy-guide`: academy-guide.
+- Проверка: новая сессия Claude Code видит все 18 скилов.
+
+Решения:
+- Плагин `discernment-nudge` не установлен: он дописывает уточняющие вопросы после каждого ответа. Поставить при
+  желании: `claude plugin install discernment-nudge@anthropic-agent-skills --scope user`.
+- Обновление скилов: `claude plugin marketplace update anthropic-agent-skills`.
+
 
 
 ## 16.12.2026 — Блоки главной сценками: «Три направления», «Свежие объявления», преимущества
