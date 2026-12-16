@@ -19,6 +19,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from ..core import notify
 from ..core.config import settings
@@ -143,18 +144,33 @@ def create(account: Account, plan: str, key: str) -> PaymentOut:
     if price_of(plan) <= 0:
         raise HTTPException(409, "Этот тариф пока недоступен")
     prov = provider()
-    with SessionLocal.begin() as s:
-        row = s.scalar(select(PaymentRow).where(PaymentRow.idempotency_key == key))
-        if row is not None:  # the same button press sent twice: return the first payment
-            if row.account_id != account.id:
-                raise HTTPException(409, "Повторите оплату")
-            return _out(row, prov.checkout_url(row))
-        row = PaymentRow(id=str(uuid.uuid4()), account_id=account.id, plan=plan, amount=price_of(plan),
-                         provider=prov.name, idempotency_key=key)
-        s.add(row)
-        _event(s, row.id, "created", {"plan": plan, "amount": row.amount})
-        s.flush()
+
+    def replay(row: PaymentRow) -> PaymentOut:
+        """The same button press sent twice gets the first payment; the same key for another payment is a bug."""
+        if row.account_id != account.id:
+            raise HTTPException(409, "Повторите оплату")
+        if row.plan != plan:
+            raise HTTPException(422, "Ключ идемпотентности уже использован для другого платежа")
         return _out(row, prov.checkout_url(row))
+
+    with SessionLocal() as s:
+        existing = s.scalar(select(PaymentRow).where(PaymentRow.idempotency_key == key))
+        if existing is not None:
+            return replay(existing)
+    try:
+        with SessionLocal.begin() as s:
+            row = PaymentRow(id=str(uuid.uuid4()), account_id=account.id, plan=plan, amount=price_of(plan),
+                             provider=prov.name, idempotency_key=key)
+            s.add(row)
+            _event(s, row.id, "created", {"plan": plan, "amount": row.amount})
+            s.flush()  # the unique key picks the winner when two retries arrive at once
+            return _out(row, prov.checkout_url(row))
+    except IntegrityError:
+        with SessionLocal() as s:
+            existing = s.scalar(select(PaymentRow).where(PaymentRow.idempotency_key == key))
+            if existing is None:
+                raise
+            return replay(existing)
 
 
 def confirm(payment_id: str, ok: bool, provider_ref: str = "", source: str = "webhook") -> PaymentOut:

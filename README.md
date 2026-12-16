@@ -37,6 +37,17 @@ cd backend
 .venv\Scripts\python -m pytest -q
 ```
 
+Проверка сайта в настоящем браузере (Playwright, сервер должен быть запущен): смоук всех открытых страниц на двух
+языках и двух ширинах (ошибки консоли, неудачные запросы, битые картинки, горизонтальная прокрутка, кнопки без
+подписи) и замер скорости (TTFB, LCP, CLS, вес страницы). Если пакет Playwright ждёт другую сборку Chromium,
+укажите уже установленную в `SAUDA_CHROME`.
+
+```powershell
+backend\.venv\Scripts\pip install playwright
+backend\.venv\Scripts\python tools\e2e\smoke_web.py http://127.0.0.1:8010
+backend\.venv\Scripts\python tools\e2e\perf_web.py http://127.0.0.1:8010
+```
+
 ## Запуск мобильного приложения (Flutter)
 
 ```powershell

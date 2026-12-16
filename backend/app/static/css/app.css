@@ -270,8 +270,8 @@ p { margin: 0; }
 .section__head { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
 .section__head h2, .how h2, .app-promo h2 { font-size: clamp(24px, 4.4vw, 38px); }
 
-.reveal { opacity: 0; transform: translateY(28px); transition: opacity .8s var(--ease), transform .8s var(--ease); transition-delay: calc(var(--i, 0) * 60ms); }
-.reveal.is-in { opacity: 1; transform: none; }
+.js .reveal { opacity: 0; transform: translateY(28px); transition: opacity .8s var(--ease), transform .8s var(--ease); transition-delay: calc(var(--i, 0) * 60ms); }
+.js .reveal.is-in { opacity: 1; transform: none; }
 
 .page-home .stats { position: relative; z-index: 2; margin-top: -36px; }
 .stats__in { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; overflow: hidden; border-radius: 22px; background: var(--line); box-shadow: var(--shadow); }
@@ -846,7 +846,7 @@ a.panel.seller:hover { box-shadow: var(--shadow-lg); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
-  .reveal, .rise { opacity: 1; transform: none; }
+  .js .reveal, .rise { opacity: 1; transform: none; }
 }
 
 /* Flash message (JS) */

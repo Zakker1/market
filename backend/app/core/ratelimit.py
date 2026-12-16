@@ -17,6 +17,7 @@ class RateLimiter:
         self.limit, self.window = limit, window_seconds
         self.hits: dict[str, deque[float]] = defaultdict(deque)
         self.lock = Lock()
+        self._calls = 0
 
     def hit(self, key: str) -> None:
         now = time.monotonic()
@@ -29,6 +30,11 @@ class RateLimiter:
                 raise HTTPException(429, f"Слишком много попыток. Повторите через {retry // 60 + 1} мин.",
                                     headers={"Retry-After": str(retry)})
             q.append(now)
+            self._calls += 1
+            if self._calls % 1000 == 0:  # forget keys whose window has passed, so random keys cannot fill memory
+                stale = [k for k, v in self.hits.items() if not v or now - v[-1] > self.window]
+                for k in stale:
+                    del self.hits[k]
 
     def reset(self) -> None:
         with self.lock:

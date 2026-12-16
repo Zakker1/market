@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'i18n.dart';
+import 'secure_store.dart';
 import 'theme.dart';
 
 class AppLock {
@@ -26,7 +27,9 @@ class AppLock {
 
   Future<SharedPreferences> get _p => SharedPreferences.getInstance();
 
-  Future<bool> get hasPin async => (await _p).getString('lock.pin') != null;
+  SecureStore get _secure => SecureStore.instance;
+
+  Future<bool> get hasPin async => await _secure.read('lock.pin') != null;
   Future<bool> get biometric async => (await _p).getBool('lock.bio') ?? false;
 
   Future<bool> biometricAvailable() async {
@@ -48,23 +51,20 @@ class AppLock {
   Future<void> setPin(String pin) async {
     final rnd = Random.secure();
     final salt = base64Encode(List<int>.generate(16, (_) => rnd.nextInt(256)));
-    final p = await _p;
-    await p.setString('lock.salt', salt);
-    await p.setString('lock.pin', _hash(pin, salt));
+    await _secure.write('lock.salt', salt);
+    await _secure.write('lock.pin', _hash(pin, salt));
   }
 
   Future<void> clear() async {
-    final p = await _p;
-    for (final k in ['lock.pin', 'lock.salt', 'lock.bio']) {
-      await p.remove(k);
-    }
+    await _secure.delete('lock.pin');
+    await _secure.delete('lock.salt');
+    await (await _p).remove('lock.bio');
   }
 
   Future<void> setBiometric(bool on) async => (await _p).setBool('lock.bio', on);
 
   Future<bool> check(String pin) async {
-    final p = await _p;
-    final salt = p.getString('lock.salt'), stored = p.getString('lock.pin');
+    final salt = await _secure.read('lock.salt'), stored = await _secure.read('lock.pin');
     return salt != null && stored != null && _hash(pin, salt) == stored;
   }
 

@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'i18n.dart';
+import 'secure_store.dart';
 
 /// Base URL of the backend API (backend/app/modules).
 /// Override with: flutter run --dart-define=API_URL=http://192.168.1.10:8010/api/v1
@@ -362,7 +362,7 @@ class TaskResult {
   final bool isNew;
 }
 
-/// Thin client over the REST API. The session token is kept in local storage.
+/// Thin client over the REST API. The session token is kept in secure storage (Keychain / Keystore).
 class Api {
   Api._();
   static final instance = Api._();
@@ -373,8 +373,7 @@ class Api {
   List<String>? _cities;
 
   Future<void> restore() async {
-    final prefs = await SharedPreferences.getInstance();
-    _token = prefs.getString('token');
+    _token = await SecureStore.instance.read('token');
     if (_token != null) {
       try {
         account.value = Account.fromJson(await _send('GET', '/profile/me'));
@@ -455,7 +454,7 @@ class Api {
     final data = await _send('POST', '/auth/verify', body: {'phone': phone, 'code': code});
     _token = data['token'];
     account.value = Account.fromJson(data['account']);
-    (await SharedPreferences.getInstance()).setString('token', _token!);
+    await SecureStore.instance.write('token', _token!);
   }
 
   Future<void> updateProfile({String? name, String? city}) async {
@@ -473,7 +472,7 @@ class Api {
     }
     _token = null;
     account.value = null;
-    (await SharedPreferences.getInstance()).remove('token');
+    await SecureStore.instance.delete('token');
   }
 
   Future<Listing> createListing(Map<String, dynamic> body) async =>

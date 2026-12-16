@@ -9,7 +9,7 @@ import hashlib
 import secrets
 import time
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -88,6 +88,7 @@ def migrate() -> None:
 def init_db(with_demo: bool = True) -> None:
     """Bring the schema to the latest Alembic revision and load reference/demo data once."""
     migrate()
+    forget_deadlines()
     with SessionLocal.begin() as s:
         empty = s.scalar(select(CategoryRow.slug).limit(1)) is None
         sync_categories(s)
@@ -246,6 +247,7 @@ def listing_by_id(listing_id: str) -> Listing | None:
 
 
 def add_listing(x: Listing, actor_id: str | None = None, event: str = "created") -> Listing:
+    forget_deadlines()
     with SessionLocal.begin() as s:
         row = _to_row(x)
         s.add(row)
@@ -273,6 +275,7 @@ def set_price(listing_id: str, price: Decimal, actor_id: str | None = None) -> L
 
 def update_listing(listing_id: str, actor_id: str | None, kind: str, changes: dict, data: dict | None = None) -> Listing:
     """Apply column changes and write one history event in the same transaction."""
+    forget_deadlines()
     with SessionLocal.begin() as s:
         r = s.get(ListingRow, listing_id)
         for key, value in changes.items():
@@ -290,13 +293,34 @@ def events_of(listing_id: str) -> list[ListingEvent]:
         return [ListingEvent(at=e.at, actor_id=e.actor_id, kind=e.kind, data=dict(e.data or {})) for e in rows]
 
 
+_SWEEP_EVERY = timedelta(seconds=60)
+_next_due: datetime | None = None  # the earliest reserve end or request expiry seen by the last sweep
+_swept_at: datetime | None = None
+
+
+def _aware(d: datetime) -> datetime:
+    return d if d.tzinfo else d.replace(tzinfo=UTC)
+
+
+def forget_deadlines() -> None:
+    """A listing's deadline or status changed here: the next read sweeps again."""
+    global _swept_at
+    _swept_at = None
+
+
 def expire_due() -> int:
     """Apply time-based rules. Called before reads, so the result never depends on a background job.
 
     - A reserve past its end returns to active (concept 3.3), recorded at the moment it ended.
     - Buy and exchange requests move to the archive 72 hours after publication (concept 4).
     """
+    global _next_due, _swept_at
     now = utcnow()
+    # One page reads listings several times; the sweep runs again only when a deadline may have passed. Another
+    # process may add a deadline we have not seen, so the check is repeated at least once a minute anyway
+    # (deadlines are 72 hours ahead, far longer than that).
+    if _swept_at and now - _swept_at < _SWEEP_EVERY and (_next_due is None or now < _next_due):
+        return 0
     changed = 0
     events: list[tuple[str | None, str, str, str]] = []  # owner, listing id, title, kind
     with SessionLocal.begin() as s:
@@ -317,6 +341,13 @@ def expire_due() -> int:
                                   data={"from": "active", "to": "archived"}))
             events.append((r.owner_id, r.id, r.title, "expired"))
             changed += 1
+        reserve_due = s.scalar(select(func.min(ListingRow.reserved_until))
+                               .where(ListingRow.status == ListingStatus.reserved.value))
+        request_due = s.scalar(select(func.min(ListingRow.expires_at)).where(
+            ListingRow.status == ListingStatus.active.value,
+            ListingRow.direction.in_([Direction.buy.value, Direction.exchange.value])))
+    dues = [_aware(d) for d in (reserve_due, request_due) if d is not None]
+    _next_due, _swept_at = (min(dues) if dues else None), now
     if events:
         from . import notify  # imported here: notify uses this module
 

@@ -672,7 +672,10 @@ def login_page(request: Request, next: str = "/profile"):
 
 
 def _safe(path: str) -> str:
-    # "//host" and "/\\host" would leave the site (browsers read a backslash as a slash).
+    # "//host" and "/\\host" would leave the site (browsers read a backslash as a slash). Browsers also drop tabs
+    # and line breaks from a URL, so "/\t/host" turns into "//host": any control character is refused.
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in path):
+        return "/profile"
     return path if path.startswith("/") and not path.startswith(("//", "/\\")) else "/profile"
 
 

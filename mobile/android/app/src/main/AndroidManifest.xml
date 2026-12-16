@@ -2,11 +2,14 @@
     <!-- Release builds need it too: the debug manifest adds it only for development. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
-    <!-- Plain HTTP is off; -PsaudaCleartext=true turns it on for a test build against the API on the local network. -->
+    <!-- Plain HTTP is off; -PsaudaCleartext=true turns it on for a test build against the API on the local network.
+         No backup: adb backup would copy app data past the Keystore. -->
     <application
         android:label="Sauda"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
         android:usesCleartextTraffic="${saudaCleartext}">
         <activity
             android:name=".MainActivity"

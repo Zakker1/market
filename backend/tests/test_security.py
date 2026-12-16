@@ -164,3 +164,32 @@ def test_export_and_erase_my_account():
     listing = repo.listing_by_id(lid)
     assert listing.status.value == "archived" and listing.seller_name == "Удалённый пользователь"
     assert repo.account_by_phone(phone) is None  # the phone is free for a new sign-up
+
+
+def test_redirect_target_with_control_characters_stays_on_site():
+    from app.web.routes import _safe
+
+    for bad in ("//evil.kz", "/\\evil.kz", "/\t/evil.kz", "/\n/evil.kz", "/\r//evil.kz", "https://evil.kz"):
+        assert _safe(bad) == "/profile", bad
+    assert _safe("/listing/1?x=2") == "/listing/1?x=2"
+
+
+def test_rate_limiter_forgets_stale_keys():
+    from app.core.ratelimit import RateLimiter
+
+    lim = RateLimiter(limit=5, window_seconds=-1)  # every hit is already outside the window
+    for i in range(2000):
+        lim.hit(f"k{i}")
+    assert len(lim.hits) < 1000  # random one-off keys do not pile up in memory
+
+
+def test_idempotency_key_reused_for_another_plan_fails_loudly(monkeypatch):
+    monkeypatch.setattr(settings, "price_month", 900)
+    me = _auth(login_as("+77010000097"))
+    key = "k-reuse-" + uuid.uuid4().hex[:8]
+    first = client.post(f"{API}/payments", json={"plan": "day", "idempotency_key": key}, headers=me)
+    assert first.status_code == 201
+    again = client.post(f"{API}/payments", json={"plan": "day", "idempotency_key": key}, headers=me)
+    assert again.json()["id"] == first.json()["id"]
+    other = client.post(f"{API}/payments", json={"plan": "month", "idempotency_key": key}, headers=me)
+    assert other.status_code == 422
