@@ -51,16 +51,33 @@ def text_of(x: Listing) -> str:
     return " ".join([x.title, x.description, *x.attributes.values()]).lower().replace("ё", "е")
 
 
-def sql_match(items: list[Listing], q: str) -> list[Listing]:
+def _has(hay: str, word: str) -> bool:
+    if word.isdigit():  # «13» must not be found inside «130 000»
+        return re.search(rf"(?<!\d){word}(?!\d)", hay) is not None
+    return any(s in hay for s in expand(word))
+
+
+def sql_match(items: list[Listing], q: str, *, soft: list[str] | None = None,
+              anchors: list[str] | None = None) -> list[Listing]:
+    """Listings with every word of the query. When none has them all, the ones with the item itself (anchors) and
+    most of the other words, more words first. `soft` words only lift a listing among equals."""
     words = re.findall(r"[a-zа-яәғқңөұүһі0-9]+", q.lower())
     if not words:
         return items
-    out = []
+    scored = []
     for x in items:
         hay = text_of(x)
-        if all(any(s in hay for s in expand(w)) for w in words):
-            out.append(x)
-    return out
+        hits = sum(_has(hay, w) for w in words)
+        if not hits:
+            continue
+        bonus = sum(_has(hay, w) for w in soft or [])
+        scored.append((hits, bonus, x, hay))
+    full = [t for t in scored if t[0] == len(words)]
+    if not full and len(words) > 1:  # relax: a misspelt or extra word must not empty the page
+        need = max(1, -(-len(words) // 2))
+        full = [t for t in scored if t[0] >= need and all(_has(t[3], a) for a in anchors or [])]
+    full.sort(key=lambda t: (-t[0], -t[1]))  # stable: the order the caller gave stays among equals
+    return [t[2] for t in full]
 
 
 # ---------- OpenSearch ----------
@@ -129,15 +146,16 @@ index: OpenSearchIndex | None = (OpenSearchIndex(settings.opensearch_url, settin
                                  if settings.search_backend == "opensearch" else None)
 
 
-def match(items: list[Listing], q: str) -> list[Listing]:
+def match(items: list[Listing], q: str, *, soft: list[str] | None = None,
+          anchors: list[str] | None = None) -> list[Listing]:
     """Items that match the text, best first with OpenSearch; falls back to the built-in matcher on errors."""
     if index is None:
-        return sql_match(items, q)
+        return sql_match(items, q, soft=soft, anchors=anchors)
     try:
         ids = index.ids(q)
     except httpx.HTTPError:
         log.exception("OpenSearch unavailable, built-in matching used")
-        return sql_match(items, q)
+        return sql_match(items, q, soft=soft, anchors=anchors)
     rank = {i: n for n, i in enumerate(ids)}
     return sorted((x for x in items if x.id in rank), key=lambda x: rank[x.id])
 

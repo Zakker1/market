@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
 
-from ..core import geo, i18n, photohash, repo, search_index
+from ..core import geo, i18n, photohash, query, repo, search_index
 from ..core.db import utcnow
 from ..core.models import Condition, Direction, Listing, SellerType
 from ..core.taxonomy import NUMERIC
@@ -101,7 +101,17 @@ def search_listings(
     district: str | None = None,
     posted: str | None = None,
     ranges: dict[str, tuple[float | None, float | None]] | None = None,
+    exact: bool = False,
 ) -> list[Listing]:
+    """`q` is read as a person writes it (core/query.py): filler words are dropped, and a city, price or condition
+    named in the text filters like the fields do, unless a field already says otherwise. `exact` matches every word."""
+    u = query.understand(q) if q and q.strip() and not exact else None
+    if u is not None:
+        city = city or u.city
+        price_min = price_min if price_min is not None else u.price_min
+        price_max = price_max if price_max is not None else u.price_max
+        if condition is None and u.condition:
+            condition = Condition(u.condition)
     items = repo.find_listings(
         direction=direction, categories_in=repo.child_slugs(category) if category else None, city=city,
         price_min=price_min, price_max=price_max, condition=condition,
@@ -119,8 +129,11 @@ def search_listings(
         items = [x for x in items if _attr_ok(x, want, options)]
     if ranges:
         items = [x for x in items if _range_ok(x, ranges)]
-    if q and q.strip():
-        items = search_index.match(items, q)
+    text = u.query if u is not None else (q or "").strip()
+    if u is not None and not text and not (u.city or u.price_min or u.price_max or u.condition):
+        text = q.strip()  # only filler words («срочно продам»): match them as typed rather than show everything
+    if text:
+        items = search_index.match(items, text, soft=u.soft if u else None, anchors=u.anchors if u else None)
         if sort == "relevant":
             return sorted(items, key=lambda x: x.stale)  # stable: relevance order, inactive sellers last
     if sort == "near" and near:  # by district or city centre; equal distance: newer first
@@ -158,17 +171,19 @@ def api_search(
     district: str | None = Query(None, max_length=40, description="Район (вместе с city)"),
     posted: str | None = Query(None, description="Опубликовано за последние 1, 3, 7 или 30 дней"),
     near: str | None = Query(None, description="Для sort=near: «широта,долгота», округляется до 0,01°"),
+    exact: bool = Query(False, description="Искать все слова запроса как есть, без разбора"),
     limit: int = Query(100, ge=1, le=200),
     offset: int = Query(0, ge=0),
     response: Response = None,
 ):
-    """The total count is in the `X-Total-Count` header; pages are `offset`/`limit`."""
+    """The total count is in the `X-Total-Count` header; pages are `offset`/`limit`. The query is read as free
+    speech (see `/search/understand`): a city, price or condition in it filters unless the field says otherwise."""
     if sort not in SORTS:
         raise HTTPException(422, "Unknown sort")
     point = geo.parse(near) or geo.point(city or "")
     items = search_listings(q, direction, category, city, price_min, price_max, condition, sort, parse_attrs(attr),
                             near=point, seller_type=seller_type, with_photo=with_photo, delivery=delivery,
-                            district=district, posted=posted, ranges=parse_ranges(range_))
+                            district=district, posted=posted, ranges=parse_ranges(range_), exact=exact)
     if response is not None:
         response.headers["X-Total-Count"] = str(len(items))
     return items[offset:offset + limit]
@@ -202,6 +217,16 @@ def filter_spec(category: str | None, city: str | None = None, lang: str = "ru")
         "conditions": pair({"new": "Новое", "used": "Б/у"}),
         "seller_types": pair({"private": "Частное лицо", "business": "Магазин или компания"}),
     }
+
+
+@router.get("/understand")
+def api_understand(q: str = Query(..., max_length=300), lang: str = "ru"):
+    """How the search reads a query: words to match, describing words, filters taken from the text, filler dropped.
+    The site and the app show it as «поняли так» chips."""
+    u = query.understand(q)
+    return {"query": u.query, "terms": u.terms, "soft": u.soft, "city": u.city, "price_min": u.price_min,
+            "price_max": u.price_max, "condition": u.condition, "category": u.category, "dropped": u.dropped,
+            "language": u.language, "chips": query.summary(u, lang)}
 
 
 @router.get("/filters")

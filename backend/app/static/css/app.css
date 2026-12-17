@@ -1421,3 +1421,9 @@ main > .wrap > .section__head:first-child { margin-top: 24px; }
 .stat b { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--sky-ink); }
 :root[data-theme="dark"] .stat b { color: var(--sky-2); }
 .nf { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--sky-ink); }
+
+/* «Поняли так»: what the search took from a free-text query (core/query.py) */
+.understood { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 10px; }
+.understood .chip--soft { padding: 3px 10px; border-radius: 999px; background: var(--surface-2, #eef4fb);
+  border: 1px solid var(--line, #d9e2ec); font-weight: 600; }
+.understood a { margin-left: 4px; text-decoration: underline; }

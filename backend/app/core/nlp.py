@@ -138,6 +138,12 @@ def _amount(num: str, mult: str | None) -> Decimal | None:
 
 
 def budget(low: str) -> Decimal | None:
+    found = budget_span(low)
+    return found[0] if found else None
+
+
+def budget_span(low: str) -> tuple[Decimal, int, int] | None:
+    """The budget and where it stands in the text, so the search can cut it out of the words to match."""
     patterns = [
         rf"(?:до|по|бюджет(?:ом)?|за|не дороже|максимум|макс|в пределах|дейін|шейін|в районе|около)\s*{NUM}{MULT_RE}",
         rf"{NUM}{MULT_RE}{CURRENCY}\s*(?:-?(?:ке|ға|ге|қа)\s*)?(?:дейін|шейін)",
@@ -148,7 +154,7 @@ def budget(low: str) -> Decimal | None:
         for m in re.finditer(p, low):
             value = _amount(m.group(1), m.group(2))
             if value is not None:
-                return value
+                return value, m.start(), m.end()
     return None
 
 

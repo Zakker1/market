@@ -8805,7 +8805,7 @@
     },
     "/api/v1/search": {
       "get": {
-        "description": "The total count is in the `X-Total-Count` header; pages are `offset`/`limit`.",
+        "description": "The total count is in the `X-Total-Count` header; pages are `offset`/`limit`. The query is read as free\nspeech (see `/search/understand`): a city, price or condition in it filters unless the field says otherwise.",
         "operationId": "api_search_api_v1_search_get",
         "parameters": [
           {
@@ -9066,6 +9066,18 @@
             }
           },
           {
+            "description": "Искать все слова запроса как есть, без разбора",
+            "in": "query",
+            "name": "exact",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Искать все слова запроса как есть, без разбора",
+              "title": "Exact",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -9236,6 +9248,58 @@
           }
         },
         "summary": "Api By Photo",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/v1/search/understand": {
+      "get": {
+        "description": "How the search reads a query: words to match, describing words, filters taken from the text, filler dropped.\nThe site and the app show it as «поняли так» chips.",
+        "operationId": "api_understand_api_v1_search_understand_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 300,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "ru",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Understand",
         "tags": [
           "search"
         ]

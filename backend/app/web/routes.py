@@ -15,7 +15,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile  # request.form() returns the Starlette class
 
-from ..core import analytics, channels, geo, i18n, legal, notify, otp, privacy, repo
+from ..core import analytics, channels, geo, i18n, legal, notify, otp, privacy, query, repo, search_index
 from ..core.config import settings
 from ..core.models import Account, Condition, Direction, ItemStatus, ListingStatus, MatchType, SellerType
 from ..core.rbac import ROLE_NAMES, Perm, can
@@ -267,7 +267,7 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
             attr: list[str] = Query(default_factory=list, max_length=30),
             range_: list[str] = Query(default_factory=list, alias="range", max_length=10),
             seller_type: str = "", with_photo: str = "", delivery: str = "", district: str = "", posted: str = "",
-            group: str = "", nogroup: str = ""):
+            group: str = "", nogroup: str = "", exact: str = ""):
     # The filter form sends free-text characteristics as `t.Модель` and number ranges as `rmin.Год`/`rmax.Год`;
     # links and the API use the canonical `attr=Модель:…` and `range=Год:2015-2020`.
     attr, range_ = list(attr), list(range_)
@@ -295,7 +295,17 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
     near = here or geo.point(city or (user.city if user else "") or "")
     items = search_listings(q or None, d, category or None, city or None, _dec(price_min), _dec(price_max),
                             c, sort, chosen, near=near, seller_type=st, with_photo=bool(with_photo),
-                            delivery=bool(delivery), district=district or None, posted=posted or None, ranges=spans)
+                            delivery=bool(delivery), district=district or None, posted=posted or None, ranges=spans,
+                            exact=bool(exact))
+    read = query.understand(q) if q.strip() and not exact else None  # «поняли так» chips above the results
+    if read is not None:  # a field the person set wins over the text, so the chips show what was applied
+        read.city = None if city else read.city
+        read.price_min = None if price_min else read.price_min
+        read.price_max = None if price_max else read.price_max
+        read.condition = None if condition else read.condition
+    understood = query.summary(read, i18n.current()) if read is not None and read.changed else []
+    partial = bool(read and read.terms and items) and not all(
+        search_index._has(search_index.text_of(items[0]), w) for w in read.terms)
     filters = dict(q=q, direction=direction, category=category, city=city, price_min=price_min,
                    price_max=price_max, condition=condition, sort=sort, seller_type=st.value if st else "",
                    with_photo="1" if with_photo else "", delivery="1" if delivery else "", district=district,
@@ -317,7 +327,7 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
             lead = next((x for x in items if x.id == group), None)
     return render(request, "catalog.html", items=items, filters=filters, sorts=SORTS, current_category=current, why=why,
                   groups=groups, group_lead=lead, total=total, nogroup=bool(nogroup), search_id=search_id,
-                  located=bool(here),
+                  located=bool(here), understood=understood, partial=partial,
                   path=path, subcategories=[x for x in repo.categories() if section and x.parent == section.slug],
                   attr_filters=spec["attributes"], chosen=chosen, ranges_in=ranges_in, spec=spec,
                   active=_active_filters(filters, chosen, ranges_in, spec))
