@@ -1,0 +1,24 @@
+{
+  // Ctrl+Shift+B: запускает сайт в терминале VS Code (без отладчика).
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Запустить сайт",
+      "type": "shell",
+      "command": "${workspaceFolder}\\start-site.bat",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "Тесты бэкенда",
+      "type": "shell",
+      "command": "${workspaceFolder}\\backend\\.venv\\Scripts\\python.exe -m pytest -q",
+      "options": { "cwd": "${workspaceFolder}\\backend" },
+      "problemMatcher": [],
+      "group": "test"
+    }
+  ]
+}
