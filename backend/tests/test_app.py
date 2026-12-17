@@ -745,6 +745,7 @@ def test_paywall_and_payment_flow(monkeypatch):
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "paywall_enabled", True)
+    monkeypatch.setattr(settings, "price_month", 0)
     token = login_as("+77010000070")
     me = _auth(token)
     params = client.post(f"{API}/bot/parse", json={"text": "куплю iPhone до 400 000"}).json()
@@ -755,7 +756,7 @@ def test_paywall_and_payment_flow(monkeypatch):
     assert _post(token)["status"] == "active"  # selling stays free
 
     plans = client.get(f"{API}/payments/plans").json()
-    assert plans["paywall"] is True and [p["id"] for p in plans["plans"]] == ["day"]  # month price not set
+    assert plans["paywall"] is True and [p["id"] for p in plans["plans"] if p["kind"] == "access"] == ["day"]  # month price set to 0 here
     assert client.post(f"{API}/payments", json={"plan": "month", "idempotency_key": "k-month-0001"},
                        headers=me).status_code == 409
     p1 = client.post(f"{API}/payments", json={"plan": "day", "idempotency_key": "k-day-00000001"}, headers=me).json()

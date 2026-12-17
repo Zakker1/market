@@ -91,9 +91,17 @@ class Settings(BaseSettings):
     tasks_interval_sec: int = 300  # background search tasks; 0 turns the loop off (tests, one-off scripts)
     paywall_enabled: bool = False
     price_day: int = 50
-    price_month: int = 0
+    # Paid features (ТЗ 12). The prices are preliminary (ТЗ 18) and are changed in the admin panel (ADM-002);
+    # 0 switches a feature off (closing becomes free, a plan is not sold).
+    price_month: int = 990
     price_shop_month: int = 0  # shop subscription; 0 until the price is approved (ТЗ 18)
     shop_daily_publications: int = 50
+    price_close: int = 100  # final closing of a sale listing without a sale; «Продано» is always free (concept 9)
+    price_close_multi: int = 200  # the same for a whole multi-listing, whatever the number of positions
+    price_pack_s: int = 990  # seller package: a higher daily publication limit for 30 days, nothing else
+    price_pack_l: int = 1990
+    pack_s_daily: int = 20
+    pack_l_daily: int = 50
     payment_provider: str = "test"       # test = built-in checkout page for development only
     payment_webhook_secret: str = "dev-webhook-secret"  # HMAC key of provider callbacks; set a real one
 

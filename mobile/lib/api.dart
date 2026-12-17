@@ -289,9 +289,12 @@ class PaymentPlan {
   PaymentPlan.fromJson(Map<String, dynamic> j)
       : id = j['id'],
         name = j['name'],
-        price = j['price'];
-  final String id, name;
+        price = j['price'],
+        kind = j['kind'] ?? 'access',
+        daily = j['daily'];
+  final String id, name, kind;
   final int price;
+  final int? daily; // seller package: publications a day
 }
 
 class Payment {
@@ -600,8 +603,14 @@ class Api {
   Future<List<Payment>> payments() async => [for (final j in await _send('GET', '/payments')) Payment.fromJson(j)];
 
   /// One key per button press: a retry after a network error never creates a second payment.
-  Future<Payment> createPayment(String plan, String key) async =>
-      Payment.fromJson(await _send('POST', '/payments', body: {'plan': plan, 'idempotency_key': key}));
+  Future<Payment> createPayment(String plan, String key, {String? listingId}) async => Payment.fromJson(
+      await _send('POST', '/payments', body: {'plan': plan, 'idempotency_key': key, 'listing_id': ?listingId}));
+
+  /// What closing (archiving) a listing costs (ТЗ 12): (plan, price); plan is null when it is free.
+  Future<(String?, int)> closing(String listingId) async {
+    final data = await _send('GET', '/payments/closing/$listingId');
+    return (data['plan'] as String?, data['price'] as int);
+  }
 
   Future<Payment> testPaymentAnswer(String id, bool pay) async =>
       Payment.fromJson(await _send('POST', '/payments/$id/test-answer', body: {'answer': pay ? 'pay' : 'fail'}));

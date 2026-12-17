@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,6 +36,52 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     }
   }
 
+  /// Archiving a live sale listing without a sale costs a fee (ТЗ 12); «Продано» is free, so it is offered first.
+  Future<Listing> _archive(Listing x) async {
+    final api = Api.instance;
+    try {
+      return await api.setStatus(x.id, 'archived');
+    } on ApiException catch (e) {
+      if (e.status != 402 || !mounted) rethrow;
+      final (plan, price) = await api.closing(x.id);
+      if (plan == null) return api.setStatus(x.id, 'archived');
+      if (!mounted) rethrow;
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: Text(trf('Закрыть за {price} ₸?', {'price': '$price'})),
+          content: Text(tr('Если товар продан, отметьте «Продано»: это бесплатно, и потом объявление уходит в архив без оплаты.')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Отмена'))),
+            TextButton(onPressed: () => Navigator.pop(d, 'sold'), child: Text(tr('Продано'))),
+            FilledButton(onPressed: () => Navigator.pop(d, 'pay'), child: Text(tr('Оплатить'))),
+          ],
+        ),
+      );
+      if (choice == 'sold') return api.setStatus(x.id, 'sold');
+      if (choice != 'pay' || !mounted) throw ApiException(0, tr('Объявление не закрыто'));
+      final key = '${DateTime.now().microsecondsSinceEpoch}${Random.secure().nextInt(1 << 30)}';
+      final p = await api.createPayment(plan, key, listingId: x.id);
+      if (!mounted) throw ApiException(0, tr('Объявление не закрыто'));
+      // Test checkout until a real provider is connected (Kaspi Pay, cards).
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: Text('${p.name}: ${p.amount} ₸'),
+          content: Text(tr('Тестовая касса, деньги не списываются.')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Отказ банка'))),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Оплатить'))),
+          ],
+        ),
+      );
+      if (ok == null) throw ApiException(0, tr('Объявление не закрыто'));
+      final done = await api.testPaymentAnswer(p.id, ok);
+      if (done.status != 'paid') throw ApiException(0, tr('Оплата не прошла'));
+      return api.listing(x.id);
+    }
+  }
+
   List<(String, String, Future<Listing> Function())> _actions(Listing x) {
     final api = Api.instance;
     return [
@@ -46,7 +94,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       if (x.status == 'active' || x.status == 'reserved') (tr('Продано'), tr('Отмечено как продано'), () => api.setStatus(x.id, 'sold')),
       if (x.status == 'sold') (tr('Вернуть в продажу'), tr('Снова активно'), () => api.setStatus(x.id, 'active')),
       if (x.status == 'archived') (tr('Восстановить'), tr('Восстановлено'), () => api.setStatus(x.id, 'active')),
-      if (x.status != 'archived') (tr('В архив'), tr('Перенесено в архив'), () => api.setStatus(x.id, 'archived')),
+      if (x.status != 'archived') (tr('В архив'), tr('Перенесено в архив'), () => _archive(x)),
       (tr('Копировать в черновик'), tr('Копия сохранена в черновиках'), () => api.copyListing(x.id)),
     ];
   }

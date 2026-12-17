@@ -18,6 +18,8 @@ os.environ["SAUDA_NOTIFY_ASYNC"] = "false"
 os.environ["SAUDA_TASKS_INTERVAL_SEC"] = "0"
 os.environ["SAUDA_POW_AFTER"] = "0"  # proof of work on sign-in has its own test
 os.environ["SAUDA_DAILY_PUBLICATIONS"] = "1000"  # the suite posts many listings per user; the limit has its own test
+os.environ["SAUDA_PRICE_CLOSE"] = "0"  # older tests archive freely; the closing fee has its own tests
+os.environ["SAUDA_PRICE_CLOSE_MULTI"] = "0"
 if os.environ.get("SAUDA_TEST_OPENSEARCH_URL"):  # run the suite with the OpenSearch backend (separate index)
     os.environ["SAUDA_SEARCH_BACKEND"] = "opensearch"
     os.environ["SAUDA_OPENSEARCH_URL"] = os.environ["SAUDA_TEST_OPENSEARCH_URL"]

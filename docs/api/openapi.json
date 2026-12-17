@@ -7,6 +7,29 @@
             "title": "Active",
             "type": "boolean"
           },
+          "package_daily": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package Daily"
+          },
+          "package_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package Until"
+          },
           "paywall": {
             "title": "Paywall",
             "type": "boolean"
@@ -802,8 +825,20 @@
             "title": "Idempotency Key",
             "type": "string"
           },
+          "listing_id": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listing Id"
+          },
           "plan": {
-            "pattern": "^(day|month|shop_month)$",
+            "pattern": "^(day|month|shop_month|pack_s|pack_l|close|close_multi)$",
             "title": "Plan",
             "type": "string"
           }
@@ -2106,6 +2141,22 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "kind": {
+            "default": "access",
+            "title": "Kind",
+            "type": "string"
+          },
+          "listing_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listing Id"
           },
           "name": {
             "title": "Name",
@@ -8300,6 +8351,57 @@
           }
         },
         "summary": "Get Access",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/payments/closing/{listing_id}": {
+      "get": {
+        "description": "What closing this listing costs: plan and price, or free. «Продано» is always free.",
+        "operationId": "get_closing_api_v1_payments_closing__listing_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "title": "Listing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Closing",
         "tags": [
           "payments"
         ]

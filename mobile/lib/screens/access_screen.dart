@@ -79,7 +79,9 @@ class _AccessScreenState extends State<AccessScreen> {
               Card(
                 child: ListTile(
                   title: Text(p.name),
-                  subtitle: Text('${p.price} ₸ · ${tr('без автопродления')}'),
+                  subtitle: Text('${p.price} ₸ · ${tr('без автопродления')}'
+                      '${p.kind == 'pack' ? '\n${trf('До {n} публикаций в сутки, выдача и модерация не меняются', {'n': '${p.daily}'})}' : ''}'),
+                  isThreeLine: p.kind == 'pack',
                   trailing: FilledButton(onPressed: () => _buy(p), child: Text(tr('Оплатить'))),
                 ),
               ),

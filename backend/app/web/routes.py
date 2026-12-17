@@ -426,7 +426,9 @@ def listing_page(request: Request, listing_id: str):
                   category=repo.category_by_slug(listing.category), watching=watching,
                   fav_count=repo.favorites_count(listing.id) if is_owner else 0,
                   stats=rep.stats(listing.id) if is_owner else None, seller=seller, deal_id=deal_id,
-                  reviewed=reviewed, can_confirm=can_confirm, cmp_candidates=_compare_candidates(listing))
+                  reviewed=reviewed, can_confirm=can_confirm, cmp_candidates=_compare_candidates(listing),
+                  close_plan=(close_plan := pay.closing_plan(listing) if is_owner else None),
+                  close_price=pay.price_of(close_plan) if close_plan else 0)
 
 
 def _compare_candidates(listing) -> list:
@@ -546,6 +548,26 @@ def listing_action(request: Request, listing_id: str, action: str = Form(...)):
             raise
         return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}", status_code=303)
     return RedirectResponse(f"/listing/{listing_id}?done={action}", status_code=303)
+
+
+@router.post("/listing/{listing_id}/close")
+def listing_close_pay(request: Request, listing_id: str, key: str = Form(...)):
+    """Pay the closing fee (ТЗ 12); the listing goes to the archive once the provider confirms the payment."""
+    user = user_of(request)
+    if not user:
+        return RedirectResponse(f"/login?next=/listing/{listing_id}", status_code=303)
+    try:
+        listing = lst.owned(listing_id, user)
+        plan = pay.closing_plan(listing)
+        if plan is None:
+            lst.change_status(listing, ListingStatus.archived, user.id)
+            return RedirectResponse(f"/listing/{listing_id}?done=archive", status_code=303)
+        out = pay.create(user, plan, key[:64], listing_id)
+    except HTTPException as exc:
+        if exc.status_code in (403, 404):
+            raise
+        return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}", status_code=303)
+    return RedirectResponse(out.checkout_url or f"/listing/{listing_id}", status_code=303)
 
 
 @router.get("/post", response_class=HTMLResponse)
@@ -674,7 +696,7 @@ def bot_page(request: Request, q: str = ""):
         "PlayStation 5 сатып аламын 270 000 дейін",
     ]
     return render(request, "bot.html", q=q, params=params, matches=matches, examples=examples, locked=locked,
-                  plans=pay.plans(), cities=repo.CITIES, categories=repo.categories())
+                  plans=pay.plans(("access",)), cities=repo.CITIES, categories=repo.categories())
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -1483,8 +1505,12 @@ def access_page(request: Request):
     user = _need_user(request, "/access")
     if isinstance(user, RedirectResponse):
         return user
+    package_daily, package_until = pay.package_of(user.id)
     return render(request, "access.html", plans=pay.plans(), active=pay.has_access(user),
-                  until=pay.access_until(user.id), paywall=settings.paywall_enabled, payments=pay.history(user.id))
+                  until=pay.access_until(user.id), paywall=settings.paywall_enabled, payments=pay.history(user.id),
+                  package_daily=package_daily, package_until=package_until,
+                  base_daily=settings.daily_publications,
+                  close_price=pay.price_of("close"), close_multi_price=pay.price_of("close_multi"))
 
 
 @router.get("/access/receipt/{payment_id}", response_class=HTMLResponse)
@@ -1572,6 +1598,10 @@ def test_checkout_answer(request: Request, payment_id: str, answer: str = Form(.
         raise HTTPException(404)
     pay.payment_of(payment_id, user.id)  # 404 for someone else's payment
     out = pay.confirm(payment_id, answer == "pay", f"test-{payment_id[:8]}", source="test-page")
+    if out.kind == "close" and out.listing_id:
+        if out.status == "paid":
+            return RedirectResponse(f"/listing/{out.listing_id}?done=archive", status_code=303)
+        return RedirectResponse(f"/listing/{out.listing_id}?err={quote('Оплата не прошла')}", status_code=303)
     return RedirectResponse(f"/access?{'done' if out.status == 'paid' else 'err'}="
                             f"{quote('Оплата прошла' if out.status == 'paid' else 'Оплата не прошла')}",
                             status_code=303)

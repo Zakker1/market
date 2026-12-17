@@ -69,6 +69,9 @@ class AccountRow(Base):
     email: Mapped[str] = mapped_column(String(120), default="", server_default="")
     notify_prefs: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # None = defaults (core/notify.py)
     access_until: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)  # paid access end
+    # seller package (ТЗ 12): a higher daily publication limit until this time; no effect on search or moderation
+    package_daily: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    package_until: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     hide_since: Mapped[bool] = mapped_column(default=False, server_default=false())  # privacy (PROF-001)
     hide_sales: Mapped[bool] = mapped_column(default=False, server_default=false())
     email_verified: Mapped[bool] = mapped_column(default=False, server_default=false())  # AUTH-004
@@ -456,6 +459,7 @@ class PaymentRow(Base):
     provider_ref: Mapped[str] = mapped_column(String(80), default="")
     status: Mapped[str] = mapped_column(String(12), default="pending", index=True)  # pending|paid|failed|refunded
     idempotency_key: Mapped[str] = mapped_column(String(64), unique=True)
+    target_id: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)  # listing for a closing fee
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
     paid_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     period_start: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)

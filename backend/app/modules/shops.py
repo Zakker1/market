@@ -81,7 +81,12 @@ def extend(s, account_id: str, days: int):
 
 
 def daily_limit(account_id: str) -> int:
-    return settings.shop_daily_publications if subscribed(account_id) else settings.daily_publications
+    """ADV-001 limit: the base one, a shop's, or a seller package's (ТЗ 12), whichever is higher."""
+    from .payments import package_of  # payments imports this module lazily too
+
+    limit = settings.shop_daily_publications if subscribed(account_id) else settings.daily_publications
+    daily, _ = package_of(account_id)
+    return max(limit, daily or 0)
 
 
 def is_following(account_id: str, shop_id: str) -> bool:

@@ -110,9 +110,11 @@
           {% if st in ("active", "reserved") %}<button class="btn btn--soft" name="action" value="sold">{{ _("Продано") }}</button>{% endif %}
           {% if st == "sold" %}<button class="btn btn--soft" name="action" value="activate">{{ _("Вернуть в продажу") }}</button>{% endif %}
           {% if st == "archived" %}<button class="btn btn--accent" name="action" value="restore">{{ _("Восстановить") }}</button>{% endif %}
-          {% if st != "archived" %}<button class="btn btn--ghost-dark" name="action" value="archive">{{ _("В архив") }}</button>{% endif %}
+          {% if st != "archived" and not close_plan %}<button class="btn btn--ghost-dark" name="action" value="archive">{{ _("В архив") }}</button>{% endif %}
+          {% if close_plan %}<button class="btn btn--ghost-dark" formaction="/listing/{{ listing.id }}/close" name="key" value="{{ range(10**15, 10**16)|random }}{{ listing.id }}">{{ _("Закрыть за") }} {{ close_price }} ₸</button>{% endif %}
           <button class="btn btn--ghost-dark" name="action" value="copy">{{ _("Копировать") }}</button>
           </div>
+          {% if close_plan %}<p class="muted small">{{ _("Товар продан? Отметьте «Продано»: это бесплатно, и потом объявление можно убрать в архив без оплаты.") }}</p>{% endif %}
           {% if st == "reserved" and listing.reserve_extended %}<p class="muted small">{{ _("Резерв уже продлевался. После срока объявление само вернётся в «Активно».") }}</p>{% endif %}
         </form>
         {% else %}

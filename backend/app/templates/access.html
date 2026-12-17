@@ -21,11 +21,18 @@
     {% endif %}
   </section>
 
+  {% if package_daily %}
+  <section class="panel">
+    <h2>{{ icon("check") }} {{ _("Пакет продавца включён") }}</h2>
+    <p class="muted">{{ _("До {n} публикаций в сутки до {date}.").format(n=package_daily, date=package_until|local) }}</p>
+  </section>
+  {% endif %}
   <div class="access__plans">
     {% for p in plans %}
     <form class="panel access__plan reveal" method="post" action="/access">
       <h3>{{ p.name|t }}</h3>
       <p class="access__price">{{ p.price }} ₸</p>
+      {% if p.kind == "pack" %}<p class="muted small">{{ _("До {n} публикаций в сутки вместо {base}. Место в выдаче, модерация и отметки не меняются.").format(n=p.daily, base=base_daily) }}</p>{% endif %}
       <input type="hidden" name="plan" value="{{ p.id }}">
       <input type="hidden" name="key" value="{{ range(10**15, 10**16)|random }}{{ user.id[:8] }}{{ p.id }}">
       <button class="btn btn--accent btn--block">{{ _("Оплатить") }}</button>
@@ -33,6 +40,9 @@
     {% endfor %}
   </div>
   <p class="muted small">{{ _("Автопродления нет: каждый период оплачивается вручную. Деньги за товары через") }} {{ app_name }} {{ _("не принимаются.") }}</p>
+  {% if close_price or close_multi_price %}
+  <p class="muted small">{{ _("Подать объявление и отметить «Продано» бесплатно. Платно только закрыть объявление о продаже без продажи: {a} ₸, мультиобъявление целиком {b} ₸. Платного продвижения нет, выдача одинаково честная для всех.").format(a=close_price, b=close_multi_price) }}</p>
+  {% endif %}
 
   <section class="panel">
     <h2>{{ _("Мои платежи") }}</h2>

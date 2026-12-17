@@ -217,6 +217,13 @@ def change_status(listing: Listing, status: ListingStatus, actor_id: str) -> Lis
     elif current == S.reserved:
         changes |= {"reserved_until": None, "reserve_extended": False}
     if status == S.archived:
+        if listing.owner_id == actor_id:
+            from .payments import closing_plan, price_of
+
+            plan = closing_plan(listing)
+            if plan:
+                raise HTTPException(402, f"Закрытие объявления стоит {price_of(plan)} ₸. "
+                                         "Если товар продан, отметьте «Продано»: это бесплатно.")
         changes["archived_at"] = now
     elif current == S.archived:
         changes["archived_at"] = None
