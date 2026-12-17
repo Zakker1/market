@@ -35,6 +35,12 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
+            FilledButton.tonalIcon(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FavoritesScreen())),
+              icon: const Icon(LucideIcons.heart),
+              label: Text(tr('Избранное на этом устройстве')),
+            ),
+            const SizedBox(height: 16),
             const AppearanceSettings(),
           ]);
         }

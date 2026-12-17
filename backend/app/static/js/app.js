@@ -456,7 +456,7 @@
     });
   }
 
-  /* Favourites (local only until the API exists) */
+  /* Favourites and comparison buttons */
   document.addEventListener("click", (e) => {
     const fav = e.target.closest("[data-fav], [data-watch]");
     if (fav) { e.preventDefault(); toggleFav(fav); }
@@ -781,7 +781,14 @@
         body: new URLSearchParams({ what: watch ? "watch" : "fav" }),
       });
       const data = await r.json();
-      if (r.status === 401) { location.href = data.login; return; }
+      if (r.status === 401) {
+        /* a guest's heart stays in this browser and joins the account after sign-in (USER-001) */
+        if (watch) { location.href = data.login; return; }
+        const on = toggleGuestFav(id);
+        $$(`[data-fav="${id}"]`).forEach((b) => setFav(b, on, tr("В избранном"), tr("В избранное")));
+        if (on) toast(tr("Сохранено на этом устройстве. Войдите, чтобы не потерять"));
+        return;
+      }
       if (!r.ok) { toast(data.error || tr("Не получилось")); return; }
       $$(`[data-fav="${id}"]`).forEach((b) => setFav(b, data.fav, tr("В избранном"), tr("В избранное")));
       $$(`[data-watch="${id}"]`).forEach((b) => setFav(b, data.watch, tr("Слежу за ценой"), tr("Следить за ценой")));
@@ -792,6 +799,53 @@
       btn.disabled = false;
     }
   }
+
+  /* Guest favourites: kept in localStorage until sign-in, then merged into the account without duplicates */
+  const GFAV_KEY = "sauda:guest-favs";
+  const signedIn = document.body.hasAttribute("data-signed-in");
+  function loadGuestFavs() {
+    try {
+      const v = JSON.parse(localStorage.getItem(GFAV_KEY));
+      return Array.isArray(v) ? v.filter((x) => typeof x === "string" && /^[\w-]{1,64}$/.test(x)) : [];
+    } catch { return []; }
+  }
+  function toggleGuestFav(id) {
+    let ids = loadGuestFavs();
+    const on = !ids.includes(id);
+    ids = on ? [id, ...ids].slice(0, 200) : ids.filter((x) => x !== id);
+    localStorage.setItem(GFAV_KEY, JSON.stringify(ids));
+    return on;
+  }
+  (async () => {
+    const ids = loadGuestFavs();
+    if (!signedIn) {
+      ids.forEach((id) => $$(`[data-fav="${id}"]`).forEach((b) => setFav(b, true, tr("В избранном"), tr("В избранное"))));
+      const box = $("[data-guest-favs]");
+      if (box && ids.length) {
+        try {
+          const r = await fetch("/favorites/cards?ids=" + encodeURIComponent(ids.join(",")), { credentials: "same-origin" });
+          if (r.ok) box.innerHTML = await r.text();
+        } catch (_) { /* offline: the empty note stays */ }
+      }
+      if (box) $("[data-guest-empty]")?.toggleAttribute("hidden", box.children.length > 0);
+      return;
+    }
+    if (!ids.length) return;
+    try {
+      const r = await fetch("/favorites/merge", {
+        method: "POST", credentials: "same-origin", headers: { "x-requested-with": "fetch" },
+        body: new URLSearchParams({ ids: ids.join(",") }),
+      });
+      if (!r.ok) return;
+      const data = await r.json();
+      localStorage.removeItem(GFAV_KEY);
+      (data.ids || []).forEach((id) => $$(`[data-fav="${id}"]`).forEach((b) => setFav(b, true, tr("В избранном"), tr("В избранное"))));
+      if (data.added) {
+        toast(tr("Избранное с этого устройства перенесено в аккаунт"));
+        if (location.pathname === "/favorites") location.reload();
+      }
+    } catch (_) { /* try again on the next page */ }
+  })();
 
   /* Receipt: print or save as PDF */
   document.addEventListener("click", (e) => {

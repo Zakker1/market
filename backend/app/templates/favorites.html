@@ -5,7 +5,11 @@
 {% block content %}
 <div class="wrap">
   <div class="section__head reveal"><h1>{{ _("Избранное") }}</h1><span class="muted">{{ favorites|length }}</span></div>
-  {% if favorites %}
+  {% if guest %}
+  <p class="muted">{{ _("Избранное хранится на этом устройстве. Войдите, и оно перейдёт в аккаунт и появится в приложении.") }} <a href="/login?next=/favorites">{{ _("Войти") }}</a></p>
+  <div class="grid" data-guest-favs></div>
+  <div class="panel empty" data-guest-empty>{{ icon("heart") }}<p>{{ _("Нажмите на сердечко в объявлении, и оно появится здесь.") }}</p><a class="btn btn--primary" href="/catalog">{{ _("В каталог") }}</a></div>
+  {% elif favorites %}
   <div class="grid">
     {% for f in favorites %}
     <div class="fav__item">

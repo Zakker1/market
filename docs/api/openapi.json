@@ -983,6 +983,23 @@
         "title": "FavoriteIn",
         "type": "object"
       },
+      "FavoritesMergeIn": {
+        "properties": {
+          "listing_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Listing Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "listing_ids"
+        ],
+        "title": "FavoritesMergeIn",
+        "type": "object"
+      },
       "FeedbackIn": {
         "properties": {
           "kind": {
@@ -5608,6 +5625,57 @@
           }
         },
         "summary": "Ids",
+        "tags": [
+          "favorites"
+        ]
+      }
+    },
+    "/api/v1/favorites/merge": {
+      "post": {
+        "operationId": "merge_favorites_api_v1_favorites_merge_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FavoritesMergeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Merge Favorites",
         "tags": [
           "favorites"
         ]

@@ -210,7 +210,8 @@ JS_STRINGS = (
     "В сравнении 1, добавьте ещё", "Бюджет до, ₸", "Доплата, ₸", "Цена, ₸", "Бесплатно", "Без фото",
     "Отметьте объявления", "Похоже на просьбу о предоплате. Будьте осторожны.", "Не получилось", "В избранном",
     "В избранное", "Слежу за ценой", "Следить за ценой", "Сообщим, когда цена снизится", "Больше не следим за ценой",
-    "Нет связи с сервером", "до",
+    "Нет связи с сервером", "до", "Сохранено на этом устройстве. Войдите, чтобы не потерять",
+    "Избранное с этого устройства перенесено в аккаунт",
 )
 
 
@@ -1324,6 +1325,27 @@ async def notifications_settings(request: Request):
 # ---------- favorites ----------
 # The hearts call these with fetch; without JavaScript the forms post and come back.
 
+@router.post("/favorites/merge")
+def favorite_merge(request: Request, ids: str = Form("")):
+    """Hearts a guest left on this device join the account once they sign in (USER-001)."""
+    user = user_of(request)
+    if not user:
+        return JSONResponse({"login": "/login?next=/favorites"}, status_code=401)
+    added = fav_mod.merge(user, ids.split(",")[: fav_mod.MERGE_MAX])
+    return JSONResponse({"added": added, "ids": sorted(repo.favorite_ids(user.id))})
+
+
+@router.get("/favorites/cards", response_class=HTMLResponse)
+def favorite_cards(request: Request, ids: str = ""):
+    """Cards for a guest's hearts: the guest page asks for them, since the list lives only in the browser."""
+    items = []
+    for lid in dict.fromkeys(ids.split(",")[: fav_mod.MERGE_MAX]):
+        found = repo.listing_by_id(lid.strip()) if lid.strip() else None
+        if found and found.status in fav_mod.SAVABLE:
+            items.append(found)
+    return render(request, "partials/fav_cards.html", items=items)
+
+
 @router.post("/favorites/{listing_id}")
 def favorite_toggle(request: Request, listing_id: str, what: str = Form("fav")):
     user = user_of(request)
@@ -1349,9 +1371,9 @@ def favorite_toggle(request: Request, listing_id: str, what: str = Form("fav")):
 
 @router.get("/favorites", response_class=HTMLResponse)
 def favorites_page(request: Request):
-    user = _need_user(request, "/favorites")
-    if isinstance(user, RedirectResponse):
-        return user
+    user = user_of(request)
+    if not user:  # a guest's hearts are kept in the browser; app.js fills the page from /favorites/cards
+        return render(request, "favorites.html", favorites=[], guest=True)
     return render(request, "favorites.html", favorites=repo.favorites_of(user.id))
 
 

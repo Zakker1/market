@@ -1,0 +1,3 @@
+{% from "partials/card.html" import listing_card with context %}
+{% for item in items %}<div class="fav__item" data-fav-item="{{ item.id }}">{{ listing_card(item) }}</div>
+{% endfor %}

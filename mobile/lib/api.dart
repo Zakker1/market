@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'i18n.dart';
 import 'secure_store.dart';
@@ -274,6 +275,11 @@ class Favorite {
       : listing = Listing.fromJson(j['listing']),
         priceAtAdd = num.parse('${j['price_at_add']}'),
         watch = j['watch'] ?? false;
+
+  /// A heart kept on the device by a signed-out person (USER-001).
+  Favorite.guest(this.listing)
+      : priceAtAdd = listing.price,
+        watch = false;
   final Listing listing;
   final num priceAtAdd;
   final bool watch;
@@ -377,6 +383,7 @@ class Api {
     if (_token != null) {
       try {
         account.value = Account.fromJson(await _send('GET', '/profile/me'));
+        await mergeGuestFavorites();
       } catch (_) {
         await logout();
       }
@@ -455,6 +462,47 @@ class Api {
     _token = data['token'];
     account.value = Account.fromJson(data['account']);
     await SecureStore.instance.write('token', _token!);
+    await mergeGuestFavorites();
+  }
+
+  // ---- guest favorites (USER-001): kept on the device, joined with the account after sign-in without duplicates.
+  // Listing ids are not secrets, so SharedPreferences is enough here.
+  static const _guestFavKey = 'guest_favs';
+
+  Future<List<String>> guestFavoriteIds() async =>
+      (await SharedPreferences.getInstance()).getStringList(_guestFavKey) ?? const [];
+
+  /// Adds or removes the heart and returns whether it is now on.
+  Future<bool> toggleGuestFavorite(String id) async {
+    final prefs = await SharedPreferences.getInstance();
+    final ids = [...?prefs.getStringList(_guestFavKey)];
+    final on = !ids.remove(id);
+    if (on) ids.insert(0, id);
+    await prefs.setStringList(_guestFavKey, ids.take(200).toList());
+    return on;
+  }
+
+  /// Sends the device's hearts to the account; returns how many were new there.
+  Future<int> mergeGuestFavorites() async {
+    final ids = await guestFavoriteIds();
+    if (ids.isEmpty || _token == null) return 0;
+    try {
+      final r = await _send('POST', '/favorites/merge', body: {'listing_ids': ids});
+      await (await SharedPreferences.getInstance()).remove(_guestFavKey);
+      return r['added'] as int? ?? 0;
+    } catch (_) {
+      return 0; // tried again at the next start or sign-in
+    }
+  }
+
+  Future<List<Favorite>> guestFavorites() async {
+    final out = <Favorite>[];
+    for (final id in await guestFavoriteIds()) {
+      try {
+        out.add(Favorite.guest(await listing(id)));
+      } catch (_) {} // removed or hidden since: skip it
+    }
+    return out;
   }
 
   Future<void> updateProfile({String? name, String? city}) async {
@@ -527,8 +575,10 @@ class Api {
   Future<void> registerPushDevice(String token, String platform) async =>
       _send('POST', '/notifications/devices', body: {'token': token, 'platform': platform});
 
-  Future<List<Favorite>> favorites() async =>
-      [for (final j in await _send('GET', '/favorites')) Favorite.fromJson(j)];
+  Future<List<Favorite>> favorites() async {
+    if (_token == null) return guestFavorites();
+    return [for (final j in await _send('GET', '/favorites')) Favorite.fromJson(j)];
+  }
 
   Future<Set<String>> favoriteIds() async => {for (final id in await _send('GET', '/favorites/ids')) id as String};
 

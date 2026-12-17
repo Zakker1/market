@@ -32,6 +32,32 @@ def save(listing_id: str, account: Account, body: FavoriteIn) -> Favorite:
                              clear_target=body.clear_target)
 
 
+MERGE_MAX = 200
+
+
+class FavoritesMergeIn(BaseModel):
+    listing_ids: list[str] = Field(max_length=MERGE_MAX)
+
+
+def merge(account: Account, listing_ids: list[str]) -> int:
+    """USER-001: a guest's hearts, kept on the device, join the account after sign-in.
+
+    Ones already saved, the user's own, deleted or private listings are skipped quietly; returns how many were added.
+    """
+    have = repo.favorite_ids(account.id)
+    added = 0
+    for lid in dict.fromkeys(i.strip() for i in listing_ids[:MERGE_MAX] if i and len(i) <= 64):
+        if lid in have:
+            continue
+        try:
+            save(lid, account, FavoriteIn())
+        except HTTPException:
+            continue
+        have.add(lid)
+        added += 1
+    return added
+
+
 def on_price_change(before: Listing, after: Listing) -> None:
     """Called by the listings module after the owner changed the price."""
     if after.price < before.price and after.status in (ListingStatus.active, ListingStatus.reserved):
@@ -47,6 +73,11 @@ def list_favorites(account: Account = Depends(current_account)):
 @router.get("/ids")
 def ids(account: Account = Depends(current_account)):
     return sorted(repo.favorite_ids(account.id))
+
+
+@router.post("/merge")
+def merge_favorites(body: FavoritesMergeIn, account: Account = Depends(current_account)):
+    return {"added": merge(account, body.listing_ids), "ids": sorted(repo.favorite_ids(account.id))}
 
 
 @router.put("/{listing_id}", response_model=Favorite)

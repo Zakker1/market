@@ -6,7 +6,8 @@ import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// Heart and price-watch buttons for a listing. Signed-out people are asked to sign in.
+/// Heart and price-watch buttons for a listing. A signed-out person's heart stays on the device;
+/// watching a price needs an account, since the drop is sent as a notification.
 class FavoriteButtons extends StatefulWidget {
   const FavoriteButtons({super.key, required this.listing});
   final Listing listing;
@@ -21,7 +22,11 @@ class _FavoriteButtonsState extends State<FavoriteButtons> {
   @override
   void initState() {
     super.initState();
-    if (Api.instance.account.value != null) {
+    if (Api.instance.account.value == null) {
+      Api.instance.guestFavoriteIds().then((ids) {
+        if (mounted && ids.contains(widget.listing.id)) setState(() => _fav = true);
+      });
+    } else {
       Api.instance.favorites().then((items) {
         final f = items.where((f) => f.listing.id == widget.listing.id).firstOrNull;
         if (mounted && f != null) {
@@ -37,7 +42,13 @@ class _FavoriteButtonsState extends State<FavoriteButtons> {
   Future<void> _toggle({required bool watch}) async {
     final messenger = ScaffoldMessenger.of(context);
     if (Api.instance.account.value == null) {
-      messenger.showSnackBar(SnackBar(content: Text(tr('Войдите, чтобы сохранять объявления'))));
+      if (watch) {
+        messenger.showSnackBar(SnackBar(content: Text(tr('Войдите, чтобы следить за ценой'))));
+        return;
+      }
+      final on = await Api.instance.toggleGuestFavorite(widget.listing.id);
+      setState(() => _fav = on);
+      if (on) messenger.showSnackBar(SnackBar(content: Text(tr('Сохранено на этом устройстве. Войдите, чтобы не потерять'))));
       return;
     }
     setState(() => _busy = true);
