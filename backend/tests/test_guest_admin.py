@@ -86,6 +86,9 @@ def test_admin_tariffs_with_history(monkeypatch):
     assert client.get(f"{API}/admin/tariffs", headers=_h(moderator)).status_code == 403
     assert client.put(f"{API}/admin/tariffs/day", json={"price": -1}, headers=_h(admin)).status_code == 422
     assert client.put(f"{API}/admin/tariffs/vip", json={"price": 1}, headers=_h(admin)).status_code == 404
+    monkeypatch.setattr(settings, "paywall_enabled", True)
+    assert client.put(f"{API}/admin/tariffs/day", json={"price": 0}, headers=_h(admin)).status_code == 409
+    monkeypatch.setattr(settings, "paywall_enabled", False)
     try:
         assert client.put(f"{API}/admin/tariffs/month", json={"price": 900}, headers=_h(admin)).status_code == 200
         plans = {p["id"]: p["price"] for p in client.get(f"{API}/payments/plans").json()["plans"]}

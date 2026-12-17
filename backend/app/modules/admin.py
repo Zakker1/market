@@ -99,6 +99,9 @@ def set_tariff(plan: str, price: int, actor: Account) -> dict:
 
     if plan not in payments.PLANS:
         raise HTTPException(404, "Нет такого тарифа")
+    if plan == "day" and price == 0 and payments.settings.paywall_enabled:
+        # with the paywall on, the 24-hour pass is the way in: at 0 it would vanish and nobody could pay
+        raise HTTPException(409, "Пока включена платная часть, доступ на 24 часа не может стоить 0 ₸")
     before = payments.price_of(plan)
     repo.set_tariff(plan, price, actor.id)
     repo.audit(actor.id, "tariff.set", "tariff", plan, {"from": before, "to": price})
