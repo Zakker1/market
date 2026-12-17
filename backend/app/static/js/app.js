@@ -824,7 +824,15 @@
       if (box && ids.length) {
         try {
           const r = await fetch("/favorites/cards?ids=" + encodeURIComponent(ids.join(",")), { credentials: "same-origin" });
-          if (r.ok) box.innerHTML = await r.text();
+          if (r.ok) {
+            box.innerHTML = await r.text();
+            // Cards added after load: the reveal observer and the grid stagger have to see them too, or they stay hidden.
+            [...box.children].forEach((c, i) => c.style.setProperty("--i", i % 8));
+            box.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+            box.querySelectorAll("[data-fav]").forEach((b) => setFav(b, true, tr("В избранном"), tr("В избранное")));
+            const total = $("[data-fav-total]");
+            if (total) total.textContent = box.children.length;
+          }
         } catch (_) { /* offline: the empty note stays */ }
       }
       if (box) $("[data-guest-empty]")?.toggleAttribute("hidden", box.children.length > 0);
