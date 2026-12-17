@@ -171,6 +171,8 @@ class CategoryRow(Base):
     attributes: Mapped[list] = mapped_column(JSON, default=list)
     options: Mapped[dict] = mapped_column(JSON, default=dict, server_default=text("'{}'"))
     position: Mapped[int] = mapped_column(Integer, default=0)
+    # ADM-002: an admin edited the characteristics, so start-up no longer resets them to the ones in code
+    attrs_custom: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class ListingRow(Base):
@@ -458,6 +460,16 @@ class PaymentRow(Base):
     paid_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     period_start: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     period_end: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+
+
+class TariffRow(Base):
+    """ADM-002: a price set by an admin in the panel; it wins over the one in settings. History is in audit_log."""
+
+    __tablename__ = "tariffs"
+    plan: Mapped[str] = mapped_column(String(16), primary_key=True)
+    price: Mapped[int] = mapped_column(Integer)
+    updated_by: Mapped[str] = mapped_column(String(36))
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
 
 class PaymentEventRow(Base):

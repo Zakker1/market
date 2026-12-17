@@ -5,7 +5,7 @@
 <div class="wrap">
   <div class="section__head reveal"><h1>Администрирование</h1><span class="muted">{{ role_names[user.role] }}</span></div>
   <nav class="tabs" aria-label="Разделы">
-    {% for t in tabs %}<a class="tabs__item{% if tab == t %} is-on{% endif %}" href="/admin?tab={{ t }}">{{ {"users": "Пользователи", "categories": "Категории", "audit": "Журнал действий", "analytics": "Аналитика"}[t] }}</a>{% endfor %}
+    {% for t in tabs %}<a class="tabs__item{% if tab == t %} is-on{% endif %}" href="/admin?tab={{ t }}">{{ {"users": "Пользователи", "categories": "Категории", "dicts": "Справочники и тарифы", "audit": "Журнал действий", "analytics": "Аналитика"}[t] }}</a>{% endfor %}
   </nav>
   {% if request.query_params.get("done") %}<div class="toast toast--in">{{ icon("check") }} {{ request.query_params.get("done") }}</div>{% endif %}
   {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
@@ -76,6 +76,50 @@
       </form>
       {% endfor %}
     </div>
+  </div>
+  {% elif tab == "dicts" %}
+  <div class="adm__grid">
+    <div class="panel form">
+      <h2>Характеристики и фильтры</h2>
+      <form method="get" action="/admin" class="adm__inline">
+        <input type="hidden" name="tab" value="dicts">
+        <select name="cat" aria-label="Категория">{% for c in categories %}<option value="{{ c.slug }}"{% if cat and cat.slug == c.slug %} selected{% endif %}>{% if c.parent %}— {% endif %}{{ c.name }}</option>{% endfor %}</select>
+        <button class="btn btn--soft btn--sm">Открыть</button>
+      </form>
+      {% if cat %}
+      <form method="post" action="/admin/categories/{{ cat.slug }}/attributes">
+        <label class="field"><span>{{ cat.name }}: одна характеристика в строке. «Название: вариант, вариант» даёт список выбора и фильтр в каталоге, просто «Название» даёт свободный ввод.</span>
+          <textarea name="text" rows="10" maxlength="20000">{{ cat_text }}</textarea></label>
+        <p class="muted small">{% if cat_custom %}Изменено в админке: при обновлении сайта набор из кода больше не подставляется.{% else %}Сейчас набор из кода.{% endif %} Уже поданные объявления сохраняют свои значения.</p>
+        <button class="btn btn--primary" name="mode" value="save">Сохранить</button>
+        {% if cat_custom %}<button class="btn btn--soft" name="mode" value="reset">Вернуть набор из кода</button>{% endif %}
+      </form>
+      {% endif %}
+    </div>
+    {% if tariffs is not none %}
+    <div class="panel form">
+      <h2>Тарифы</h2>
+      <p class="muted small">Плата только за доступ к функциям (бот, подписки), не за товар и не за место в выдаче. Новая цена действует для оплат после изменения. 0 скрывает тариф.</p>
+      {% for t in tariffs %}
+      <form method="post" action="/admin/tariffs/{{ t.plan }}" class="adm__inline">
+        <span>{{ t.name }}{% if not t.custom %} <span class="muted small">(из настроек)</span>{% endif %}</span>
+        <input name="price" inputmode="numeric" pattern="[0-9 ]{1,9}" value="{{ t.price }}" aria-label="Цена, ₸: {{ t.name }}" required>
+        <button class="btn btn--soft btn--sm">OK</button>
+      </form>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  <div class="panel">
+    <h2>История изменений справочников</h2>
+    <table class="tbl"><thead><tr><th>Когда</th><th>Кто</th><th>Что</th><th>Объект</th><th>Было → стало</th></tr></thead><tbody>
+    {% for e in history %}
+      <tr><td>{{ e.at|local }}</td><td>{{ (actors.get(e.actor_id).name if actors.get(e.actor_id) else e.actor_id) or "—" }}</td><td>{{ audit_names.get(e.action, e.action) }}</td><td>{{ e.target_id }}</td>
+        <td class="small">{% if e.data.get("from") is not none or e.data.get("to") is not none %}{{ e.data.get("from")|tojson }} → {{ e.data.get("to")|tojson }}{% else %}{{ e.data|tojson }}{% endif %}</td></tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">Изменений пока нет</td></tr>
+    {% endfor %}
+    </tbody></table>
   </div>
   {% elif tab == "audit" %}
   <div class="panel adm__table-wrap">

@@ -153,6 +153,34 @@
         "title": "ArchiveIn",
         "type": "object"
       },
+      "AttributesIn": {
+        "description": "Characteristics in order; a list of options makes a select and a catalogue filter, null is free text.",
+        "properties": {
+          "attributes": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxProperties": 20,
+            "title": "Attributes",
+            "type": "object"
+          }
+        },
+        "required": [
+          "attributes"
+        ],
+        "title": "AttributesIn",
+        "type": "object"
+      },
       "AuditEntry": {
         "properties": {
           "action": {
@@ -3158,6 +3186,21 @@
         "title": "StatusIn",
         "type": "object"
       },
+      "TariffIn": {
+        "properties": {
+          "price": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Price",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "price"
+        ],
+        "title": "TariffIn",
+        "type": "object"
+      },
       "TaskIn": {
         "properties": {
           "name": {
@@ -4165,6 +4208,118 @@
         ]
       }
     },
+    "/api/v1/admin/categories/{slug}/attributes": {
+      "delete": {
+        "operationId": "reset_attributes_api_v1_admin_categories__slug__attributes_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Category"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Attributes",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "put_attributes_api_v1_admin_categories__slug__attributes_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttributesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Category"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Attributes",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/listings/{listing_id}/archive": {
       "post": {
         "operationId": "archive_listing_api_v1_admin_listings__listing_id__archive_post",
@@ -4222,6 +4377,107 @@
           }
         },
         "summary": "Archive Listing",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/tariffs": {
+      "get": {
+        "operationId": "get_tariffs_api_v1_admin_tariffs_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tariffs",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/tariffs/{plan}": {
+      "put": {
+        "operationId": "put_tariff_api_v1_admin_tariffs__plan__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan",
+            "required": true,
+            "schema": {
+              "title": "Plan",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TariffIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Tariff",
         "tags": [
           "admin"
         ]

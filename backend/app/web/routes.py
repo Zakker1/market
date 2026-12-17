@@ -983,7 +983,7 @@ def profile_page(request: Request):
     return render(request, "profile.html", mine=shown, counts=counts, tab=tab,
                   business_reqs=trust.business_requests(account_id=user.id), shop=shops.shop(user.id),
                   shop_limit=settings.shop_daily_publications, base_limit=settings.daily_publications,
-                  shop_price=settings.price_shop_month, identity_at=identity.verified_at(user.id),
+                  shop_price=pay.price_of("shop_month"), identity_at=identity.verified_at(user.id),
                   identity_checks=identity.checks(user.id), identity_dev=settings.environment == "development")
 
 
@@ -1047,7 +1047,26 @@ AUDIT_NAMES = {
     "listing.archive": "Объявление в архив", "category.create": "Новая категория",
     "category.rename": "Переименование категории", "moderation.approve": "Модерация: одобрено",
     "moderation.reject": "Модерация: отклонено", "moderation.dismiss": "Жалоба отклонена",
+    "category.attributes": "Характеристики категории", "category.attributes_reset": "Характеристики: как было",
+    "tariff.set": "Изменение тарифа",
 }
+DICT_ACTIONS = ("category.create", "category.rename", "category.attributes", "category.attributes_reset", "tariff.set")
+
+
+def attrs_to_text(c) -> str:
+    """One characteristic per line: «Бренд: Apple, Samsung»; a name alone is free text."""
+    return "\n".join(f"{a}: {', '.join(c.options[a])}" if c.options.get(a) else a for a in c.attributes)
+
+
+def attrs_from_text(raw: str) -> dict[str, list[str] | None]:
+    out: dict[str, list[str] | None] = {}
+    for line in raw.splitlines()[:50]:
+        name, sep, rest = line.partition(":")
+        if not name.strip():
+            continue
+        opts = [o.strip() for o in rest.split(",") if o.strip()] if sep else []
+        out[name.strip()] = opts or None
+    return out
 
 
 def _staff(request: Request, perm: Perm) -> Account:
@@ -1063,13 +1082,24 @@ def admin_page(request: Request, tab: str = "users", q: str = ""):
     if not user:
         return RedirectResponse("/login?next=/admin", status_code=303)
     tabs = [t for t, p in (("users", Perm.users_view), ("categories", Perm.categories_manage),
-                           ("audit", Perm.audit_view), ("analytics", Perm.analytics_view)) if can(user, p)]
+                           ("dicts", Perm.categories_manage), ("audit", Perm.audit_view),
+                           ("analytics", Perm.analytics_view)) if can(user, p)]
     if not tabs:
         raise HTTPException(404)
     tab = tab if tab in tabs else tabs[0]
     ctx: dict = {"tab": tab, "tabs": tabs, "q": q}
     if tab == "users":
         ctx["accounts"] = repo.find_accounts(q.strip()[:60])
+    elif tab == "dicts":  # ADM-002: characteristics, filters and tariffs, each change with its author
+        cat = request.query_params.get("cat") or ""
+        ctx["cat"] = repo.category_by_slug(cat)
+        ctx["cat_text"] = attrs_to_text(ctx["cat"]) if ctx["cat"] else ""
+        ctx["cat_custom"] = repo.category_attrs_custom(cat) if ctx["cat"] else False
+        ctx["tariffs"] = adm.tariffs() if can(user, Perm.tariffs_manage) else None
+        history = [e for e in repo.audit_entries() if e.action in DICT_ACTIONS][:50]
+        ctx["history"] = history
+        ctx["actors"] = {a: repo.account_by_id(a) for a in {e.actor_id for e in history if e.actor_id}}
+        ctx["audit_names"] = AUDIT_NAMES
     elif tab == "audit":
         entries = repo.audit_entries()
         actors = {e.actor_id for e in entries if e.actor_id}
@@ -1126,6 +1156,33 @@ def admin_category(request: Request, slug: str = Form(""), name: str = Form(""),
     except HTTPException as exc:
         return _back("categories", err=str(exc.detail))
     return _back("categories", msg="Сохранено")
+
+
+@router.post("/admin/categories/{slug}/attributes")
+def admin_category_attributes(request: Request, slug: str, text: str = Form(""), mode: str = Form("save")):
+    actor = _staff(request, Perm.categories_manage)
+    back = f"/admin?tab=dicts&cat={quote(slug)}"
+    try:
+        adm.set_attributes(slug, None if mode == "reset" else attrs_from_text(text[:20000]), actor)
+    except HTTPException as exc:
+        return RedirectResponse(f"{back}&err={quote(str(exc.detail))}", status_code=303)
+    return RedirectResponse(f"{back}&done={quote('Сохранено')}", status_code=303)
+
+
+@router.post("/admin/tariffs/{plan}")
+def admin_tariff(request: Request, plan: str, price: str = Form("")):
+    actor = _staff(request, Perm.tariffs_manage)
+    try:
+        value = int(price.replace(" ", ""))
+        if not 0 <= value <= 1_000_000:
+            raise ValueError
+    except ValueError:
+        return _back("dicts", err="Цена: целое число от 0 до 1 000 000 ₸")
+    try:
+        adm.set_tariff(plan, value, actor)
+    except HTTPException as exc:
+        return _back("dicts", err=str(exc.detail))
+    return _back("dicts", msg="Тариф сохранён. Новая цена действует для новых оплат")
 
 
 @router.post("/admin/listings/{listing_id}/archive")

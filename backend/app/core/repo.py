@@ -34,6 +34,7 @@ from .db import (
     SessionLocal,
     SessionRow,
     SmsCodeRow,
+    TariffRow,
     UserBlockRow,
     ViewHistoryRow,
     engine,
@@ -111,8 +112,10 @@ def sync_categories(s) -> None:
             s.add(CategoryRow(position=i, **c.model_dump()))
             s.flush()
         else:
-            if (r.parent, r.position, r.attributes, r.options) != (c.parent, i, c.attributes, c.options):
-                r.parent, r.position, r.attributes, r.options = c.parent, i, c.attributes, c.options
+            if (r.parent, r.position) != (c.parent, i):
+                r.parent, r.position = c.parent, i
+            if not r.attrs_custom and (r.attributes, r.options) != (c.attributes, c.options):
+                r.attributes, r.options = c.attributes, c.options
             if seed.OLD_NAMES.get(c.slug) == r.name:  # still the old built-in name, not an admin's: update it
                 r.name, r.name_kk = c.name, c.name_kk
     extra = sorted((r for slug, r in rows.items() if slug not in known), key=lambda r: r.position)
@@ -749,6 +752,43 @@ def add_category(slug: str, name: str, name_kk: str, icon: str, parent: str | No
                           attributes=[], options={}))
     _forget_categories()
     return category_by_slug(slug)
+
+
+def set_category_attributes(slug: str, attributes: list[str] | None, options: dict[str, list[str]] | None) -> Category:
+    """ADM-002: characteristics and their options (selects and filters). None for both puts back the built-in set."""
+    with SessionLocal.begin() as s:
+        r = s.get(CategoryRow, slug)
+        if attributes is None:
+            built_in = next((c for c in seed.CATEGORIES if c.slug == slug), None)
+            r.attributes = list(built_in.attributes) if built_in else []
+            r.options = dict(built_in.options) if built_in else {}
+            r.attrs_custom = False
+        else:
+            r.attributes, r.options, r.attrs_custom = attributes, options or {}, True
+    _forget_categories()
+    return category_by_slug(slug)
+
+
+def category_attrs_custom(slug: str) -> bool:
+    with SessionLocal() as s:
+        r = s.get(CategoryRow, slug)
+        return bool(r and r.attrs_custom)
+
+
+# ---------- tariffs (ADM-002) ----------
+
+def tariff_prices() -> dict[str, int]:
+    with SessionLocal() as s:
+        return {r.plan: r.price for r in s.scalars(select(TariffRow))}
+
+
+def set_tariff(plan: str, price: int, by: str) -> None:
+    with SessionLocal.begin() as s:
+        r = s.get(TariffRow, plan)
+        if r is None:
+            s.add(TariffRow(plan=plan, price=price, updated_by=by, updated_at=utcnow()))
+        else:
+            r.price, r.updated_by, r.updated_at = price, by, utcnow()
 
 
 def rename_category(slug: str, name: str, name_kk: str) -> Category:

@@ -1,4 +1,4 @@
-"""Admin module: users, blocking, roles, categories, forced listing archive, audit log.
+"""Admin module: users, blocking, roles, categories and their characteristics, tariffs, forced archive, audit log.
 
 Every endpoint checks a permission from core/rbac.py and every change is written to the audit log.
 """
@@ -37,6 +37,80 @@ class CategoryIn(BaseModel):
 class CategoryRename(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     name_kk: str = Field(min_length=2, max_length=80)
+
+
+MAX_ATTRS, MAX_OPTIONS, MAX_LABEL = 20, 60, 40
+
+
+class AttributesIn(BaseModel):
+    """Characteristics in order; a list of options makes a select and a catalogue filter, null is free text."""
+    attributes: dict[str, list[str] | None] = Field(max_length=MAX_ATTRS)
+
+
+class TariffIn(BaseModel):
+    price: int = Field(ge=0, le=1_000_000)
+
+
+def _clean_label(raw: str) -> str:
+    label = " ".join(str(raw).split())
+    if not 1 <= len(label) <= MAX_LABEL:
+        raise HTTPException(422, f"Название характеристики и вариант: от 1 до {MAX_LABEL} символов")
+    return label
+
+
+def clean_attributes(raw: dict[str, list[str] | None]) -> tuple[list[str], dict[str, list[str]]]:
+    if len(raw) > MAX_ATTRS:
+        raise HTTPException(422, f"Не больше {MAX_ATTRS} характеристик")
+    names: list[str] = []
+    options: dict[str, list[str]] = {}
+    for name, opts in raw.items():
+        name = _clean_label(name)
+        if name in names:
+            continue
+        names.append(name)
+        if opts:
+            vals = list(dict.fromkeys(_clean_label(o) for o in opts))
+            if len(vals) > MAX_OPTIONS:
+                raise HTTPException(422, f"Не больше {MAX_OPTIONS} вариантов у характеристики")
+            options[name] = vals
+    return names, options
+
+
+def set_attributes(slug: str, raw: dict[str, list[str] | None] | None, actor: Account) -> Category:
+    """ADM-002. Listings keep the values they have; a removed characteristic just stops being asked and filtered."""
+    old = repo.category_by_slug(slug)
+    if not old:
+        raise HTTPException(404, "Категория не найдена")
+    if raw is None:
+        result = repo.set_category_attributes(slug, None, None)
+        action = "category.attributes_reset"
+    else:
+        names, options = clean_attributes(raw)
+        result = repo.set_category_attributes(slug, names, options)
+        action = "category.attributes"
+    repo.audit(actor.id, action, "category", slug,
+               {"from": {a: old.options.get(a) for a in old.attributes},
+                "to": {a: result.options.get(a) for a in result.attributes}})
+    return result
+
+
+def set_tariff(plan: str, price: int, actor: Account) -> dict:
+    from . import payments
+
+    if plan not in payments.PLANS:
+        raise HTTPException(404, "Нет такого тарифа")
+    before = payments.price_of(plan)
+    repo.set_tariff(plan, price, actor.id)
+    repo.audit(actor.id, "tariff.set", "tariff", plan, {"from": before, "to": price})
+    return {"plan": plan, "price": price}
+
+
+def tariffs() -> list[dict]:
+    from . import payments
+
+    custom = repo.tariff_prices()
+    return [{"plan": p, "name": name, "price": payments.price_of(p), "default": payments.default_price(p),
+             "custom": p in custom} for p, (name, _) in payments.PLANS.items()]
 
 
 class ArchiveIn(BaseModel):
@@ -145,6 +219,26 @@ def rename_category(slug: str, body: CategoryRename, actor: Account = Depends(re
     repo.audit(actor.id, "category.rename", "category", slug,
                {"from": [old.name, old.name_kk], "to": [body.name, body.name_kk]})
     return result
+
+
+@router.put("/categories/{slug}/attributes", response_model=Category)
+def put_attributes(slug: str, body: AttributesIn, actor: Account = Depends(require(Perm.categories_manage))):
+    return set_attributes(slug, body.attributes, actor)
+
+
+@router.delete("/categories/{slug}/attributes", response_model=Category)
+def reset_attributes(slug: str, actor: Account = Depends(require(Perm.categories_manage))):
+    return set_attributes(slug, None, actor)
+
+
+@router.get("/tariffs")
+def get_tariffs(_: Account = Depends(require(Perm.tariffs_manage))):
+    return tariffs()
+
+
+@router.put("/tariffs/{plan}")
+def put_tariff(plan: str, body: TariffIn, actor: Account = Depends(require(Perm.tariffs_manage))):
+    return set_tariff(plan, body.price, actor)
 
 
 @router.get("/analytics")

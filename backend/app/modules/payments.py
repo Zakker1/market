@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from ..core import notify
+from ..core import notify, repo
 from ..core.config import settings
 from ..core.db import AccountRow, PaymentEventRow, PaymentRow, SessionLocal, utcnow
 from ..core.models import Account
@@ -33,8 +33,15 @@ PLANS = {"day": ("Доступ на 24 часа", timedelta(hours=24)), "month":
          "shop_month": ("Подписка магазина на 30 дней", timedelta(days=30))}
 
 
-def price_of(plan: str) -> int:
+def default_price(plan: str) -> int:
     return {"day": settings.price_day, "month": settings.price_month, "shop_month": settings.price_shop_month}[plan]
+
+
+def price_of(plan: str) -> int:
+    """The admin's price from the panel (ADM-002) if one was set, else the one in settings.
+
+    A new price applies to payments created after the change; ones already created keep their amount."""
+    return repo.tariff_prices().get(plan, default_price(plan))
 
 
 def plans() -> list[dict]:
@@ -61,7 +68,7 @@ def access_until(account_id: str):
 
 def require_access(account: Account | None, what: str = "этой функции") -> None:
     if not has_access(account):
-        raise HTTPException(402, f"Нужен доступ к {what}: {settings.price_day} ₸ за 24 часа")
+        raise HTTPException(402, f"Нужен доступ к {what}: {price_of('day')} ₸ за 24 часа")
 
 
 # ---------- providers ----------
