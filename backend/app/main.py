@@ -109,9 +109,10 @@ SECURITY_HEADERS = {
 }
 # Templates use inline style="--h: ..." for card colours, hence 'unsafe-inline' for styles only; scripts stay 'self'.
 # Fonts are served from /static/fonts, so no third-party origin is allowed anywhere.
+# connect-src blob: lets the 3D loader decode the textures packed inside our own .glb files (it fetches a blob: URL).
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
        "font-src 'self'; img-src 'self' data: blob: {media}; "
-       "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'")
+       "connect-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'")
 
 
 app.middleware("http")(observability.middleware)

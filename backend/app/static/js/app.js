@@ -20,7 +20,7 @@
      never on a slow or metered connection or a very weak device (the CSS background stays there) */
   const hero3d = $("[data-hero3d]");
   if (hero3d && !slowNet && !weak && window.WebGLRenderingContext) {
-    const go = () => import("/static/js/hero3d.js?v=17").catch(() => {});
+    const go = () => import("/static/js/hero3d.js?v=18").catch(() => {});
     const idle = () => ("requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 600));
     if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true });
   }

@@ -3,24 +3,40 @@
    the old CSS background stays. With prefers-reduced-motion it drifts at a third of the speed. Sleeps when the hero is
    off screen or the tab is hidden, and uses a lighter mode on phones and weak devices. */
 import * as T from "/static/vendor/three/three.module.min.js";
+import { GLTFLoader } from "/static/vendor/three/addons/loaders/GLTFLoader.js";
 
 const hero = document.querySelector("[data-hero3d]");
 const host = hero && hero.querySelector(".hero__bg");
+/* Real textured goods (CC0 / CC-BY models from Poly Haven and Khronos, compressed to ~5.7 MB in
+   static/models/hero, credits in static/models/hero/CREDITS.txt). Each one falls back to its simple drawn
+   stand-in when it fails to load; phones and weak devices never download them and keep the drawn goods. */
+const REAL = { camera_01: "phone", materialsvariantsshoe: "tshirt", classic_laptop: "laptop", boombox: "headphones",
+  gamepad: "gamepad", digital_wrist_watch: "phone", sheenchair: "chair", vintage_electric_kettle: "kettle",
+  gaming_console: "laptop", ukulele_01: "bicycle", glamvelvetsofa: "chair", binoculars: "headphones" };
+const GLB = {};
+const liteDevice = () => innerWidth < 820 || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+function loadReal() {
+  if (liteDevice()) return Promise.resolve();
+  const L = new GLTFLoader();
+  const one = (id) => L.loadAsync(`/static/models/hero/${id}.glb?v=1`).then((g) => { GLB[id] = g.scene; }, () => {});
+  const timeout = new Promise((ok) => setTimeout(ok, 12000)); // a stuck download must not hold the scene back
+  return Promise.race([Promise.all(Object.keys(REAL).map(one)), timeout]);
+}
 if (host) {
-  try { start(); } catch (e) { console.warn("hero3d off:", e); }
+  loadReal().then(() => { try { start(); } catch (e) { console.warn("hero3d off:", e); } });
 }
 
 function start() {
 const V = (x, y, z) => new T.Vector3(x, y, z), LOOP = 20, TAU = Math.PI * 2;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const lite = innerWidth < 820 || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+const lite = liteDevice();
 const cv = document.createElement("canvas");
 cv.className = "hero__gl";
 cv.setAttribute("aria-hidden", "true");
 const R = new T.WebGLRenderer({ canvas: cv, antialias: !lite, alpha: true, powerPreference: "low-power" });
 host.appendChild(cv);
 R.setClearColor(0, 0); R.outputColorSpace = T.SRGBColorSpace; R.toneMapping = T.ACESFilmicToneMapping;
-R.toneMappingExposure = 1.05;
+R.toneMappingExposure = Object.keys(GLB).length ? 1.2 : 1.05;
 R.shadowMap.enabled = !lite; R.shadowMap.type = T.VSMShadowMap;
 R.shadowMap.autoUpdate = false; // the shadow pass is redrawn on a schedule the quality governor sets (see loop)
 /* quality the governor can lower step by step on a slow GPU: pixel ratio, shadow refresh, frame rate */
@@ -140,7 +156,13 @@ const BUILD={
   g.rotation.set(.18,-.4,0);return g}
 };
 /* normalise each item to ~2 units */
-function make(type){const inner=BUILD[type]();const box=new T.Box3().setFromObject(inner),sz=box.getSize(V()),c=box.getCenter(V());inner.position.sub(c);const k=2/Math.max(sz.x,sz.y,sz.z*1.2);const outer=new T.Group(),mid=new T.Group();mid.scale.setScalar(k);mid.add(inner);outer.add(mid);
+function make(type){const real=GLB[type]&&GLB[type].clone(true);const inner=real||BUILD[REAL[type]||type]();
+ if(real)real.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;const m=o.material;if('envMapIntensity' in m)m.envMapIntensity=1.6;
+  // a map that asks for a second UV set the compressed mesh no longer has would break the shader: read the first set
+  for(const k in m){const t=m[k];if(t&&t.isTexture&&t.channel>0&&!o.geometry.attributes['uv'+t.channel])t.channel=0}});
+ const box=new T.Box3().setFromObject(inner),sz=box.getSize(V()),c=box.getCenter(V());inner.position.sub(c);
+ // flat or thin goods (a watch, a ukulele) are sized by their two larger sides, not only the longest one
+ const d3=[sz.x,sz.y,sz.z].sort((a,b)=>a-b);const k=real?2/(.6*d3[2]+.4*d3[1]):2/Math.max(sz.x,sz.y,sz.z*1.2);const outer=new T.Group(),mid=new T.Group();mid.scale.setScalar(k);mid.add(inner);outer.add(mid);
  const mats=[];outer.traverse(o=>{if(o.isMesh){o.material=o.material.clone();mats.push(o.material)}});outer.userData.mats=mats;
  const halo=new T.Sprite(new T.SpriteMaterial({map:HALO,color:haloCol[(haloN++)%2],transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));
  halo.scale.set(3.4,3.4,1);halo.position.z=-.9;halo.renderOrder=-2;outer.add(halo);outer.userData.halo=halo;
@@ -149,8 +171,9 @@ let haloN=0;
 
 /* slots: 3 per side, each swaps between two goods twice per 20 s loop */
 const SL=[
- {a:'phone',b:'tshirt',nx:-.76,ny:.6,z:.1,o:0},{a:'laptop',b:'bicycle',nx:-.84,ny:0,z:1.1,o:6.6},{a:'headphones',b:'gamepad',nx:-.75,ny:-.62,z:.5,o:13.3},
- {a:'headphones',b:'chair',nx:.77,ny:.6,z:.6,o:3.3},{a:'phone',b:'kettle',nx:.85,ny:.02,z:.2,o:10},{a:'laptop',b:'bicycle',nx:.76,ny:-.62,z:1,o:16.6}];
+ {a:'camera_01',b:'materialsvariantsshoe',nx:-.76,ny:.6,z:.1,o:0},{a:'classic_laptop',b:'boombox',nx:-.84,ny:0,z:1.1,o:6.6},{a:'gamepad',b:'digital_wrist_watch',nx:-.75,ny:-.62,z:.5,o:13.3},
+ {a:'sheenchair',b:'vintage_electric_kettle',nx:.77,ny:.6,z:.6,o:3.3},{a:'gaming_console',b:'ukulele_01',nx:.85,ny:.02,z:.2,o:10},{a:'glamvelvetsofa',b:'binoculars',nx:.76,ny:-.62,z:1,o:16.6}];
+const realGoods=Object.keys(GLB).length>0;
 SL.forEach((s,i)=>{s.A=make(s.a);s.B=make(s.b);s.i=i});
 let portrait=false,base=1;
 function halfAt(z){const h=Math.tan(cam.fov*Math.PI/360)*(cam.position.z-z);return [h*cam.aspect,h]}
@@ -160,13 +183,13 @@ function place(s,t){const ph=TAU*t/LOOP,[hw,hh]=halfAt(s.z);let nx=s.nx,ny=s.ny;
  // Upright phones and tablets: the copy fills the whole width, any good would sit on the text or be a sliver
  // under the header, so there only the ornament ribbons and the sparkles move.
  if(portrait){s.A.visible=s.B.visible=false;return}
- if(!portrait)nx=Math.sign(nx)*.94;
+ if(!portrait)nx=realGoods?(nx<0?-.91:.86):Math.sign(nx)*.94; // real goods sit a little inward so the edge cuts less of them
  const x=nx*hw+(portrait?.42*Math.sin(ph+s.i*1.7):Math.sign(nx)*(.22+.22*Math.sin(ph+s.i*1.7))),y=ny*hh+(portrait?.12:1)*(.5*Math.sin(2*ph+s.i*2.3)+.18*Math.sin(3*ph+s.i));
  const u=(((t+s.o)%LOOP)+LOOP)%LOOP/LOOP,w=.11;
  for(const [obj,st,en,dir] of [[s.A,0,.5,1],[s.B,.5,1,-1]]){
   const p=presence(u,st,en,w);
   obj.visible=p>.003;if(!obj.visible)continue;const e=sm(p);
-  obj.position.set(x,y-(1-e)*.5,s.z);obj.scale.setScalar(base*(.55+.45*e));
+  obj.position.set(x,y-(1-e)*.5,s.z);obj.scale.setScalar((realGoods?.78:1)*base*(.55+.45*e));
   obj.rotation.set(.22*Math.sin(ph+s.i),ph*dir+.5*Math.sin(ph+s.i*.9)+(1-e)*1.4,.1*Math.sin(2*ph+s.i));
   for(const m of obj.userData.mats){m.transparent=e<.999;m.opacity=e}
   obj.userData.halo.material.opacity=.32*e*(.85+.15*Math.sin(2*ph+s.i))}}

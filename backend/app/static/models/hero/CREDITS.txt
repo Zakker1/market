@@ -1,0 +1,11 @@
+3D goods in the home page background (compressed with glTF-Transform: textures 512 px WebP, quantized meshes).
+
+Poly Haven (https://polyhaven.com), CC0 1.0, no attribution required:
+  camera_01, classic_laptop, boombox, gamepad, digital_wrist_watch, vintage_electric_kettle,
+  gaming_console, ukulele_01, binoculars
+
+Khronos glTF Sample Assets (https://github.com/KhronosGroup/glTF-Sample-Assets):
+  sheenchair.glb             "Sheen Chair", Wayfair LLC, CC0 1.0
+  materialsvariantsshoe.glb  "Materials Variants Shoe", Shopify Inc., CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  glamvelvetsofa.glb         "Glam Velvet Sofa", Wayfair LLC, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: resized textures, simplified and quantized geometry.
