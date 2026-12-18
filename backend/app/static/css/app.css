@@ -1590,3 +1590,13 @@ main > .wrap > .section__head:first-child { margin-top: 24px; }
   .picker__region select, .region select { font-size: 16px; }
 }
 @media (max-width: 819px), (pointer: coarse) { .crumbs { align-items: center; } .crumbs--pad { padding: 6px 0; } }
+
+/* Listing video and «Заполнить по фото» (18.12.2026) */
+.detail__video { margin: 12px 0 0; display: grid; gap: 6px; }
+.detail__video video { width: 100%; max-height: 70vh; border-radius: 16px; background: #000; }
+.detail__video figcaption { display: flex; align-items: center; gap: 6px; }
+.owner__video { margin-top: 12px; }
+.owner__video input[type="file"] { min-height: 44px; }
+.describe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: -4px 0 4px; }
+.describe .btn { min-height: 44px; }
+.describe .btn[disabled] { opacity: .6; cursor: progress; }

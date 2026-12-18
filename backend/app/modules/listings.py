@@ -12,8 +12,10 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from ..core import describe as describe_mod
 from ..core import geo, legal, media, photohash, repo
 from ..core.config import settings
 from ..core.models import (
@@ -29,6 +31,7 @@ from ..core.models import (
     PricePoint,
     SellerType,
 )
+from ..core.ratelimit import RateLimiter
 from ..core.rbac import Perm, can
 from . import moderation
 from .auth import current_account
@@ -524,3 +527,70 @@ def delete_photo(listing_id: str, photo_id: int, account: Account = Depends(curr
     for key in keys:
         media.storage.delete(key)
     return repo.listing_by_id(listing_id)
+
+
+# ---------- video: one short clip per listing ----------
+
+async def read_video(upload: UploadFile) -> bytes:
+    limit = settings.max_video_mb * 1024 * 1024
+    data = await upload.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(400, f"Видео больше {settings.max_video_mb} МБ")
+    return data
+
+
+VIDEO_REVIEW = "Новое видео: посмотреть модератору"
+
+
+def attach_video(listing: Listing, data: bytes, actor_id: str | None = None) -> Listing:
+    """Shared by the API and the web form. A new clip replaces the old one."""
+    try:
+        key = media.save_video(listing.id, data)
+    except media.PhotoError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    old = repo.set_video(listing.id, key, actor_id)
+    if old:
+        media.storage.delete(old)
+    # A video cannot be checked automatically like a photo: a moderator looks, the listing stays visible
+    if not any(VIDEO_REVIEW in c.reasons for c in repo.cases(listing_id=listing.id, kind="auto", status="open")):
+        repo.open_case(listing.id, "auto", [VIDEO_REVIEW])
+    return repo.listing_by_id(listing.id)
+
+
+def detach_video(listing: Listing, actor_id: str | None = None) -> Listing:
+    old = repo.set_video(listing.id, None, actor_id)
+    if old:
+        media.storage.delete(old)
+    return repo.listing_by_id(listing.id)
+
+
+@router.post("/{listing_id}/video", response_model=Listing, status_code=201)
+async def upload_video(listing_id: str, file: UploadFile = File(...), account: Account = Depends(current_account)):
+    """Видео до max_video_sec секунд (MP4, MOV или WebM); геометка из файла стирается."""
+    listing, data = owned(listing_id, account), await read_video(file)
+    return await run_in_threadpool(attach_video, listing, data, account.id)  # ffmpeg takes seconds
+
+
+@router.delete("/{listing_id}/video", response_model=Listing)
+def delete_video(listing_id: str, account: Account = Depends(current_account)):
+    return detach_video(owned(listing_id, account), account.id)
+
+
+# ---------- «Описание по фото» ----------
+
+describe_limiter = RateLimiter(30, 3600)  # per account: the vision model costs money, the local draft CPU
+
+
+def describe(data: bytes, account: Account) -> describe_mod.Draft:
+    describe_limiter.hit(account.id)
+    try:
+        return describe_mod.draft_from_photo(data)
+    except media.PhotoError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.post("/describe-photo", response_model=describe_mod.Draft)
+async def describe_photo(file: UploadFile = File(...), account: Account = Depends(current_account)):
+    """Черновик заголовка, категории и описания по первому фото. Ничего не публикует."""
+    data = await read_limited(file)
+    return await run_in_threadpool(describe, data, account)  # the vision call waits on the network
