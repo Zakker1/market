@@ -26,7 +26,9 @@
   (`SAUDA_REVIEW_PHONE/CODE`), публичная страница `/account-deletion` (ru, kk). iOS только для iPhone.
 - Проблема: glitchtip.com закрыт сетевыми правилами облака, установку взяли из репозитория на gitlab.com
   (compose.yml и bin/run-all-in-one.sh: один процесс без Valkey, `VALKEY_URL=""`).
-- Проверено один раз в конце: pytest (все тесты), ruff, flutter analyze и test, `docker compose config`,
+- CI на PostgreSQL падал и на master: поиск в каталоге с байтом NUL (`\x00`) ронял запись в журнал поисков
+  (PostgreSQL не хранит NUL в тексте), страница отдавала 500. `analytics.log_search` теперь вырезает NUL.
+- Проверено один раз в конце: pytest (все тесты, SQLite и PostgreSQL), ruff, flutter analyze и test, `docker compose config`,
   `caddy validate`, лимиты текстов магазинов. Казахские тексты вычитать носителю языка.
 
 ## 18.12.2026 — HTML-презентация «Sauda: что уже сделано»
