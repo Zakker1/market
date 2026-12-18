@@ -41,7 +41,7 @@ def _pct(a: int, b: int) -> float | None:
 def log_search(q: str, results: int, source: str = "catalog") -> int | None:
     from . import nlp
 
-    text = nlp.normalize(q)[:80]
+    text = nlp.normalize(q.replace("\x00", ""))[:80]  # PostgreSQL text cannot hold NUL bytes
     if not text:
         return None
     with SessionLocal.begin() as s:
