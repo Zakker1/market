@@ -1,4 +1,4 @@
-"""Launch prep (ADR-0013): production start-up check, error reports with masked personal data, store review login."""
+"""Launch prep (ADR-0014): production start-up check, error reports with masked personal data, store review login."""
 import pytest
 
 from app.core import errors, prodcheck

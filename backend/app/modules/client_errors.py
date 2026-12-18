@@ -1,4 +1,4 @@
-"""Error reports from the website and the mobile app (launch prep, ADR-0013).
+"""Error reports from the website and the mobile app (launch prep, ADR-0014).
 
 Clients never hold a Sentry key: they post here, the server masks personal data and forwards the report to
 GlitchTip/Sentry (core/errors.py). Anonymous on purpose (an error may happen before sign-in), so it is small
