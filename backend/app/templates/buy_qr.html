@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon, thumb with context %}
+{% block title %}{{ _("Оплата") }} · {{ listing.title }} · {{ app_name }}{% endblock %}
+{% block body_class %}page-order{% endblock %}
+{% block content %}
+<div class="wrap wrap--narrow">
+  {% if request.query_params.get("err") %}<div class="toast toast--err reveal">{{ request.query_params.get("err") }}</div>{% endif %}
+  <section class="panel buyqr">
+    <div class="buyqr__item">{{ thumb(listing) }}<div><h1>{{ listing.title }}</h1><p class="muted">{{ listing.seller_name }} · {{ listing.city|t }}</p></div></div>
+    <p class="buyqr__sum">{{ listing.price|money }}</p>
+    {% if not valid %}
+    <p class="notice">{{ _("QR устарел или повреждён. Попросите продавца показать его ещё раз.") }}</p>
+    {% elif not available %}
+    <p class="notice">{{ _("Товар уже зарезервирован или продан.") }}</p>
+    {% else %}
+    <form method="post" action="/buy/{{ listing.id }}">
+      <input type="hidden" name="qr" value="{{ qr }}">
+      <button class="btn btn--accent btn--lg btn--block">{{ icon("check") }} {{ _("Оплатить") }} {{ listing.price|money }}</button>
+    </form>
+    <p class="muted small">{{ icon("shield") }} {{ _("Вы рядом с продавцом: после оплаты сделка сразу завершится, продавец получит уведомление.") }}</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

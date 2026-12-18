@@ -1,0 +1,560 @@
+"""Safe deal: buying goods through Sauda in one tap, Kaspi-style.
+
+Three ways to start a purchase, all ending on the same order page:
+- «Купить» on the listing: one tap creates the order and opens the checkout;
+- QR: the seller shows the listing's QR, the buyer scans it with the phone camera and pays on the page it opens;
+- SMS invoice: the seller types the buyer's number, the buyer gets an SMS with a link and pays in one tap.
+
+Handed over in person (QR, or a meeting): the deal ends as soon as the payment is confirmed.
+Sent by delivery: the money waits. The seller presses «Отправлено», the buyer gets a 6-digit code by SMS and
+in the app, and enters it when the parcel arrives. Only then the money goes to the seller. With no code and no
+complaint, the deal closes by itself AUTO_RELEASE after shipping.
+
+Every step notifies both sides (kind "order"). Payments go through payments.Provider: the test cashier until the
+Kaspi Pay contract is signed.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import secrets
+from datetime import datetime, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import func, or_, select
+
+from ..core import channels, notify, repo
+from ..core.config import settings
+from ..core.db import AccountRow, DealRow, OrderRow, SessionLocal, utcnow
+from ..core.models import Account, Direction, ListingStatus
+from . import payments as pay
+from .auth import current_account, normalize_phone
+
+router = APIRouter(prefix="/orders", tags=["orders"])
+
+PAY_TIME = timedelta(minutes=30)  # an unpaid order expires; an SMS invoice waits longer
+INVOICE_TIME = timedelta(hours=24)
+AUTO_RELEASE = timedelta(days=14)
+CODE_TRIES = 5
+INVOICES_PER_DAY = 20
+STATUS_NAMES = {"awaiting": "Ждёт оплаты", "paid": "Оплачено", "shipped": "Отправлено", "completed": "Завершено",
+                "cancelled": "Отменено", "disputed": "Есть проблема"}
+
+
+# ---------- model ----------
+
+class OrderOut(BaseModel):
+    id: str
+    listing_id: str
+    title: str
+    amount: int
+    method: str
+    mode: str
+    status: str
+    status_name: str
+    role: str  # buyer | seller
+    seller_id: str
+    buyer_id: str | None = None
+    buyer_phone: str = ""  # masked
+    tracking: str = ""
+    note: str = ""
+    created_at: datetime
+    paid_at: datetime | None = None
+    shipped_at: datetime | None = None
+    completed_at: datetime | None = None
+    checkout_url: str = ""
+    payment_id: str | None = None
+    actions: list[str] = Field(default_factory=list)  # what this person can press now
+
+
+def _mask(phone: str) -> str:
+    return f"{phone[:5]} ••• •• {phone[-2:]}" if len(phone) > 8 else phone
+
+
+def _expired(r: OrderRow) -> bool:
+    return r.status == "awaiting" and utcnow() - r.created_at > (INVOICE_TIME if r.method == "sms" else PAY_TIME)
+
+
+def _actions(r: OrderRow, role: str) -> list[str]:
+    if r.status == "awaiting":
+        return ["pay", "cancel"] if role == "buyer" else ["cancel"]
+    if r.status == "paid":
+        if role == "seller":
+            return ["ship", "cancel"]
+        return ["dispute"]
+    if r.status == "shipped":
+        return ["receive", "resend", "dispute"] if role == "buyer" else []
+    return []
+
+
+def _out(r: OrderRow, account_id: str) -> OrderOut:
+    role = "seller" if r.seller_id == account_id else "buyer"
+    status = "cancelled" if _expired(r) else r.status
+    return OrderOut(id=r.id, listing_id=r.listing_id, title=r.title, amount=r.amount, method=r.method, mode=r.mode,
+                    status=status, status_name=STATUS_NAMES[status], role=role, seller_id=r.seller_id,
+                    buyer_id=r.buyer_id, buyer_phone=_mask(r.buyer_phone), tracking=r.tracking, note=r.note,
+                    created_at=r.created_at, paid_at=r.paid_at, shipped_at=r.shipped_at, completed_at=r.completed_at,
+                    payment_id=r.payment_id, actions=[] if status == "cancelled" else _actions(r, role))
+
+
+def _code_hash(order_id: str, code: str) -> str:
+    return hashlib.sha256(f"{order_id}:{code}".encode()).hexdigest()
+
+
+def _can_see(r: OrderRow, account: Account) -> bool:
+    if account.id in (r.seller_id, r.buyer_id):
+        return True
+    return r.buyer_id is None and r.buyer_phone == account.phone  # an SMS invoice to this number
+
+
+def _load(s, order_id: str, account: Account, lock: bool = False) -> OrderRow:
+    r = s.get(OrderRow, order_id, with_for_update=lock)
+    if r is None or not _can_see(r, account):
+        raise HTTPException(404, "Заказ не найден")
+    return r
+
+
+def _money(v: int) -> str:
+    return f"{v:,}".replace(",", " ") + " ₸"
+
+
+def _tell(account_id: str | None, title: str, body: str, order_id: str) -> None:
+    if account_id:
+        notify.notify(account_id, "order", title, body, f"/order/{order_id}")
+
+
+# ---------- QR ----------
+
+def qr_token(listing) -> str:
+    """The listing's QR signature: tied to its id and price, so a new price needs a new QR."""
+    msg = f"qr:{listing.id}:{int(listing.price)}".encode()
+    return hmac.new(settings.payment_webhook_secret.encode(), msg, hashlib.sha256).hexdigest()[:16]
+
+
+def qr_url(listing) -> str:
+    return f"{settings.public_url.rstrip('/')}/buy/{listing.id}?qr={qr_token(listing)}"
+
+
+def qr_svg(data: str) -> str:
+    import segno
+
+    return segno.make(data, error="m").svg_inline(scale=8, border=2, dark="#111", light="#fff")
+
+
+# ---------- creating ----------
+
+def _buyable(listing_id: str):
+    listing = repo.listing_by_id(listing_id)
+    if listing is None:
+        raise HTTPException(404, "Объявление не найдено")
+    if listing.direction != Direction.sale or listing.items:
+        raise HTTPException(409, "Это объявление нельзя оплатить через Sauda")
+    if listing.status != ListingStatus.active:
+        raise HTTPException(409, "Товар уже зарезервирован или продан")
+    amount = int(listing.price)
+    if amount <= 0:
+        raise HTTPException(409, "У объявления нет цены, договоритесь с продавцом в чате")
+    if not listing.owner_id:
+        raise HTTPException(409, "Это объявление нельзя оплатить через Sauda")
+    return listing, amount
+
+
+def _new_order(listing, amount: int, method: str, mode: str, buyer_id: str | None, phone: str = "") -> OrderRow:
+    return OrderRow(id=secrets.token_hex(6), listing_id=listing.id, seller_id=listing.owner_id, buyer_id=buyer_id,
+                    buyer_phone=phone, title=listing.title[:160], amount=amount, method=method, mode=mode)
+
+
+def buy(account: Account, listing_id: str, method: str = "button", qr: str = "", remote: bool | None = None) -> OrderOut:
+    """«Купить» or a scanned QR: create the order (or reuse the buyer's unpaid one) and return its checkout."""
+    listing, amount = _buyable(listing_id)
+    if listing.owner_id == account.id:
+        raise HTTPException(409, "Это ваше объявление")
+    if method == "qr":
+        if not hmac.compare_digest(qr, qr_token(listing)):
+            raise HTTPException(409, "QR устарел: попросите продавца показать его ещё раз")
+        mode = "meet"  # the seller is right there
+    else:
+        mode = "remote" if (listing.delivery if remote is None else remote) else "meet"
+    with SessionLocal.begin() as s:
+        r = s.scalar(select(OrderRow).where(OrderRow.listing_id == listing.id, OrderRow.buyer_id == account.id,
+                                            OrderRow.status == "awaiting").order_by(OrderRow.created_at.desc()))
+        if r is not None and _expired(r):
+            r.status = "cancelled"
+            r = None
+        if r is None:
+            r = _new_order(listing, amount, method, mode, account.id, account.phone)
+            s.add(r)
+        else:
+            r.method, r.mode, r.amount = method, mode, amount
+        s.flush()
+        order_id = r.id
+    return _checkout(order_id, account)
+
+
+def _checkout(order_id: str, account: Account) -> OrderOut:
+    with SessionLocal.begin() as s:
+        r = _load(s, order_id, account, lock=True)
+        if _expired(r):
+            r.status = "cancelled"
+            raise HTTPException(409, "Время на оплату вышло")
+        if r.status != "awaiting":
+            raise HTTPException(409, "Заказ уже оплачен или отменён")
+        if r.seller_id == account.id:
+            raise HTTPException(409, "Это ваше объявление")
+        if r.buyer_id is None:  # the person the SMS invoice was sent to opened it
+            r.buyer_id = account.id
+        amount = r.amount
+    p = pay.create_for_order(account.id, order_id, amount)
+    with SessionLocal.begin() as s:
+        r = s.get(OrderRow, order_id)
+        r.payment_id = p.id
+        out = _out(r, account.id)
+    out.checkout_url = p.checkout_url
+    return out
+
+
+def invoice(seller: Account, listing_id: str, phone: str, remote: bool | None = None) -> OrderOut:
+    """Remote payment, as in Kaspi: the seller types the buyer's number, the buyer gets an SMS with a link."""
+    listing, amount = _buyable(listing_id)
+    if listing.owner_id != seller.id:
+        raise HTTPException(404, "Объявление не найдено")
+    phone = normalize_phone(phone)
+    if len(phone) != 12 or not phone.startswith("+7"):
+        raise HTTPException(422, "Введите номер в формате +7 7XX XXX XX XX")
+    if phone == seller.phone:
+        raise HTTPException(409, "Это ваш номер")
+    since = utcnow() - timedelta(days=1)
+    with SessionLocal.begin() as s:
+        sent = s.scalar(select(func.count()).select_from(OrderRow).where(
+            OrderRow.seller_id == seller.id, OrderRow.method == "sms", OrderRow.created_at >= since)) or 0
+        if sent >= INVOICES_PER_DAY:
+            raise HTTPException(429, "Слишком много счетов за сутки")
+        buyer = s.scalar(select(AccountRow.id).where(AccountRow.phone == phone))
+        mode = "remote" if (listing.delivery if remote is None else remote) else "meet"
+        r = _new_order(listing, amount, "sms", mode, buyer, phone)
+        s.add(r)
+        s.flush()
+        out = _out(r, seller.id)
+    link = f"{settings.public_url.rstrip('/')}/order/{out.id}"
+    channels.sms.send(phone, f"{settings.app_name}: счёт {_money(amount)} за «{listing.title[:40]}». Оплатить: {link}")
+    _tell(buyer, "Вам выставлен счёт", f"«{listing.title}», {_money(amount)}. Оплата в одно нажатие", out.id)
+    _tell(seller.id, "Счёт отправлен", f"SMS на {_mask(phone)}: «{listing.title}», {_money(amount)}", out.id)
+    return out
+
+
+# ---------- steps ----------
+
+def on_paid(order_id: str) -> None:
+    """Called by payments.confirm once the provider confirmed the money."""
+    with SessionLocal.begin() as s:
+        r = s.get(OrderRow, order_id, with_for_update=True)
+        if r is None or r.status != "awaiting":
+            return
+        now = utcnow()
+        r.status, r.paid_at = "paid", now
+        meet_qr = r.method == "qr"
+        if meet_qr:  # paid face to face: the buyer holds the item, the deal is done
+            r.status, r.completed_at = "completed", now
+        listing_id, seller, buyer, title, amount = r.listing_id, r.seller_id, r.buyer_id, r.title, r.amount
+        mode = r.mode
+    listing = repo.listing_by_id(listing_id)
+    if listing and listing.status == ListingStatus.active and listing.quantity <= 1:
+        # held for the buyer until the deal ends; not the usual 72-hour reserve
+        repo.update_listing(listing.id, seller, "status", {"status": ListingStatus.reserved,
+                                                           "reserved_until": utcnow() + AUTO_RELEASE * 2,
+                                                           "reserve_extended": True},
+                            {"from": "active", "to": "reserved", "order": order_id})
+    if meet_qr:
+        _finish(order_id, listing_id, seller, buyer)
+        _tell(seller, "Оплата получена", f"«{title}», {_money(amount)}. Можно отдавать товар", order_id)
+        _tell(buyer, "Оплата прошла", f"«{title}», {_money(amount)}. Оставьте отзыв продавцу", order_id)
+        return
+    if mode == "remote":
+        _tell(seller, "Заказ оплачен, отправьте товар",
+              f"«{title}», {_money(amount)}. После отправки нажмите «Отправлено»", order_id)
+        _tell(buyer, "Оплата прошла",
+              f"«{title}», {_money(amount)}. Деньги дойдут продавцу, когда вы подтвердите получение", order_id)
+    else:
+        _tell(seller, "Заказ оплачен", f"«{title}», {_money(amount)}. При встрече нажмите «Передал товар»",
+              order_id)
+        _tell(buyer, "Оплата прошла", f"«{title}», {_money(amount)}. При встрече продавец передаст товар, "
+                                      "а вы получите код подтверждения", order_id)
+
+
+def _send_code(order_id: str) -> None:
+    code = f"{secrets.randbelow(10**6):06d}"
+    with SessionLocal.begin() as s:
+        r = s.get(OrderRow, order_id, with_for_update=True)
+        r.code_hash, r.code_tries = _code_hash(order_id, code), 0
+        buyer, title, remote = r.buyer_id, r.title, r.mode == "remote"
+        phone = s.get(AccountRow, buyer).phone if buyer else r.buyer_phone
+    channels.sms.send(phone, f"{settings.app_name}: код получения «{title[:40]}»: {code}. Введите его, когда "
+                             "товар будет у вас. Не сообщайте код до получения.")
+    _tell(buyer, "Товар отправлен" if remote else "Продавец передаёт товар",
+          f"«{title}». Код получения: {code}. Введите его, когда товар будет у вас", order_id)
+
+
+def ship(seller: Account, order_id: str, tracking: str = "") -> OrderOut:
+    with SessionLocal.begin() as s:
+        r = _load(s, order_id, seller, lock=True)
+        if r.seller_id != seller.id:
+            raise HTTPException(403, "Отправку отмечает продавец")
+        if r.status != "paid":
+            raise HTTPException(409, "Отправить можно оплаченный заказ")
+        r.status, r.shipped_at, r.tracking = "shipped", utcnow(), tracking.strip()[:60]
+        title = r.title
+    _send_code(order_id)
+    _tell(seller.id, "Отмечено: отправлено", f"«{title}». Деньги придут, когда покупатель введёт код", order_id)
+    return get(order_id, seller)
+
+
+def receive(buyer: Account, order_id: str, code: str) -> OrderOut:
+    with SessionLocal.begin() as s:
+        r = _load(s, order_id, buyer, lock=True)
+        if r.buyer_id != buyer.id:
+            raise HTTPException(403, "Получение подтверждает покупатель")
+        if r.status != "shipped":
+            raise HTTPException(409, "Товар ещё не отправлен")
+        if r.code_tries >= CODE_TRIES:
+            raise HTTPException(429, "Слишком много попыток. Запросите новый код")
+        if not hmac.compare_digest(r.code_hash, _code_hash(order_id, "".join(ch for ch in code if ch.isdigit()))):
+            r.code_tries += 1
+            left = CODE_TRIES - r.code_tries
+            # the failed try must be saved, so the error is raised after the commit
+            wrong = f"Неверный код, осталось попыток: {left}"
+        else:
+            wrong = ""
+            r.status, r.completed_at, r.code_hash = "completed", utcnow(), ""
+        listing_id, seller, title, amount = r.listing_id, r.seller_id, r.title, r.amount
+    if wrong:
+        raise HTTPException(422, wrong)
+    _finish(order_id, listing_id, seller, buyer.id)
+    _tell(seller, "Покупатель получил товар", f"«{title}». {_money(amount)} переведены вам", order_id)
+    _tell(buyer.id, "Сделка завершена", f"«{title}». Оставьте отзыв продавцу", order_id)
+    return get(order_id, buyer)
+
+
+def resend(buyer: Account, order_id: str) -> OrderOut:
+    with SessionLocal() as s:
+        r = _load(s, order_id, buyer)
+        if r.buyer_id != buyer.id or r.status != "shipped":
+            raise HTTPException(409, "Новый код можно получить после отправки товара")
+    _send_code(order_id)
+    return get(order_id, buyer)
+
+
+def _finish(order_id: str, listing_id: str, seller: str, buyer: str | None) -> None:
+    """The deal is done: the listing is sold and the buyer may leave a review (DealRow, PROF-003)."""
+    from .listings import change_status
+
+    listing = repo.listing_by_id(listing_id)
+    if listing and listing.quantity <= 1 and listing.status in (ListingStatus.active, ListingStatus.reserved):
+        try:
+            change_status(listing, ListingStatus.sold, seller)
+        except HTTPException:
+            pass
+    if buyer:
+        with SessionLocal.begin() as s:
+            if s.scalar(select(DealRow.id).where(DealRow.listing_id == listing_id, DealRow.buyer_id == buyer)) is None:
+                s.add(DealRow(listing_id=listing_id, seller_id=seller, buyer_id=buyer))
+
+
+def cancel(account: Account, order_id: str) -> OrderOut:
+    """Before payment: either side. After payment and before shipping: the seller (the money goes back)."""
+    with SessionLocal.begin() as s:
+        r = _load(s, order_id, account, lock=True)
+        role = "seller" if r.seller_id == account.id else "buyer"
+        if r.status == "awaiting" or _expired(r):
+            refund_id = None
+        elif r.status == "paid" and role == "seller":
+            refund_id = r.payment_id
+        else:
+            raise HTTPException(409, "Этот заказ уже нельзя отменить. Если что-то не так, нажмите «Проблема»")
+        was_paid = r.status == "paid"
+        r.status = "cancelled"
+        listing_id, seller, buyer, title = r.listing_id, r.seller_id, r.buyer_id, r.title
+    if refund_id:
+        pay.refund(refund_id, f"cancelled by {role}")
+    if was_paid:
+        listing = repo.listing_by_id(listing_id)
+        if listing and listing.status == ListingStatus.reserved:
+            from .listings import change_status
+
+            change_status(listing, ListingStatus.active, seller)
+        _tell(buyer, "Продавец отменил заказ", f"«{title}». Деньги вернутся на ваш счёт", order_id)
+        _tell(seller, "Заказ отменён", f"«{title}». Деньги возвращены покупателю", order_id)
+    else:
+        other = buyer if role == "seller" else seller
+        _tell(other, "Заказ отменён", f"«{title}»", order_id)
+    return get(order_id, account)
+
+
+def dispute(buyer: Account, order_id: str, text: str) -> OrderOut:
+    with SessionLocal.begin() as s:
+        r = _load(s, order_id, buyer, lock=True)
+        if r.buyer_id != buyer.id or r.status not in ("paid", "shipped"):
+            raise HTTPException(409, "Сообщить о проблеме можно по оплаченному заказу")
+        r.status, r.note = "disputed", text.strip()[:300]
+        seller, title = r.seller_id, r.title
+    repo.audit(buyer.id, "order.dispute", "order", order_id, {"text": text[:300]})
+    _tell(seller, "Покупатель сообщил о проблеме", f"«{title}». Деньги ждут, пока поддержка разберётся", order_id)
+    _tell(buyer.id, "Мы разберёмся", f"«{title}». Деньги не уйдут продавцу, пока поддержка не ответит", order_id)
+    return get(order_id, buyer)
+
+
+def auto_release() -> int:
+    """Background pass: a shipped order with no code and no complaint closes itself after AUTO_RELEASE."""
+    cutoff = utcnow() - AUTO_RELEASE
+    with SessionLocal() as s:
+        due = s.scalars(select(OrderRow.id).where(OrderRow.status == "shipped", OrderRow.shipped_at <= cutoff)).all()
+    for oid in due:
+        with SessionLocal.begin() as s:
+            r = s.get(OrderRow, oid, with_for_update=True)
+            if r.status != "shipped":
+                continue
+            r.status, r.completed_at = "completed", utcnow()
+            args = (r.listing_id, r.seller_id, r.buyer_id, r.title, r.amount)
+        _finish(oid, *args[:3])
+        _tell(args[1], "Сделка закрыта автоматически", f"«{args[3]}». {_money(args[4])} переведены вам", oid)
+        _tell(args[2], "Сделка закрыта автоматически", f"«{args[3]}»: прошло 14 дней после отправки", oid)
+    return len(due)
+
+
+# ---------- reading ----------
+
+def get(order_id: str, account: Account) -> OrderOut:
+    with SessionLocal() as s:
+        r = _load(s, order_id, account)
+        out = _out(r, account.id)
+    if "pay" in out.actions and out.payment_id:
+        with SessionLocal() as s:
+            from ..core.db import PaymentRow
+
+            p = s.get(PaymentRow, out.payment_id)
+            if p is not None and p.status == "pending":
+                out.checkout_url = pay.provider().checkout_url(p)
+    return out
+
+
+def mine(account: Account) -> list[OrderOut]:
+    with SessionLocal() as s:
+        rows = s.scalars(select(OrderRow).where(or_(
+            OrderRow.seller_id == account.id, OrderRow.buyer_id == account.id,
+            (OrderRow.buyer_id.is_(None)) & (OrderRow.buyer_phone == account.phone)))
+            .order_by(OrderRow.created_at.desc()).limit(100)).all()
+        return [_out(r, account.id) for r in rows]
+
+
+def latest_paid(listing_id: str, seller: Account, since: datetime) -> OrderOut | None:
+    """For the seller's QR screen: the order paid on this listing after the QR was opened."""
+    with SessionLocal() as s:
+        r = s.scalar(select(OrderRow).where(OrderRow.listing_id == listing_id, OrderRow.seller_id == seller.id,
+                                            OrderRow.paid_at.is_not(None), OrderRow.paid_at >= since)
+                     .order_by(OrderRow.paid_at.desc()).limit(1))
+        return _out(r, seller.id) if r else None
+
+
+def can_buy(listing) -> bool:
+    """Whether the listing page shows «Купить» (and the seller's QR and SMS invoice)."""
+    return (listing.direction == Direction.sale and not listing.items and listing.status == ListingStatus.active
+            and int(listing.price) > 0 and bool(listing.owner_id))
+
+
+def current_for(listing_id: str, account: Account) -> OrderOut | None:
+    """The person's latest live order on this listing, for the banner on the listing page."""
+    with SessionLocal() as s:
+        r = s.scalar(select(OrderRow).where(OrderRow.listing_id == listing_id,
+                                            or_(OrderRow.seller_id == account.id, OrderRow.buyer_id == account.id),
+                                            OrderRow.status.in_(["awaiting", "paid", "shipped", "disputed"]))
+                     .order_by(OrderRow.created_at.desc()).limit(1))
+        out = _out(r, account.id) if r else None
+    return None if out is None or out.status == "cancelled" else out
+
+
+# ---------- API ----------
+
+class BuyIn(BaseModel):
+    listing_id: str = Field(max_length=16)
+    method: str = Field(default="button", pattern="^(button|qr)$")
+    qr: str = Field(default="", max_length=32)
+    remote: bool | None = None  # None: delivery if the listing offers it
+
+
+class InvoiceIn(BaseModel):
+    listing_id: str = Field(max_length=16)
+    phone: str = Field(max_length=24)
+    remote: bool | None = None
+
+
+class ShipIn(BaseModel):
+    tracking: str = Field(default="", max_length=60)
+
+
+class CodeIn(BaseModel):
+    code: str = Field(min_length=4, max_length=12)
+
+
+class DisputeIn(BaseModel):
+    text: str = Field(min_length=3, max_length=300)
+
+
+@router.get("", response_model=list[OrderOut])
+def api_mine(account: Account = Depends(current_account)):
+    return mine(account)
+
+
+@router.post("", response_model=OrderOut, status_code=201)
+def api_buy(body: BuyIn, account: Account = Depends(current_account)):
+    return buy(account, body.listing_id, body.method, body.qr, body.remote)
+
+
+@router.post("/invoice", response_model=OrderOut, status_code=201)
+def api_invoice(body: InvoiceIn, account: Account = Depends(current_account)):
+    return invoice(account, body.listing_id, body.phone, body.remote)
+
+
+@router.get("/qr/{listing_id}")
+def api_qr(listing_id: str, since: datetime | None = None, account: Account = Depends(current_account)):
+    """The seller's QR for this listing, and the order paid since the screen opened (the app polls it)."""
+    from .listings import owned
+
+    listing = owned(listing_id, account)
+    url = qr_url(listing)
+    paid = latest_paid(listing.id, account, since) if since else None
+    return {"url": url, "amount": int(listing.price), "title": listing.title, "paid": paid}
+
+
+@router.get("/{order_id}", response_model=OrderOut)
+def api_get(order_id: str, account: Account = Depends(current_account)):
+    return get(order_id, account)
+
+
+@router.post("/{order_id}/pay", response_model=OrderOut)
+def api_pay(order_id: str, account: Account = Depends(current_account)):
+    return _checkout(order_id, account)
+
+
+@router.post("/{order_id}/ship", response_model=OrderOut)
+def api_ship(order_id: str, body: ShipIn, account: Account = Depends(current_account)):
+    return ship(account, order_id, body.tracking)
+
+
+@router.post("/{order_id}/receive", response_model=OrderOut)
+def api_receive(order_id: str, body: CodeIn, account: Account = Depends(current_account)):
+    return receive(account, order_id, body.code)
+
+
+@router.post("/{order_id}/resend", response_model=OrderOut)
+def api_resend(order_id: str, account: Account = Depends(current_account)):
+    return resend(account, order_id)
+
+
+@router.post("/{order_id}/cancel", response_model=OrderOut)
+def api_cancel(order_id: str, account: Account = Depends(current_account)):
+    return cancel(account, order_id)
+
+
+@router.post("/{order_id}/dispute", response_model=OrderOut)
+def api_dispute(order_id: str, body: DisputeIn, account: Account = Depends(current_account)):
+    return dispute(account, order_id, body.text)

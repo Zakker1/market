@@ -447,7 +447,7 @@ class FavoriteRow(Base):
 
 
 class PaymentRow(Base):
-    """A payment to the platform for digital access (never for goods, design 2.1)."""
+    """A payment: to the platform for digital access, or for goods through a safe deal (plan "order", OrderRow)."""
 
     __tablename__ = "payments"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
@@ -497,6 +497,35 @@ class DealRow(Base):
     seller_id: Mapped[str] = mapped_column(String(36), index=True)
     buyer_id: Mapped[str] = mapped_column(String(36), index=True)
     confirmed_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+
+
+class OrderRow(Base):
+    """A purchase paid through Sauda (safe deal): the money waits until the buyer confirms receipt with a code.
+
+    method: button (buyer pressed «Купить»), qr (buyer scanned the seller's QR), sms (seller sent an invoice to a
+    phone number). mode: meet (handed over in person) or remote (sent by delivery)."""
+
+    __tablename__ = "orders"
+    id: Mapped[str] = mapped_column(String(12), primary_key=True)
+    listing_id: Mapped[str] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), index=True)
+    seller_id: Mapped[str] = mapped_column(String(36), index=True)
+    buyer_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    buyer_phone: Mapped[str] = mapped_column(String(16), default="")  # an SMS invoice before the buyer opens it
+    title: Mapped[str] = mapped_column(String(160), default="")
+    amount: Mapped[int] = mapped_column(Integer)
+    method: Mapped[str] = mapped_column(String(8))
+    mode: Mapped[str] = mapped_column(String(8))
+    # awaiting|paid|shipped|completed|cancelled|disputed
+    status: Mapped[str] = mapped_column(String(12), default="awaiting", index=True)
+    payment_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    code_hash: Mapped[str] = mapped_column(String(64), default="")
+    code_tries: Mapped[int] = mapped_column(Integer, default=0)
+    tracking: Mapped[str] = mapped_column(String(60), default="")
+    note: Mapped[str] = mapped_column(String(300), default="")  # the buyer's problem description
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+    paid_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    shipped_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
 
 
 class ReviewRow(Base):

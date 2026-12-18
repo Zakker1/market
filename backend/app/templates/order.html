@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon, thumb with context %}
+{% block title %}{{ _("Заказ") }} · {{ order.title }} · {{ app_name }}{% endblock %}
+{% block body_class %}page-order{% endblock %}
+{% block content %}
+{% set qp = request.query_params %}
+{% set o = order %}
+{% set remote = o.mode == "remote" %}
+<div class="wrap wrap--narrow">
+  <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/orders">{{ _("Покупки и продажи") }}</a><span>/</span><span>{{ _("Заказ") }} {{ o.id }}</span></nav>
+  {% if qp.get("err") %}<div class="toast toast--err reveal">{{ qp.get("err") }}</div>{% endif %}
+  {% if qp.get("done") %}<div class="toast reveal">{{ {"paid": _("Оплата прошла"), "invoice": _("Счёт отправлен по SMS"), "ship": _("Отмечено. Покупатель получил код"), "receive": _("Сделка завершена"), "resend": _("Новый код отправлен"), "cancel": _("Заказ отменён"), "dispute": _("Мы разберёмся")}.get(qp.get("done"), "") }}</div>{% endif %}
+  <article class="panel order">
+    <a class="order__item" href="/listing/{{ o.listing_id }}">{% if listing %}{{ thumb(listing) }}{% endif %}<span><b>{{ o.title }}</b><small class="muted">{{ _("Покупатель") if o.role == "buyer" else _("Продавец") }}: {{ _("вы") }}{% if o.role == "seller" and o.buyer_phone %} · {{ _("покупатель") }} {{ o.buyer_phone }}{% endif %}</small></span></a>
+    <div class="order__head"><p class="order__sum">{{ o.amount|money }}</p><span class="ostatus ostatus--{{ o.status }}">{{ o.status_name|t }}</span></div>
+
+    {% if o.status not in ("cancelled",) and not (o.method == "qr" and o.status == "completed") %}
+    {% set steps = [("paid", _("Оплачено"), o.paid_at), ("shipped", _("Отправлено") if remote else _("Передано"), o.shipped_at), ("completed", _("Получено"), o.completed_at)] %}
+    <ol class="steps">
+      {% for key, label, when in steps %}<li class="{% if when %}is-done{% endif %}">{{ icon("check") }}<span>{{ label }}{% if when %}<small>{{ when|local }}</small>{% endif %}</span></li>{% endfor %}
+    </ol>
+    {% endif %}
+    {% if o.tracking %}<p class="small">{{ _("Трек-номер") }}: <b>{{ o.tracking }}</b></p>{% endif %}
+    {% if o.note %}<p class="notice small">{{ _("Проблема") }}: {{ o.note }}</p>{% endif %}
+
+    <div class="order__actions">
+    {% if "pay" in o.actions %}
+      <form method="post" action="/order/{{ o.id }}/pay"><button class="btn btn--accent btn--lg btn--block">{{ icon("check") }} {{ _("Оплатить") }} {{ o.amount|money }}</button></form>
+      <p class="muted small">{{ icon("shield") }} {{ _("Деньги дойдут продавцу, только когда вы подтвердите получение кодом.") }}</p>
+    {% endif %}
+    {% if "ship" in o.actions %}
+      <form method="post" action="/order/{{ o.id }}/ship" class="form">
+        {% if remote %}<label class="field"><span>{{ _("Трек-номер (необязательно)") }}</span><input name="tracking" maxlength="60" autocomplete="off"></label>{% endif %}
+        <button class="btn btn--accent btn--lg btn--block">{{ icon("truck") }} {{ _("Отправлено") if remote else _("Передал товар") }}</button>
+        <p class="muted small">{{ _("Покупатель получит код по SMS. Деньги придут вам, когда он введёт код.") }}</p>
+      </form>
+    {% endif %}
+    {% if "receive" in o.actions %}
+      <form method="post" action="/order/{{ o.id }}/receive" class="form codebox">
+        <label class="field"><span>{{ _("Код из SMS") }}</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,8}" maxlength="8" required placeholder="••••••"></label>
+        <button class="btn btn--accent btn--lg btn--block">{{ icon("check") }} {{ _("Товар получен") }}</button>
+        <p class="muted small">{{ _("Введите код, только когда товар у вас и всё в порядке.") }}</p>
+      </form>
+      <form method="post" action="/order/{{ o.id }}/resend"><button class="btn btn--ghost-dark btn--sm">{{ _("Прислать код ещё раз") }}</button></form>
+    {% endif %}
+    {% if o.status == "shipped" and o.role == "seller" %}<p class="muted">{{ _("Ждём, когда покупатель получит товар и введёт код. Без кода и жалоб сделка закроется сама через 14 дней.") }}</p>{% endif %}
+    {% if o.status == "completed" and o.role == "buyer" %}<a class="btn btn--soft btn--block" href="/listing/{{ o.listing_id }}#review">{{ icon("spark") }} {{ _("Оставить отзыв продавцу") }}</a>{% endif %}
+    {% if o.payment_id and o.status in ("paid", "shipped", "completed", "cancelled", "disputed") and o.role == "buyer" and o.paid_at %}<a class="btn btn--ghost-dark btn--sm" href="/access/receipt/{{ o.payment_id }}">{{ _("Квитанция") }}</a>{% endif %}
+    {% if "dispute" in o.actions %}
+      <details class="report"><summary>{{ _("Проблема с заказом") }}</summary>
+        <form method="post" action="/order/{{ o.id }}/dispute" class="form"><label class="field"><span>{{ _("Что случилось") }}</span><textarea name="text" rows="3" minlength="3" maxlength="300" required></textarea></label>
+        <button class="btn btn--soft">{{ _("Сообщить") }}</button><p class="muted small">{{ _("Деньги не уйдут продавцу, пока поддержка не разберётся.") }}</p></form></details>
+    {% endif %}
+    {% if "cancel" in o.actions %}<form method="post" action="/order/{{ o.id }}/cancel"><button class="btn btn--ghost-dark btn--sm">{{ _("Отменить заказ") }}{% if o.status == "paid" %} {{ _("и вернуть деньги") }}{% endif %}</button></form>{% endif %}
+    </div>
+  </article>
+</div>
+{% endblock %}

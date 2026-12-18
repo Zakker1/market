@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon with context %}
+{% block title %}{{ _("QR для оплаты") }} · {{ app_name }}{% endblock %}
+{% block body_class %}page-order{% endblock %}
+{% block content %}
+<div class="wrap wrap--narrow">
+  <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/listing/{{ listing.id }}">{{ listing.title }}</a><span>/</span><span>{{ _("QR для оплаты") }}</span></nav>
+  <section class="panel sellqr" data-qr-poll="/listing/{{ listing.id }}/qr/poll?since={{ since|urlencode }}">
+    <h1>{{ listing.price|money }}</h1>
+    <p class="muted">{{ listing.title }}</p>
+    {% if listing.status.value == "active" %}
+    <div class="sellqr__code" role="img" aria-label="{{ _("QR-код для оплаты") }}">{{ svg|safe }}</div>
+    <p class="sellqr__hint">{{ _("Покажите экран покупателю. Он наведёт камеру телефона и оплатит в одно нажатие.") }}</p>
+    <p class="sellqr__wait" data-qr-wait>{{ icon("clock") }} {{ _("Ждём оплату…") }}</p>
+    <div class="sellqr__ok" data-qr-ok hidden>{{ icon("check") }} <b>{{ _("Оплачено") }}</b><span>{{ _("Деньги поступили. Можно отдавать товар.") }}</span><a class="btn btn--accent" data-qr-order href="/orders">{{ _("Открыть заказ") }}</a></div>
+    <p class="muted small">{{ _("QR привязан к цене. Если измените цену, покажите новый.") }}</p>
+    {% else %}
+    <p class="notice">{{ _("Объявление не активно, оплата по QR недоступна.") }}</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
