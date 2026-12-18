@@ -16,11 +16,12 @@
 
     {% if o.status not in ("cancelled",) and not (o.method == "qr" and o.status == "completed") %}
     {% set steps = [("paid", _("Оплачено"), o.paid_at), ("shipped", _("Отправлено") if remote else _("Передано"), o.shipped_at), ("completed", _("Получено"), o.completed_at)] %}
-    <ol class="steps">
+    <ol class="dealsteps">
       {% for key, label, when in steps %}<li class="{% if when %}is-done{% endif %}">{{ icon("check") }}<span>{{ label }}{% if when %}<small>{{ when|local }}</small>{% endif %}</span></li>{% endfor %}
     </ol>
     {% endif %}
     {% if o.tracking %}<p class="small">{{ _("Трек-номер") }}: <b>{{ o.tracking }}</b></p>{% endif %}
+    {% if o.status == "paid" and o.role == "buyer" %}<p class="muted">{{ _("Продавец отправит товар, а вы получите код по SMS.") if remote else _("При встрече продавец передаст товар, а вы получите код по SMS.") }}</p>{% endif %}
     {% if o.note %}<p class="notice small">{{ _("Проблема") }}: {{ o.note }}</p>{% endif %}
 
     <div class="order__actions">

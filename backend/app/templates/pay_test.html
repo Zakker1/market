@@ -7,7 +7,7 @@
     <span class="pill">Тестовая касса, деньги не списываются</span>
     <h1>{{ payment.name }}</h1>
     {% if payment.order_id %}<p class="muted">Так будет выглядеть оплата в Kaspi: одно подтверждение.</p>{% endif %}
-    <p class="access__price">{{ payment.amount }} ₸</p>
+    <p class="access__price">{{ payment.amount|money }}</p>
     {% if payment.status == "pending" %}
     <form method="post" class="paytest__actions">
       <button class="btn btn--accent btn--lg" name="answer" value="pay">Оплатить</button>

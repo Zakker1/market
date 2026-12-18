@@ -8,6 +8,7 @@ import '../widgets.dart';
 import 'chat_screen.dart';
 import 'compare_screen.dart';
 import 'favorites_screen.dart';
+import 'orders_screen.dart';
 import 'seller_screen.dart';
 
 class ListingScreen extends StatelessWidget {
@@ -170,7 +171,35 @@ class ListingScreen extends StatelessWidget {
               Expanded(child: CompareButton(listing: x)),
             ]),
             const SizedBox(height: 8),
-            if (x.direction == 'sale' && x.price > 0 && x.ownerId != Api.instance.account.value?.id &&
+            if (canPayInApp(x) && x.ownerId == Api.instance.account.value?.id) ...[
+              Row(children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SellerQrScreen(listing: x))),
+                    icon: const Icon(LucideIcons.qrCode, size: 18),
+                    label: Text(tr('QR для оплаты')),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => showInvoiceSheet(context, x),
+                    icon: const Icon(LucideIcons.smartphone, size: 18),
+                    label: Text(tr('Счёт по SMS')),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 8),
+            ],
+            if (canPayInApp(x) && x.ownerId != Api.instance.account.value?.id) ...[
+              FilledButton.icon(
+                onPressed: () => buyNow(context, x),
+                icon: const Icon(LucideIcons.shoppingBag, size: 18),
+                label: Text('${tr('Купить')} · ${money(x.price)}'),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (!canPayInApp(x) && x.direction == 'sale' && x.price > 0 && x.ownerId != Api.instance.account.value?.id &&
                 (x.status == 'active' || x.status == 'reserved')) ...[
               OutlinedButton.icon(
                 onPressed: () => showOfferSheet(context, x),
@@ -179,13 +208,33 @@ class ListingScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
             ],
-            FilledButton.icon(
-              onPressed: x.ownerId != null && x.ownerId == Api.instance.account.value?.id
-                  ? null
-                  : () => openChatAbout(context, x),
-              icon: const Icon(LucideIcons.messageCircle, size: 18),
-              label: Text(x.direction == 'buy' ? tr('Написать покупателю') : tr('Написать продавцу')),
-            ),
+            if (canPayInApp(x) && x.ownerId != Api.instance.account.value?.id)
+              // With «Купить» on top, the offer and the chat share one row: fewer rows, the main button stays first.
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => showOfferSheet(context, x),
+                    icon: const Icon(LucideIcons.tag, size: 18),
+                    label: Text(tr('Торг'), maxLines: 1),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => openChatAbout(context, x),
+                    icon: const Icon(LucideIcons.messageCircle, size: 18),
+                    label: Text(tr('Написать'), maxLines: 1),
+                  ),
+                ),
+              ])
+            else if (!canPayInApp(x))
+              FilledButton.icon(
+                onPressed: x.ownerId != null && x.ownerId == Api.instance.account.value?.id
+                    ? null
+                    : () => openChatAbout(context, x),
+                icon: const Icon(LucideIcons.messageCircle, size: 18),
+                label: Text(x.direction == 'buy' ? tr('Написать покупателю') : tr('Написать продавцу')),
+              ),
           ]),
         ),
       ),

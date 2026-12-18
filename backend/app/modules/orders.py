@@ -28,6 +28,7 @@ from ..core import channels, notify, repo
 from ..core.config import settings
 from ..core.db import AccountRow, DealRow, OrderRow, SessionLocal, utcnow
 from ..core.models import Account, Direction, ListingStatus
+from ..core.ratelimit import RateLimiter
 from . import payments as pay
 from .auth import current_account, normalize_phone
 
@@ -38,6 +39,7 @@ INVOICE_TIME = timedelta(hours=24)
 AUTO_RELEASE = timedelta(days=14)
 CODE_TRIES = 5
 INVOICES_PER_DAY = 20
+code_limiter = RateLimiter(limit=3, window_seconds=60 * 60)  # receipt codes per order: SMS costs money
 STATUS_NAMES = {"awaiting": "Ждёт оплаты", "paid": "Оплачено", "shipped": "Отправлено", "completed": "Завершено",
                 "cancelled": "Отменено", "disputed": "Есть проблема"}
 
@@ -251,6 +253,21 @@ def on_paid(order_id: str) -> None:
         r = s.get(OrderRow, order_id, with_for_update=True)
         if r is None or r.status != "awaiting":
             return
+        taken = s.scalar(select(OrderRow.id).where(OrderRow.listing_id == r.listing_id, OrderRow.id != r.id,
+                                                   OrderRow.status.in_(["paid", "shipped", "completed", "disputed"]))
+                         .limit(1))
+        if taken:  # two buyers paid at the same moment: the first one gets it, the second gets the money back
+            r.status = "cancelled"
+            refund_id, buyer, title = r.payment_id, r.buyer_id, r.title
+        else:
+            refund_id = None
+    if refund_id is not None or taken:
+        if refund_id:
+            pay.refund(refund_id, "listing already paid by another buyer")
+        _tell(buyer, "Товар уже купили", f"«{title}». Деньги вернутся на ваш счёт", order_id)
+        return
+    with SessionLocal.begin() as s:
+        r = s.get(OrderRow, order_id, with_for_update=True)
         now = utcnow()
         r.status, r.paid_at = "paid", now
         meet_qr = r.method == "qr"
@@ -340,6 +357,7 @@ def resend(buyer: Account, order_id: str) -> OrderOut:
         r = _load(s, order_id, buyer)
         if r.buyer_id != buyer.id or r.status != "shipped":
             raise HTTPException(409, "Новый код можно получить после отправки товара")
+    code_limiter.hit(order_id)
     _send_code(order_id)
     return get(order_id, buyer)
 

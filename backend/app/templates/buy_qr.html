@@ -17,7 +17,7 @@
       <input type="hidden" name="qr" value="{{ qr }}">
       <button class="btn btn--accent btn--lg btn--block">{{ icon("check") }} {{ _("Оплатить") }} {{ listing.price|money }}</button>
     </form>
-    <p class="muted small">{{ icon("shield") }} {{ _("Вы рядом с продавцом: после оплаты сделка сразу завершится, продавец получит уведомление.") }}</p>
+    <p class="buybox__note small">{{ icon("shield") }} {{ _("Вы рядом с продавцом: после оплаты сделка сразу завершится, продавец получит уведомление.") }}</p>
     {% endif %}
   </section>
 </div>

@@ -165,9 +165,22 @@ def test_web_pages_buy_qr_and_order():
         assert r.headers["location"].endswith("?done=ship")
         # the QR landing page opens for anyone with the link
         client.cookies.clear()
-        other = _post(seller, price=500)["id"]
+        other_l = _post(seller, price=5000)
+        assert other_l["status"] == "active"  # a very low price would go to a moderator
+        other = other_l["id"]
         url = client.get(f"{API}/orders/qr/{other}", headers=_h(seller)).json()["url"]
         landing = client.get("/" + url.split("://", 1)[1].split("/", 1)[1]).text
         assert "Оплатить" in landing
     finally:
         client.cookies.clear()
+
+
+def test_two_buyers_paying_at_once_second_gets_refund():
+    seller, first, second = login_as(_phone()), login_as(_phone()), login_as(_phone())
+    lid = _post(seller, price=8000)["id"]
+    a = client.post(f"{API}/orders", json={"listing_id": lid}, headers=_h(first)).json()
+    b = client.post(f"{API}/orders", json={"listing_id": lid}, headers=_h(second)).json()
+    assert _pay(first, a)["status"] == "paid"
+    assert _pay(second, b)["status"] == "cancelled"
+    pays = client.get(f"{API}/payments", headers=_h(second)).json()
+    assert [p["status"] for p in pays if p["order_id"] == b["id"]] == ["refunded"]
