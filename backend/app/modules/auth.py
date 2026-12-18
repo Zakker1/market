@@ -67,9 +67,14 @@ def start(body: StartIn, request: Request):
     ready = otp.configured()
     dev = settings.environment == "development" and not ready
     code = settings.dev_sms_code if dev else f"{secrets.randbelow(10**6):06d}"
+    # Store review (Apple 2.1, Google Play): one test number with a fixed code, given to the reviewers in the
+    # store console. Nothing is sent to it; prodcheck insists on six digits and warns while it is switched on.
+    review = bool(settings.review_phone) and body.phone == settings.review_phone and bool(settings.review_code)
+    if review:
+        code = settings.review_code
     repo.put_sms_code(body.phone, code)
-    channel = "dev"
-    if not dev:
+    channel = "dev" if dev else "sms"
+    if not dev and not review:
         try:
             channel = otp.deliver(body.phone, code, prefer=body.channel)
         except otp.NotSent as exc:

@@ -1,19 +1,28 @@
-# Production on one server in Kazakhstan: app + PostgreSQL + Caddy (HTTPS from Let's Encrypt) + nightly backups.
-# Start (see docs/DEPLOY.md): copy deploy/env.example to deploy/.env next to this file, fill it in, then
+# Production on one server in Kazakhstan: app + PostgreSQL + Caddy (HTTPS from Let's Encrypt) + nightly backups
+# with a copy to a second place. Error monitoring and alerts: docker-compose.monitoring.yml (added on top).
+# Start (see docs/LAUNCH.md): copy deploy/env.example to deploy/.env next to this file, fill it in, then
 #   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
+# Or simply: sh deploy/deploy.sh (pulls the code, builds, starts, waits for health).
+name: sauda   # fixed project name: volumes are sauda_pgdata, sauda_media, sauda_backups
+
 services:
   app:
     build: ../backend
     env_file: .env
     environment:
       SAUDA_ENVIRONMENT: production
+      SAUDA_SEED_DEMO_DATA: "false"   # demo listings never reach real people (prodcheck also refuses them)
       SAUDA_DATABASE_URL: postgresql+psycopg://sauda:${POSTGRES_PASSWORD}@db:5432/sauda
+      SAUDA_RELEASE: ${SAUDA_RELEASE:-unknown}
     volumes:
       - media:/app/media
     depends_on:
       db:
         condition: service_healthy
     restart: unless-stopped
+    logging: &logs
+      driver: json-file
+      options: {max-size: "20m", max-file: "5"}   # logs must not fill the disk
 
   db:
     image: postgres:17-alpine
@@ -27,18 +36,23 @@ services:
       test: ["CMD-SHELL", "pg_isready -U sauda -d sauda"]
       interval: 5s
       retries: 10
+    shm_size: 256m
     restart: unless-stopped   # no published port: only the app reaches the database
+    logging: *logs
 
   caddy:
     image: caddy:2-alpine
-    ports: ["80:80", "443:443"]
+    ports: ["80:80", "443:443", "443:443/udp"]
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN}
+      ERRORS_DOMAIN: ${ERRORS_DOMAIN:-errors.localhost}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy:/data
     depends_on: [app]
     restart: unless-stopped
+    logging: *logs
 
   backup:
     image: postgres:17-alpine
@@ -49,9 +63,26 @@ services:
       - ./backup.sh:/backup.sh:ro
       - backups:/backups
       - media:/media:ro
-    entrypoint: ["sh", "-c", "while true; do sh /backup.sh; sleep 86400; done"]
+    # First copy 10 minutes after start, then every 24 hours.
+    entrypoint: ["sh", "-c", "sleep 600; while true; do sh /backup.sh; sleep 86400; done"]
+    healthcheck:   # unhealthy when the last good copy is older than 26 hours
+      test: ["CMD-SHELL", "test -f /backups/last_success && [ $$(( $$(date +%s) - $$(cat /backups/last_success) )) -lt 93600 ]"]
+      interval: 1h
+      start_period: 1h
     depends_on: [db]
     restart: unless-stopped
+    logging: *logs
+
+  offsite:   # second copy outside this server (S3 storage in Kazakhstan); idle while BACKUP_REMOTE is empty
+    image: rclone/rclone:1
+    env_file: .env   # RCLONE_CONFIG_OFFSITE_* variables describe the storage, see env.example
+    environment:
+      BACKUP_REMOTE: ${BACKUP_REMOTE:-}
+    volumes:
+      - backups:/backups:ro
+    entrypoint: ["sh", "-c", "sleep 3600; while true; do if [ -n \"$$BACKUP_REMOTE\" ]; then rclone copy /backups \"$$BACKUP_REMOTE\" --max-age 48h --transfers 2 && echo offsite ok; else echo 'BACKUP_REMOTE is empty: no second copy'; fi; sleep 86400; done"]
+    restart: unless-stopped
+    logging: *logs
 
 volumes:
   pgdata:

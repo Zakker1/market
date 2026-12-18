@@ -17,3 +17,4 @@ email-validator>=2.2
 google-auth>=2.35
 pywebpush>=2.0
 segno>=1.6
+sentry-sdk>=3.0
