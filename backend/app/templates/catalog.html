@@ -2,7 +2,8 @@
 {% from "partials/card.html" import icon, listing_card with context %}
 {% from "partials/forms.html" import category_options with context %}
 {% from "partials/category_art.html" import cat_art %}
-{% block title %}{{ current_category.name|t if current_category else _("Каталог") }} · {{ app_name }}{% endblock %}
+{% block title %}{{ seo_title }} · {{ app_name }}{% endblock %}
+{% block description %}{{ seo_description }}{% endblock %}
 {% macro attr_hidden() %}{% for name, vs in chosen.items() %}{% for v in vs %}<input type="hidden" name="attr" value="{{ name }}:{{ v }}">{% endfor %}{% endfor %}{% for name, (lo, hi) in ranges_in.items() %}<input type="hidden" name="range" value="{{ name }}:{{ lo }}-{{ hi }}">{% endfor %}{% endmacro %}
 {% block content %}
 <div class="pagehead">
@@ -16,6 +17,7 @@
     </p>
     {% endif %}
     {% if partial %}<p class="understood small muted">{{ _("Точных совпадений нет, показаны похожие: в них есть сам товар и большинство слов запроса.") }}</p>{% endif %}
+    <div class="pagehead__row">
     <form class="region" action="/catalog" data-autosubmit>
       {{ icon("pin") }}<label for="region">{{ _("Регион") }}</label>
       <select id="region" name="city">
@@ -32,6 +34,7 @@
       {% for d, names in directions.items() %}
       <a href="/catalog?direction={{ d.value }}{{ base }}" class="{% if filters.direction == d.value %}is-on{% endif %}">{{ names[0]|t }}</a>
       {% endfor %}
+    </div>
     </div>
   </div>
 </div>
@@ -120,15 +123,11 @@
 
   <section class="results">
     {% if not filters.category and not filters.q %}
-    <div class="catgroups">
-      {% for top, children in sections if children %}
-      <div class="catgroup">
-        <h2><a href="/catalog?category={{ top.slug }}"><span class="catgroup__art">{{ cat_art(top.slug) }}</span>{{ top.name|t }}</a></h2>
-        <ul>{% for c in children[:6] %}<li><a href="/catalog?category={{ c.slug }}">{{ c.name|t }}</a></li>{% endfor %}
-        {% if children|length > 6 %}<li><a href="/catalog?category={{ top.slug }}">{{ _("Ещё") }} {{ children|length - 6 }}…</a></li>{% endif %}</ul>
-      </div>
+    <nav class="catstrip__row catstrip__row--one" aria-label="{{ _("Категории") }}">
+      {% for top, children in sections %}
+      <a class="catchip" href="/catalog?category={{ top.slug }}{% if filters.direction %}&direction={{ filters.direction }}{% endif %}{% if filters.city %}&city={{ filters.city|urlencode }}{% endif %}"><span class="catchip__art">{{ cat_art(top.slug) }}</span><span class="catchip__name">{{ top.name|t }}</span></a>
       {% endfor %}
-    </div>
+    </nav>
     {% endif %}
     {% if subcategories %}
     <nav class="subcats" aria-label="{{ _("Подкатегории") }}">
@@ -138,7 +137,7 @@
     {% endif %}
     <div class="results__bar">
       <button class="btn btn--soft filters-open" type="button" data-drawer-open>{{ icon("filter") }} {{ _("Фильтры") }}</button>
-      <span class="results__count">{{ _("Найдено:") }} <b>{{ items|length }}</b></span>
+      <span class="results__count">{{ _("Найдено:") }} <b>{{ found }}</b></span>
       <form action="/catalog" class="sort">
         {% for k, v in filters.items() if k != "sort" and v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
         {{ attr_hidden() }}
@@ -148,6 +147,16 @@
           </select>
         </label>
       </form>
+      <div class="viewtoggle" role="group" aria-label="{{ _("Вид выдачи") }}">
+        <button type="button" class="iconbtn{% if view != 'list' %} is-on{% endif %}" data-view="grid" aria-pressed="{{ 'false' if view == 'list' else 'true' }}" aria-label="{{ _("Плиткой") }}" title="{{ _("Плиткой") }}">{{ icon("grid") }}</button>
+        <button type="button" class="iconbtn{% if view == 'list' %} is-on{% endif %}" data-view="list" aria-pressed="{{ 'true' if view == 'list' else 'false' }}" aria-label="{{ _("Списком") }}" title="{{ _("Списком") }}">{{ icon("list") }}</button>
+      </div>
+      {% if filters.q or filters.category %}
+      <form method="post" action="/catalog/save" class="savesearch">
+        {% for k, v in filters.items() if v and k != "sort" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+        <button class="btn btn--soft" type="submit" title="{{ _("Бот пришлёт уведомление о новых подходящих объявлениях") }}">{{ icon("bell") }} <span>{{ _("Сохранить поиск") }}</span></button>
+      </form>
+      {% endif %}
       {% if filters.sort == "near" and not located %}<button class="linkbtn locate" type="button" data-locate data-fail="{{ _("Не удалось определить: сортируем от вашего города") }}">{{ icon("pin") }} {{ _("Определить, где я") }}</button>{% endif %}
     </div>
 
@@ -184,9 +193,12 @@
     <p class="small muted groupnote">{{ _("Очень похожие объявления собраны в группы, чтобы выдача не повторялась.") }}
       <a href="{{ request.url.include_query_params(nogroup=1) }}">{{ _("Показать все без группировки") }}</a></p>
     {% endif %}
-    <div class="grid grid--catalog"{% if search_id %} data-search-log="{{ search_id }}"{% endif %}>
+    <div class="grid grid--catalog{% if view == 'list' %} is-list{% endif %}" data-view-grid{% if search_id %} data-search-log="{{ search_id }}"{% endif %}>
       {% for item in items %}{{ listing_card(item) }}{% endfor %}
     </div>
+    {% if more %}
+    <div class="more"><a class="btn btn--soft" href="{{ request.url.include_query_params(page=page + 1) }}" data-more>{{ _("Показать ещё") }}</a></div>
+    {% endif %}
     {% else %}
     <div class="empty reveal">
       <span class="empty__ic">{{ icon("search") }}</span>

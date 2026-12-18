@@ -71,6 +71,7 @@ class Listing {
           for (final p in (j['photos'] as List? ?? []))
             Photo(p['id'], mediaUrl(p['url']), mediaUrl(p['thumb_url'])),
         ],
+        videoUrl = j['video_url'] == null ? null : mediaUrl(j['video_url']),
         priceHistory = [
           for (final p in (j['price_history'] as List? ?? []))
             PricePoint(_num(p['price']), DateTime.parse(p['changed_at'])),
@@ -85,11 +86,40 @@ class Listing {
   final bool delivery;
   final List<PricePoint> priceHistory;
   final List<Photo> photos;
+  final String? videoUrl; // one short clip, shown after the photos
   final String? ownerId;
   final DateTime? reservedUntil, expiresAt;
   final bool reserveExtended;
 
   bool get priceDropped => priceHistory.length > 1 && priceHistory.last.price < priceHistory.first.price;
+}
+
+/// A card of «Для вас»: why it is there comes from the person's own views and hearts, never from payment.
+class FeedItem {
+  FeedItem.fromJson(Map<String, dynamic> j)
+      : listing = Listing.fromJson(j['listing']),
+        reason = j['reason'] ?? 'fresh',
+        category = j['category'],
+        samePrice = j['same_price'] ?? false;
+  final Listing listing;
+  final String reason; // view | fav | fresh
+  final String? category;
+  final bool samePrice;
+}
+
+/// «Заполнить по фото»: a draft the seller checks; only empty fields are filled.
+class PhotoDraft {
+  PhotoDraft.fromJson(Map<String, dynamic> j)
+      : title = j['title'] ?? '',
+        description = j['description'] ?? '',
+        category = j['category'],
+        attributes = Map<String, String>.from(j['attributes'] ?? {}),
+        priceHint = j['price_hint'],
+        source = j['source'] ?? 'local';
+  final String title, description, source;
+  final String? category;
+  final Map<String, String> attributes;
+  final int? priceHint;
 }
 
 class Category {
@@ -335,8 +365,12 @@ class SellerProfile {
         rating = (j['rating'] as num?)?.toDouble(),
         ratingsCount = j['ratings_count'] ?? 0,
         reviews = [for (final r in j['reviews']) SellerReview.fromJson(r)],
-        active = [for (final x in j['active']) Listing.fromJson(x)];
+        active = [for (final x in j['active']) Listing.fromJson(x)],
+        replyTime = j['reply_time'],
+        seen = j['seen'];
   final String name, city;
+  final String? replyTime;
+  final String? seen; // «Был в сети сегодня»: the day only // «Обычно отвечает в течение часа»; null while there are fewer than three dialogs
   final bool business;
   final DateTime? since;
   final String? level;
@@ -378,6 +412,17 @@ class Api {
 
   String? _token;
   final ValueNotifier<Account?> account = ValueNotifier(null);
+
+  /// Catalogue as a grid or a list; kept on the device.
+  final ValueNotifier<bool> listView = ValueNotifier(false);
+
+  Future<void> loadListView() async =>
+      listView.value = (await SharedPreferences.getInstance()).getBool('list_view') ?? false;
+
+  Future<void> setListView(bool on) async {
+    listView.value = on;
+    await (await SharedPreferences.getInstance()).setBool('list_view', on);
+  }
   List<Category>? _categories;
   List<String>? _cities;
 
@@ -540,8 +585,8 @@ class Api {
 
   Future<int> unreadChats() async => (await _send('GET', '/chats/unread'))['unread'] as int;
 
-  Future<Conversation> startChat(String listingId) async =>
-      Conversation.fromJson(await _send('POST', '/chats', body: {'listing_id': listingId}));
+  Future<Conversation> startChat(String listingId, {String text = ''}) async =>
+      Conversation.fromJson(await _send('POST', '/chats', body: {'listing_id': listingId, 'text': text}));
 
   /// The dialog and its messages after [after]; opening it marks the other side's messages read.
   Future<(Conversation, List<ChatMessage>)> chatThread(int id, {int after = 0}) async {
@@ -551,6 +596,10 @@ class Api {
       [for (final m in data['messages']) ChatMessage.fromJson(m)],
     );
   }
+
+  /// «Предложить цену»: the offer goes to the seller as a chat message; the dialog is returned.
+  Future<Conversation> makeOffer(String listingId, int price, String text) async => Conversation.fromJson(
+      await _send('POST', '/chats/offer', body: {'listing_id': listingId, 'price': price, 'text': text}));
 
   Future<ChatMessage> sendMessage(int id, String text) async =>
       ChatMessage.fromJson(await _send('POST', '/chats/$id/messages', body: {'text': text}));
@@ -654,18 +703,71 @@ class Api {
 
   Future<Listing> copyListing(String id) async => Listing.fromJson(await _send('POST', '/listings/$id/copy'));
 
-  /// The server re-encodes the picture, so any JPEG, PNG or WebP is fine here.
-  Future<Listing> uploadPhoto(String listingId, Uint8List bytes, String filename) async {
-    final req = http.MultipartRequest('POST', Uri.parse('$apiUrl/listings/$listingId/photos'))
+  Future<dynamic> _upload(String path, Uint8List bytes, String filename, {int seconds = 60}) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$apiUrl$path'))
       ..headers.addAll({if (_token != null) 'Authorization': 'Bearer $_token'})
       ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
-    final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
+    final res = await http.Response.fromStream(await req.send().timeout(Duration(seconds: seconds)));
     final data = res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
     if (res.statusCode >= 400) {
       final detail = data is Map ? data['detail'] : null;
       throw ApiException(res.statusCode, detail is String ? detail : '${tr('Ошибка')} ${res.statusCode}');
     }
-    return Listing.fromJson(data);
+    return data;
+  }
+
+  /// The server re-encodes the picture, so any JPEG, PNG or WebP is fine here.
+  Future<Listing> uploadPhoto(String listingId, Uint8List bytes, String filename) async =>
+      Listing.fromJson(await _upload('/listings/$listingId/photos', bytes, filename));
+
+  /// MP4, MOV or WebM up to a minute; the server blanks the location written by the phone.
+  Future<Listing> uploadVideo(String listingId, Uint8List bytes, String filename) async =>
+      Listing.fromJson(await _upload('/listings/$listingId/video', bytes, filename, seconds: 180));
+
+  Future<Listing> deleteVideo(String listingId) async =>
+      Listing.fromJson(await _send('DELETE', '/listings/$listingId/video'));
+
+  Future<PhotoDraft> describePhoto(Uint8List bytes, String filename) async =>
+      PhotoDraft.fromJson(await _upload('/listings/describe-photo', bytes, filename, seconds: 45));
+
+  // ---------- «Для вас» ----------
+  static const _seenKey = 'seen_ids';
+
+  /// A guest's last opened listings stay on the phone; only their ids go to the server for «Для вас».
+  Future<void> rememberSeen(String id) async {
+    if (account.value != null) return; // signed in: the server keeps the history (and lets you clear it)
+    final prefs = await SharedPreferences.getInstance();
+    final ids = [id, ...(prefs.getStringList(_seenKey) ?? const []).where((x) => x != id)].take(30).toList();
+    await prefs.setStringList(_seenKey, ids);
+  }
+
+  /// A listing was opened: signed in, the server adds it to the person's history (GET records the view);
+  /// a guest keeps it on the phone. Errors are ignored: this must never stop the page from opening.
+  Future<void> opened(String id) async {
+    try {
+      if (account.value != null) {
+        await _send('GET', '/listings/$id');
+      } else {
+        await rememberSeen(id);
+      }
+    } catch (_) {}
+  }
+
+  /// «Может понравиться», «Вы недавно смотрели» and whether there was anything to go on.
+  Future<(List<FeedItem>, List<Listing>, bool personal)> forYou({int limit = 10}) async {
+    var seed = <String>[], seen = <String>[];
+    if (account.value == null) {
+      final prefs = await SharedPreferences.getInstance();
+      seed = (await guestFavoriteIds()).take(60).toList();
+      seen = (prefs.getStringList(_seenKey) ?? const []).take(60).toList();
+    }
+    final data = await _send('GET', '/feed/for-you',
+        query: {'limit': '$limit', if (seed.isNotEmpty) 'seed': seed, if (seen.isNotEmpty) 'seen': seen});
+    return (
+      [for (final j in data['items']) FeedItem.fromJson(j)],
+      [for (final j in (data['recent'] as List? ?? const [])) Listing.fromJson(j)],
+      data['personal'] == true,
+    );
   }
 }
 

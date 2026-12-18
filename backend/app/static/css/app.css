@@ -1427,3 +1427,176 @@ main > .wrap > .section__head:first-child { margin-top: 24px; }
 .understood .chip--soft { padding: 3px 10px; border-radius: 999px; background: var(--surface-2, #eef4fb);
   border: 1px solid var(--line, #d9e2ec); font-weight: 600; }
 .understood a { margin-left: 4px; text-decoration: underline; }
+
+/* ---------- Density (Dec 2026): shorter hero, categories as a strip, listings on the first screen ---------- */
+.hero { min-height: 0; padding: calc(var(--top-h) + 28px) 0 56px; }
+.hero__title { margin: 14px 0 12px; }
+.hsearch { margin-top: 20px; }
+.hero__chips { margin-top: 14px; }
+.ornament-band { bottom: 14px; height: 28px; }
+@media (max-width: 819px) {
+  .page-home .stage { display: none; } /* the demo card is the desktop's side column; on phones it pushed listings 900px down */
+  .hero { padding: calc(var(--top-h) + 18px) 0 44px; }
+  .hero__title { font-size: clamp(30px, 8vw, 44px); }
+  .hero__lead { font-size: 15px; }
+}
+.section { padding: 40px 0; }
+@media (min-width: 900px) { .section { padding: 56px 0; } }
+.section--fresh { padding-top: 22px; }
+.section__head { margin-bottom: 16px; }
+
+.catstrip { position: relative; z-index: 2; margin-top: -26px; }
+.catstrip__row { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: max-content; gap: 8px;
+  overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.catstrip__row::-webkit-scrollbar { display: none; }
+.catstrip__row--one { grid-template-rows: auto; margin-bottom: 10px; }
+.catchip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 14px; background: var(--card);
+  box-shadow: var(--shadow); color: var(--text); font-weight: 700; font-size: 14px; white-space: nowrap; scroll-snap-align: start;
+  transition: transform .25s var(--ease), box-shadow .25s var(--ease); }
+.catchip:hover, .catchip:focus-visible { transform: translateY(-2px); box-shadow: var(--shadow), 0 12px 22px -16px rgba(0, 150, 184, .6); }
+.catchip__art { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 10px; background: var(--bg); overflow: hidden; }
+.catchip__art .ca { width: 46px; }
+.catchip__art--ic .ic { width: 22px; height: 22px; color: var(--sky); }
+.catchip:hover .ca-m, .catchip:focus-visible .ca-m { animation-duration: calc(var(--d) / 2); }
+@media (min-width: 900px) {
+  .catstrip__row:not(.catstrip__row--one) { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); overflow: visible; }
+}
+
+/* home feed: ten equal cards, no 2x2 lead */
+@media (min-width: 900px) {
+  .feed { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+}
+
+/* ---------- Catalogue: grid / list toggle, save search ---------- */
+.viewtoggle { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.viewtoggle .iconbtn { width: 36px; height: 36px; min-height: 0; border-radius: 999px; color: var(--muted); }
+.viewtoggle .iconbtn.is-on { background: var(--ink); color: #fff; }
+:root[data-theme="dark"] .viewtoggle .iconbtn.is-on { background: var(--sky); color: var(--ink); }
+.savesearch { margin: 0; }
+.savesearch .btn { min-height: 42px; padding: 0 14px; font-size: 14px; }
+@media (max-width: 639px) { .savesearch .btn span { display: none; } }
+.grid.is-list { grid-template-columns: 1fr !important; gap: 10px; }
+.grid.is-list .card { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); }
+.grid.is-list .card:hover { transform: none; }
+.grid.is-list .thumb { aspect-ratio: 4 / 3; height: 100%; }
+.grid.is-list .card__body { align-content: start; padding: 14px 18px; }
+.grid.is-list .card__title { -webkit-line-clamp: 3; font-size: 15px; }
+.grid.is-list .card__meta { justify-content: flex-start; gap: 16px; }
+.grid.is-list .card__fav { left: auto; right: 10px; }
+
+/* ---------- Listing: «Предложить цену», seller reply time ---------- */
+.offerbox summary { list-style: none; cursor: pointer; }
+.offerbox summary::-webkit-details-marker { display: none; }
+.offerbox[open] summary { box-shadow: inset 0 0 0 2px var(--sky); }
+.offerbox__form { margin-top: 10px; padding: 14px; border-radius: 16px; background: var(--bg); }
+.offerbox__quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.offerbox__quick .chip { cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 6px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+.seller__reply { display: flex; align-items: center; gap: 4px; color: var(--green); }
+.seller__reply .ic { width: 14px; height: 14px; }
+.msg--offer p { font-weight: 700; }
+.msg--offer { box-shadow: inset 0 0 0 2px var(--sun); }
+@media (max-width: 819px) {
+  .page-home .hero__lead, .page-home .hero__chips { display: none; } /* the category strip right below does the chips' job */
+  .page-home .hsearch__row { grid-template-columns: auto 1fr auto; }
+  .page-home .hsearch__row select { display: none; } /* city is picked in the catalogue; here it cost 60px */
+  .page-home .hsearch__row .btn { grid-column: auto; min-height: 44px; padding: 0 16px; }
+  .page-home .hsearch__tabs { margin-bottom: 6px; }
+}
+@media (min-width: 820px) {
+  .hero__title { font-size: clamp(34px, 5vw, 56px); }
+  .hero__lead { font-size: 17px; }
+  .page-home .stage { padding: 14px; }
+  .page-home .stage__wires { height: 40px; }
+  .page-home .verdict { margin-top: 8px; padding: 10px 12px; }
+}
+@media (min-width: 900px) {
+  .catstrip__row:not(.catstrip__row--one) { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .catstrip__row:not(.catstrip__row--one) .catchip { white-space: normal; line-height: 1.2; font-size: 13px; padding-right: 10px; min-height: 52px; }
+}
+@media (max-width: 819px) {
+  .page-home .hsearch__row { grid-template-columns: auto minmax(0, 1fr) auto auto; padding-left: 12px; }
+  .section--fresh .section__head h2 { font-size: 22px; }
+}
+.section--fresh .section__head h2::after { display: none; }
+.section--fresh .section__head { align-items: center; }
+@media (min-width: 900px) { .catchip--all { display: none; } }
+
+/* ---------- Catalogue head in one row; «Показать ещё» ---------- */
+.pagehead__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.pagehead__row .region { margin: 0; }
+.pagehead h1 { margin: 6px 0 12px; }
+.more { display: flex; justify-content: center; margin: 22px 0 8px; }
+.more .btn { min-width: 220px; }
+.more .btn[aria-busy="true"] { opacity: .6; pointer-events: none; }
+
+/* ---------- Listing: quick questions, area and safety, similar five in a row ---------- */
+.quickq { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.quickq .chip { cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 7px 12px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 600; }
+.quickq .chip:hover { border-color: var(--sky-2); }
+.sidetips { display: grid; gap: 6px; }
+.sidetips b { display: flex; align-items: center; gap: 6px; }
+.sidetips b .ic { width: 16px; height: 16px; color: var(--sky-2); }
+.sidetips p { margin: 0 0 6px; color: var(--muted); }
+.sidetips ul { margin: 0; padding-left: 18px; color: var(--muted); display: grid; gap: 4px; }
+@media (min-width: 900px) { .grid--five { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+/* ---------- Touch targets on phones (WCAG 2.5.8 min 24px, goal 44px): hit areas grow, the look stays ---------- */
+@media (max-width: 819px), (pointer: coarse) {
+  .logo, .foot .logo { min-height: 44px; }
+  .skip { min-height: 44px; display: inline-flex; align-items: center; }
+  .tabbar a:not(.tabbar__add) { align-self: stretch; align-content: center; min-height: 48px; font-size: 12px; }
+  .card__fav { width: 44px; height: 44px; right: 6px; top: 6px; }
+  .themebtn, .iconbtn, .voicebtn { width: 44px; height: 44px; min-width: 44px; }
+  .btn--sm, .btn { min-height: 44px; }
+  .btn, .btn--sm { font-size: 14px; }
+  .btn--lg { font-size: 16px; }
+  .btn--sm { padding: 0 14px; }
+  /* footer link lists: every link is a full-width row */
+  .foot__cols a, .foot__h + a { display: flex; align-items: center; min-height: 44px; }
+  .foot__cols div { gap: 0; }
+  .foot__cols .foot__h { margin-bottom: 4px; }
+  .crumbs { gap: 0 6px; }
+  .crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
+  .link, .linkbtn, .small.link, a.small { display: inline-flex; align-items: center; min-height: 44px; }
+  summary, .help__q summary, .report summary, .privacy summary { display: flex; align-items: center; min-height: 44px; }
+  .help__q summary { padding: 0; }
+  .chip, .subcats .chip, .activefilters .chip, .offerbox__quick .chip, .quickq .chip, a.chip, button.chip {
+    min-height: 44px; display: inline-flex; align-items: center; font-size: 14px; }
+  .dirtabs a, .legal__nav a, .seg span { display: flex; align-items: center; justify-content: center; min-height: 44px; }
+  .seg span { padding: 0 8px; }
+  .dirtabs, .subcats, .activefilters, .quickq, .offerbox__quick { gap: 8px; }
+  /* iOS zooms into inputs under 16px */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, textarea { font-size: 16px; }
+  select, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]) { min-height: 44px; }
+  /* checkboxes: a bigger box and the whole row is the target */
+  .check, label:has(> input[type=checkbox]), label:has(> input[type=radio]) { min-height: 44px; align-items: center; }
+  input[type=checkbox], input[type=radio] { width: 24px; height: 24px; flex: none; }
+  .check input { width: 24px; height: 24px; }
+  .check a, .muted a, .hint a, .small a { padding: 12px 0; margin: -12px 0; } /* text links in a sentence: taller tap area, same line height */
+}
+
+@media (max-width: 819px), (pointer: coarse) {
+  .hsearch__tabs button, .tabs__item, .examples a { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .examples a { font-size: 14px; }
+  .tabs { gap: 8px; }
+  .viewtoggle .iconbtn { width: 44px; height: 44px; }
+  .viewtoggle { gap: 4px; }
+  select, .hsearch__row select { min-height: 44px; font-size: 16px; }
+  .btn--soft, .btn--ghost-dark { font-size: 14px; }
+}
+@media (max-width: 819px), (pointer: coarse) {
+  .sort select, .region select, .picker__region select, .adm__inline select, .params--edit select { min-height: 44px; font-size: 16px; }
+  .detail__row .btn { font-size: 14px; padding: 0 14px; }
+  .picker__region select, .region select { font-size: 16px; }
+}
+@media (max-width: 819px), (pointer: coarse) { .crumbs { align-items: center; } .crumbs--pad { padding: 6px 0; } }
+
+/* Listing video and «Заполнить по фото» (18.12.2026) */
+.detail__video { margin: 12px 0 0; display: grid; gap: 6px; }
+.detail__video video { width: 100%; max-height: 70vh; border-radius: 16px; background: #000; }
+.detail__video figcaption { display: flex; align-items: center; gap: 6px; }
+.owner__video { margin-top: 12px; }
+.owner__video input[type="file"] { min-height: 44px; }
+.describe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: -4px 0 4px; }
+.describe .btn { min-height: 44px; }
+.describe .btn[disabled] { opacity: .6; cursor: progress; }

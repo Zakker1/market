@@ -1,5 +1,6 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
 
 import '../i18n.dart';
 import '../api.dart';
@@ -10,8 +11,28 @@ import 'compare_screen.dart';
 import 'favorites_screen.dart';
 import 'seller_screen.dart';
 
-class ListingScreen extends StatelessWidget {
+class ListingScreen extends StatefulWidget {
   const ListingScreen({super.key, required this.listing});
+  final Listing listing;
+
+  @override
+  State<ListingScreen> createState() => _ListingScreenState();
+}
+
+class _ListingScreenState extends State<ListingScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // «Для вас» learns only from what the person opens: the server history when signed in, the phone otherwise
+    Api.instance.opened(widget.listing.id);
+  }
+
+  @override
+  Widget build(BuildContext context) => _ListingView(listing: widget.listing);
+}
+
+class _ListingView extends StatelessWidget {
+  const _ListingView({required this.listing});
   final Listing listing;
 
   @override
@@ -76,6 +97,7 @@ class ListingScreen extends StatelessWidget {
                 child: Text(statusText, style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700, fontSize: 13)),
               ),
             ])),
+            if (x.videoUrl != null) _card(_VideoBox(url: x.videoUrl!, poster: x.photos.firstOrNull?.url)),
             InkWell(
               borderRadius: BorderRadius.circular(12),
               onTap: x.ownerId == null
@@ -95,11 +117,37 @@ class ListingScreen extends StatelessWidget {
                   Text(x.sellerName, style: const TextStyle(fontWeight: FontWeight.w700)),
                   Text(x.sellerType == 'business' ? tr('Бизнес-продавец') : tr('Частное лицо'),
                       style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                  if (x.ownerId != null) _ReplyTime(ownerId: x.ownerId!),
                 ]),
               ),
               Icon(LucideIcons.chevronRight, color: AppColors.muted),
             ])),
             ),
+            if (x.direction != 'buy' && x.ownerId != Api.instance.account.value?.id &&
+                (x.status == 'active' || x.status == 'reserved'))
+              _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('Быстрый вопрос'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final q in [
+                    'Здравствуйте! Ещё актуально?', 'Можно посмотреть сегодня?', 'Какой минимальный торг?',
+                    if (x.delivery) 'Отправите в другой город?',
+                  ])
+                    ActionChip(label: Text(tr(q)), onPressed: () => openChatAbout(context, x, text: tr(q))),
+                ]),
+                const SizedBox(height: 14),
+                Text(tr('Как купить безопасно'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                for (final t in [
+                  'Точный адрес не показывается: продавец сообщит его в чате, когда договоритесь о встрече.',
+                  'Не вносите предоплату и не переводите деньги до встречи.',
+                  'Встречайтесь в людном месте и проверяйте товар до оплаты.',
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('• ${tr(t)}', style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.35)),
+                  ),
+              ])),
             _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tr('Характеристики'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
@@ -144,6 +192,15 @@ class ListingScreen extends StatelessWidget {
               Expanded(child: CompareButton(listing: x)),
             ]),
             const SizedBox(height: 8),
+            if (x.direction == 'sale' && x.price > 0 && x.ownerId != Api.instance.account.value?.id &&
+                (x.status == 'active' || x.status == 'reserved')) ...[
+              OutlinedButton.icon(
+                onPressed: () => showOfferSheet(context, x),
+                icon: const Icon(LucideIcons.tag, size: 18),
+                label: Text(tr('Предложить цену')),
+              ),
+              const SizedBox(height: 8),
+            ],
             FilledButton.icon(
               onPressed: x.ownerId != null && x.ownerId == Api.instance.account.value?.id
                   ? null
@@ -181,6 +238,99 @@ class ListingScreen extends StatelessWidget {
       );
 }
 
+
+/// «Обычно отвечает в течение часа»: shown once the seller has answered at least three dialogs.
+class _ReplyTime extends StatelessWidget {
+  const _ReplyTime({required this.ownerId});
+  final String ownerId;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+        future: Api.instance.seller(ownerId),
+        builder: (context, snap) {
+          final t = snap.data?.replyTime, seen = snap.data?.seen;
+          if (t == null && seen == null) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (t != null)
+                Row(children: [
+                  Icon(LucideIcons.clock, size: 13, color: AppColors.green),
+                  const SizedBox(width: 4),
+                  Flexible(child: Text(tr(t), style: TextStyle(color: AppColors.green, fontSize: 13))),
+                ]),
+              if (seen != null) Text(tr(seen), style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            ]),
+          );
+        },
+      );
+}
+
+/// «Предложить цену»: the buyer's price goes to the seller as a chat message.
+Future<void> showOfferSheet(BuildContext context, Listing x) async {
+  if (Api.instance.account.value == null) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Войдите, чтобы написать'))));
+    return;
+  }
+  final price = TextEditingController();
+  final note = TextEditingController();
+  final base = x.price.toDouble();
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheet) => Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(sheet).viewInsets.bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr('Предложить цену'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        Text(trf('В объявлении {price}', {'price': money(x.price)}), style: TextStyle(color: AppColors.muted)),
+        const SizedBox(height: 12),
+        TextField(
+          controller: price,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: tr('Ваша цена, ₸')),
+        ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          for (final k in const [5, 10, 15])
+            ActionChip(
+              label: Text('−$k%'),
+              onPressed: () => price.text = ((base * (100 - k) / 100 / 100).round() * 100).toString(),
+            ),
+        ]),
+        const SizedBox(height: 8),
+        TextField(controller: note, maxLength: 500, decoration: InputDecoration(labelText: tr('Комментарий (необязательно)'))),
+        FilledButton(
+          onPressed: () async {
+            final value = int.tryParse(price.text.replaceAll(RegExp(r'\D'), ''));
+            final messenger = ScaffoldMessenger.of(context);
+            if (value == null) {
+              messenger.showSnackBar(SnackBar(content: Text(tr('Укажите цену'))));
+              return;
+            }
+            try {
+              final conv = await Api.instance.makeOffer(x.id, value, note.text.trim());
+              if (sheet.mounted) Navigator.pop(sheet);
+              if (context.mounted) {
+                await Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(id: conv.id)));
+              }
+            } on ApiException catch (e) {
+              messenger.showSnackBar(SnackBar(content: Text(e.message)));
+            }
+          },
+          child: Text(tr('Отправить продавцу')),
+        ),
+        const SizedBox(height: 6),
+        Text(tr('Предложение придёт продавцу в чат. Он может согласиться, предложить свою цену или отказаться.'),
+            style: TextStyle(color: AppColors.muted, fontSize: 12)),
+      ]),
+    ),
+  );
+  price.dispose();
+  note.dispose();
+}
 
 /// Report a listing to moderators: pick a reason, add an optional comment.
 Future<void> showReportSheet(BuildContext context, Listing x) async {
@@ -225,4 +375,95 @@ Future<void> showReportSheet(BuildContext context, Listing x) async {
     ),
   );
   text.dispose();
+}
+
+
+/// The seller's clip: nothing is downloaded until the person taps play (mobile data).
+class _VideoBox extends StatefulWidget {
+  const _VideoBox({required this.url, this.poster});
+  final String url;
+  final String? poster;
+
+  @override
+  State<_VideoBox> createState() => _VideoBoxState();
+}
+
+class _VideoBoxState extends State<_VideoBox> {
+  VideoPlayerController? _c;
+  bool _failed = false;
+
+  Future<void> _start() async {
+    final c = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    setState(() => _c = c);
+    try {
+      await c.initialize();
+      await c.play();
+      c.addListener(() {
+        if (mounted) setState(() {});
+      });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _c?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _c;
+    final ready = c != null && c.value.isInitialized;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(LucideIcons.play, size: 18, color: AppColors.accent),
+        const SizedBox(width: 6),
+        Text(tr('Видео от продавца'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      ]),
+      const SizedBox(height: 10),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: _failed
+            ? Padding(padding: const EdgeInsets.all(16), child: Text(tr('Видео не открылось. Попробуйте позже.')))
+            : ready
+                ? GestureDetector(
+                    onTap: () => setState(() => c.value.isPlaying ? c.pause() : c.play()),
+                    child: AspectRatio(
+                      aspectRatio: c.value.aspectRatio,
+                      child: Stack(alignment: Alignment.bottomCenter, children: [
+                        VideoPlayer(c),
+                        if (!c.value.isPlaying)
+                          const Center(child: Icon(LucideIcons.play, size: 56, color: Colors.white)),
+                        VideoProgressIndicator(c, allowScrubbing: true),
+                      ]),
+                    ),
+                  )
+                : Semantics(
+                    button: true,
+                    label: tr('Смотреть видео'),
+                    child: InkWell(
+                      onTap: c == null ? _start : null,
+                      child: AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: Stack(fit: StackFit.expand, children: [
+                          if (widget.poster != null)
+                            Image.network(widget.poster!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox())
+                          else
+                            Container(color: Colors.black),
+                          Container(color: Colors.black26),
+                          Center(
+                            child: c == null
+                                ? const Icon(LucideIcons.play, size: 64, color: Colors.white)
+                                : const CircularProgressIndicator(color: Colors.white),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  ),
+      ),
+    ]);
+  }
 }

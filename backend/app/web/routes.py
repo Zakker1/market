@@ -10,6 +10,7 @@ from urllib.parse import quote, urlencode
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
@@ -25,6 +26,7 @@ from ..modules import auth, bot, ranking, trust
 from ..modules import chat as ch
 from ..modules import compare as cmp
 from ..modules import favorites as fav_mod
+from ..modules import feed as feed_mod
 from ..modules import listings as lst
 from ..modules import moderation as mod
 from ..modules import payments as pay
@@ -81,7 +83,7 @@ def local_time(dt: datetime | None, fmt: str = "%d.%m.%Y %H:%M") -> str:
 EVENT_NAMES = {
     "created": "Создано", "published": "Опубликовано", "confirmed": "Актуальность подтверждена", "copied": "Создано копированием", "status": "Статус", "price": "Цена",
     "edit": "Изменено", "reserve_extended": "Резерв продлён", "reserve_expired": "Резерв истёк",
-    "expired": "Срок запроса истёк", "photo_added": "Добавлено фото", "photo_removed": "Удалено фото",
+    "expired": "Срок запроса истёк", "photo_added": "Добавлено фото", "photo_removed": "Удалено фото", "video_added": "Добавлено видео", "video_removed": "Удалено видео",
 }
 
 templates.env.add_extension("jinja2.ext.i18n")
@@ -141,7 +143,8 @@ def listing_jsonld(x) -> dict:
     if x.photos:
         data["image"] = [p.url if p.url.startswith("http") else base + p.url for p in x.photos[:5]]
     data["sku"] = x.id
-    data["category"] = x.category
+    cat = repo.category_by_slug(x.category)
+    data["category"] = cat.name if cat else x.category
     brand = (x.attributes or {}).get("Бренд")
     if brand:
         data["brand"] = {"@type": "Brand", "name": str(brand)[:80]}
@@ -162,6 +165,42 @@ def breadcrumbs_jsonld(x) -> dict:
 
 
 templates.env.globals["breadcrumbs_jsonld"] = breadcrumbs_jsonld
+
+
+def site_jsonld() -> list[dict]:
+    """Home page: the site with its search box (sitelinks search) and the organisation."""
+    base = settings.public_url.rstrip("/")
+    return [
+        {"@context": "https://schema.org", "@type": "WebSite", "name": settings.app_name, "url": f"{base}/",
+         "inLanguage": ["ru", "kk"],
+         "potentialAction": {"@type": "SearchAction", "target": f"{base}/catalog?q={{search_term_string}}",
+                             "query-input": "required name=search_term_string"}},
+        {"@context": "https://schema.org", "@type": "Organization", "name": settings.app_name, "url": f"{base}/",
+         "logo": f"{base}/static/icons/icon-512.png"},
+    ]
+
+
+def catalog_seo(current, city: str, items: list, lang: str) -> tuple[str, str, list[dict]]:
+    """Title, description and structured data of a category (× city) page, from what is really on it."""
+    base = settings.public_url.rstrip("/")
+    name = (current.name_kk if lang == "kk" and current.name_kk else current.name) if current else i18n.gettext("Все объявления")
+    where = i18n.gettext(city) if city else i18n.gettext("Казахстан")
+    title = f"{name}: {i18n.gettext('купить новые и б/у')} ({where})"
+    prices = sorted(x.price for x in items if x.price > 0 and x.direction.value == "sale")
+    desc = f"{len(items)} {i18n.gettext('объявлений')} · {name} · {where}."
+    if prices:
+        desc += f" {i18n.gettext('Цены от')} {money(prices[0])}."
+    desc += " " + i18n.gettext("Свежие сверху, без платного поднятия. История цены у каждого объявления.")
+    crumbs = [("Sauda", f"{base}/"), (i18n.gettext("Каталог"), f"{base}/catalog")]
+    for c in repo.category_path(current.slug) if current else []:
+        crumbs.append((c.name_kk if lang == "kk" and c.name_kk else c.name, f"{base}/catalog?category={c.slug}"))
+    data = [{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i + 1, "name": n, "item": u} for i, (n, u) in enumerate(crumbs)]}]
+    if items:
+        data.append({"@context": "https://schema.org", "@type": "ItemList", "numberOfItems": len(items),
+                     "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": f"{base}/listing/{x.id}",
+                                          "name": x.title} for i, x in enumerate(items[:24])]})
+    return title, desc[:300], data
 
 
 templates.env.globals["listing_jsonld"] = listing_jsonld
@@ -190,6 +229,9 @@ templates.env.globals.update(
     match_labels=MATCH_LABELS,
     category_by_slug=repo.category_by_slug,
     max_photos=settings.max_photos,
+    max_video_mb=settings.max_video_mb,
+    max_video_sec=settings.max_video_sec,
+    vision_on=bool(settings.vision_api_key),
     status_names={s.value: name for s, name in lst.STATUS_NAMES.items()},
     event_names=EVENT_NAMES,
     daily_publications=settings.daily_publications,
@@ -206,6 +248,9 @@ def user_of(request: Request) -> Account | None:
 
 # Texts that app.js shows itself (toasts, switching labels); the page passes their translation in #js-i18n.
 JS_STRINGS = (
+    "Смотрим на фото…", "Черновик составлен по фото автоматически.", "Черновик по похожим объявлениям и цвету на фото.",
+    "Похожие продаются примерно за", "Проверьте и поправьте: заполнены только пустые поля.",
+    "Не получилось. Заполните поля вручную.",
     "Эта функция появится на следующем этапе", "Сравнить можно до пяти объявлений", "В сравнении", "Сравнить",
     "В сравнении 1, добавьте ещё", "Бюджет до, ₸", "Доплата, ₸", "Цена, ₸", "Бесплатно", "Без фото",
     "Отметьте объявления", "Похоже на просьбу о предоплате. Будьте осторожны.", "Не получилось", "В избранном",
@@ -244,22 +289,42 @@ def _dec(raw: str | None) -> Decimal | None:
 
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request):
-    # «Свежие объявления»: only by freshness (no VIP or promotion), the newest one shown large
-    fresh = search_listings(direction=Direction.sale)[:9]
+    # «Свежие объявления»: only by freshness (no VIP or promotion), all cards the same size
+    fresh = search_listings(direction=Direction.sale)[:10]
     requests_ = search_listings(direction=Direction.buy)[:3]
     swaps = search_listings(direction=Direction.exchange)[:1]
-    # one live example for each direction card
     # one live example for each direction card: the newest one with a price and a real title
     def example(items):
         return next((x for x in items if x.price > 0 and len(x.title) > 6), items[0] if items else None)
 
     examples = {"sale": example(fresh), "buy": example(requests_), "exchange": swaps[0] if swaps else None}
-    stats = {
-        "listings": len(search_listings()),
-        "cities": len(repo.CITIES),
-        "categories": len(repo.categories()),
-    }
-    return render(request, "home.html", fresh=fresh, requests=requests_, stats=stats, examples=examples)
+    # «Для вас»: only from the person's own views and favourites, never from payment (modules/feed.py).
+    # A guest's signals live in the browser, so app.js asks /for-you/cards for that block.
+    user = user_of(request)
+    for_you = feed_mod.build(user.id, limit=10, name_of=feed_mod.category_name) if user else None
+    if for_you is not None and not for_you.personal:
+        for_you = None
+    return render(request, "home.html", fresh=fresh, requests=requests_, examples=examples, for_you=for_you,
+                  page_jsonld=site_jsonld())
+
+
+@router.get("/for-you/cards", response_class=HTMLResponse)
+def for_you_cards(request: Request, seed: str = "", seen: str = ""):
+    """The «Для вас» block for a guest: ids of hearts (`seed`) and recently opened listings (`seen`) kept on
+    the device."""
+    user = user_of(request)
+
+    def ids(raw: str) -> list[str]:
+        return [x.strip() for x in raw.split(",")[: feed_mod.MAX_SEEDS] if x.strip()]
+
+    feed = feed_mod.build(user.id if user else None, ids(seed), limit=10, name_of=feed_mod.category_name,
+                          seen_ids=ids(seen))
+    if not feed.personal:
+        return HTMLResponse("")
+    return render(request, "partials/for_you.html", for_you=feed)
+
+
+PAGE = 24
 
 
 @router.get("/catalog", response_class=HTMLResponse)
@@ -268,7 +333,7 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
             attr: list[str] = Query(default_factory=list, max_length=30),
             range_: list[str] = Query(default_factory=list, alias="range", max_length=10),
             seller_type: str = "", with_photo: str = "", delivery: str = "", district: str = "", posted: str = "",
-            group: str = "", nogroup: str = "", exact: str = ""):
+            group: str = "", nogroup: str = "", exact: str = "", page: int = Query(1, ge=1, le=1000)):
     # The filter form sends free-text characteristics as `t.Модель` and number ranges as `rmin.Год`/`rmax.Год`;
     # links and the API use the canonical `attr=Модель:…` and `range=Год:2015-2020`.
     attr, range_ = list(attr), list(range_)
@@ -317,7 +382,7 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
     section = path[0] if path else None
     fresh = ranking.fresh_dates(items)
     why = {x.id: ranking.explain(x, q=q, city=city or None, sort=sort, fresh=fresh.get(x.id), near=near) for x in items}
-    search_id = analytics.log_search(q, len(items)) if q.strip() and not group else None
+    search_id = analytics.log_search(q, len(items)) if q.strip() and not group and page == 1 else None
     ungrouped = set(filter(None, request.cookies.get("ungroup", "").split(".")))
     total = len(items)
     groups: dict = {}
@@ -326,12 +391,50 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
         items, groups = ranking.group_similar(items, ungrouped)
         if group and group in groups:  # «ещё N похожих»: the group opened on its own
             lead = next((x for x in items if x.id == group), None)
-    return render(request, "catalog.html", items=items, filters=filters, sorts=SORTS, current_category=current, why=why,
+    # «Показать ещё»: PAGE cards at a time; the button fetches only the next part (no full reload)
+    shown = items[: PAGE * page]
+    if request.headers.get("x-requested-with") == "fetch" and page > 1:
+        return render(request, "partials/cards.html", items=items[PAGE * (page - 1): PAGE * page], why=why,
+                      groups=groups, more=len(items) > PAGE * page, page=page)
+    # SEO: a category, or a category in a city, is its own page; any other filter, a text search, a sort or a
+    # further page is the same page narrowed down, so it points to that page and is not indexed itself.
+    canon_q = [("category", current.slug)] if current else []
+    if city in repo.CITIES:
+        canon_q.append(("city", city))
+    canon = "/catalog" + (f"?{urlencode(canon_q)}" if canon_q else "")
+    extra = {k for k, v in filters.items() if v and k not in ("category", "city") and not (k == "sort" and v == "new")}
+    seo_title, seo_description, seo_ld = catalog_seo(current, city if city in repo.CITIES else "", items, i18n.current())
+    return render(request, "catalog.html", canon_path=canon, noindex=bool(extra or chosen or spans or page > 1),
+                  seo_title=seo_title, seo_description=seo_description, page_jsonld=seo_ld,
+                  items=shown, more=len(items) > len(shown), page=page, found=len(items),
+                  filters=filters, sorts=SORTS, current_category=current, why=why,
                   groups=groups, group_lead=lead, total=total, nogroup=bool(nogroup), search_id=search_id,
                   located=bool(here), understood=understood, partial=partial,
                   path=path, subcategories=[x for x in repo.categories() if section and x.parent == section.slug],
                   attr_filters=spec["attributes"], chosen=chosen, ranges_in=ranges_in, spec=spec,
-                  active=_active_filters(filters, chosen, ranges_in, spec))
+                  active=_active_filters(filters, chosen, ranges_in, spec),
+                  view="list" if request.cookies.get("view") == "list" else "grid")
+
+
+@router.post("/catalog/save")
+def catalog_save(request: Request, q: str = Form(""), category: str = Form(""), city: str = Form(""),
+                 price_max: str = Form(""), direction: str = Form("")):
+    """«Сохранить поиск»: the catalog's query becomes a search task; the bot then reports new matches."""
+    back = "/catalog?" + urlencode({k: v for k, v in (("q", q), ("category", category), ("city", city),
+                                                      ("price_max", price_max), ("direction", direction)) if v})
+    user = _need_user(request, back)
+    if isinstance(user, RedirectResponse):
+        return user
+    if not q.strip() and not repo.category_by_slug(category):
+        return RedirectResponse(back, status_code=303)
+    params = _task_params(q[:200], category if repo.category_by_slug(category) else "", "1", price_max, city, "")
+    params.text = q[:200]
+    try:
+        task = tk.create(user, tk.TaskIn(params=params))
+    except HTTPException as exc:
+        target = "/access" if exc.status_code == 402 else "/tasks"
+        return RedirectResponse(f"{target}?err={quote(str(exc.detail))}", status_code=303)
+    return RedirectResponse(f"/tasks/{task.id}", status_code=303)
 
 
 def _active_filters(filters: dict, chosen: dict, ranges_in: dict, spec: dict) -> list[tuple[str, str]]:
@@ -398,7 +501,13 @@ def listing_page(request: Request, listing_id: str):
     user = user_of(request)
     listing = lst.visible_listing(listing_id, user)  # 404 for someone else's draft
     is_owner = bool(user and listing.owner_id == user.id)
-    similar = [x for x in search_listings(category=listing.category) if x.id != listing.id][:4]
+    # «Похожие»: the same subcategory first, then the rest of its section; five in a row on a computer
+    path_ = repo.category_path(listing.category)
+    similar = [x for x in search_listings(category=listing.category) if x.id != listing.id][:10]
+    if len(similar) < 10 and path_ and path_[0].slug != listing.category:
+        seen_ids = {x.id for x in similar} | {listing.id}
+        similar += [x for x in search_listings(category=path_[0].slug) if x.id not in seen_ids][:10 - len(similar)]
+    similar = similar[:10]
     moderation_info = None
     if is_owner and listing.status.value in ("pending", "rejected"):
         moderation_info = {
@@ -658,6 +767,12 @@ async def post_submit(request: Request):
             listing = attach_photo(listing, await read_limited(f))
         except HTTPException:
             skipped += 1
+    video = raw.get("video")
+    if isinstance(video, UploadFile) and video.filename:
+        try:
+            listing = await run_in_threadpool(lst.attach_video, listing, await lst.read_video(video), user.id)
+        except HTTPException:
+            skipped += 1
     suffix = f"&skipped={skipped}" if skipped else ""
     if data.draft:
         return RedirectResponse(f"/listing/{listing.id}?draft=1{suffix}", status_code=303)
@@ -854,8 +969,8 @@ FAQ = [
         ("Что умеет умный поиск?", ("Опишите, что ищете, своими словами на русском или казахском. Бот найдёт подходящие "
                                    "объявления и будет присылать новые совпадения, пока задание активно.")),
         ("Сколько стоит доступ?", "Доступ к умному поиску, «Покупке» и «Обмену» оплачивается за период. Автопродления нет."),
-        ("Можно ли платно поднять объявление?", ("Нет. Платного продвижения на Sauda нет: выдача зависит только от "
-                                                "соответствия запросу и свежести.")),
+        ("Можно ли платно поднять объявление?", ("Нет, платного продвижения на Sauda нет. Порядок зависит только от "
+                                                "совпадения с запросом и свежести.")),
     ]),
     ("Безопасность", [
         ("Продавец просит предоплату. Что делать?", ("Не переводите деньги заранее и не переходите по ссылкам на оплату. "
@@ -1239,6 +1354,21 @@ def listing_chat(request: Request, listing_id: str, text: str = Form("")):
     return RedirectResponse(f"/chats/{conv.id}", status_code=303)
 
 
+@router.post("/listing/{listing_id}/offer")
+def listing_offer(request: Request, listing_id: str, price: str = Form(""), text: str = Form("")):
+    user = _need_user(request, f"/listing/{listing_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    value = _dec("".join(c for c in price if c.isdigit()))
+    try:
+        if value is None:
+            raise HTTPException(422, "Укажите цену")
+        conv = ch.offer(listing_id, user, value, text[:500])
+    except HTTPException as exc:
+        return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}", status_code=303)
+    return RedirectResponse(f"/chats/{conv.id}#end", status_code=303)
+
+
 @router.get("/chats", response_class=HTMLResponse)
 def chats_page(request: Request):
     user = _need_user(request, "/chats")
@@ -1496,6 +1626,44 @@ def listing_price(request: Request, listing_id: str, price: str = Form("")):
         detail = exc.detail if isinstance(exc, HTTPException) else "Проверьте цену"
         return RedirectResponse(f"/listing/{listing_id}?err={quote(str(detail))}", status_code=303)
     return RedirectResponse(f"/listing/{listing_id}?done=price", status_code=303)
+
+
+@router.post("/listing/{listing_id}/video")
+async def listing_video(request: Request, listing_id: str):
+    """Add, replace or remove the listing's clip (owner only)."""
+    user = _need_user(request, f"/listing/{listing_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    raw = await request.form()
+    try:
+        listing = lst.owned(listing_id, user)
+        f = raw.get("video")
+        if raw.get("remove") == "1":
+            lst.detach_video(listing, user.id)
+        elif isinstance(f, UploadFile) and f.filename:
+            await run_in_threadpool(lst.attach_video, listing, await lst.read_video(f), user.id)
+        else:
+            raise HTTPException(400, "Выберите видео")
+    except HTTPException as exc:
+        return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}#video", status_code=303)
+    return RedirectResponse(f"/listing/{listing_id}?done=video#video", status_code=303)
+
+
+@router.post("/post/describe")
+async def post_describe(request: Request):
+    """«Описание по фото» on the posting form: a draft the person checks; nothing is saved."""
+    user = user_of(request)
+    if not user:
+        return JSONResponse({"detail": "Войдите, чтобы подать объявление"}, status_code=401)
+    raw = await request.form()
+    f = raw.get("photo")
+    if not isinstance(f, UploadFile) or not f.filename:
+        return JSONResponse({"detail": "Сначала добавьте фото"}, status_code=400)
+    try:
+        draft = await run_in_threadpool(lst.describe, await read_limited(f), user)
+    except HTTPException as exc:
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+    return JSONResponse(draft.model_dump())
 
 
 # ---------- paid access ----------
@@ -1796,7 +1964,7 @@ def compare_page(request: Request, ids: str = ""):
 
 # ---------- SEO and app links ----------
 
-PRIVATE_PATHS = ["/offline", "/profile", "/chats", "/notifications", "/favorites", "/access", "/tasks", "/pay/", "/admin",
+PRIVATE_PATHS = ["/offline", "/history", "/for-you/", "/profile", "/chats", "/notifications", "/favorites", "/access", "/tasks", "/pay/", "/admin",
                  "/moderation", "/login", "/post", "/compare", "/lang/", "/api/"]
 
 

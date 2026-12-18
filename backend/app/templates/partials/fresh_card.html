@@ -1,0 +1,27 @@
+{% from "partials/card.html" import icon with context %}
+{% from "partials/category_art.html" import cat_art %}
+
+{% macro fresh_card(item, lead, i) -%}
+{% set top = top_slug(item.category) %}
+{% set cat = category_by_slug(item.category) %}
+{% set hist = item.price_history %}
+{% set dropped = hist|length > 1 and hist[-1].price < hist[0].price %}
+<a class="fc{% if lead %} fc--lead{% endif %} reveal" href="/listing/{{ item.id }}" style="--i:{{ i }};--h:{{ item.hue }}">
+  <span class="fc__pic{% if not item.photos %} fc__pic--art{% endif %}">
+    {% if item.photos %}<img src="{{ item.photos[0].url if lead else item.photos[0].thumb_url }}" alt="" loading="lazy" decoding="async">
+    {% else %}<span class="fc__art">{{ cat_art(top) }}</span>{% endif %}
+    <span class="fc__when{% if is_new(item.created_at) %} is-new{% endif %}">{% if is_new(item.created_at) %}{{ _("только что") }}{% else %}{{ item.created_at|ago }}{% endif %}</span>
+  </span>
+  <span class="fc__body">
+    <span class="fc__price">{{ item.price|money }}{% if dropped %} <s>{{ hist[0].price|money }}</s>{% endif %}</span>
+    {% if dropped %}<span class="fc__drop">{{ icon("trend") }}{{ _("цена снизилась") }}</span>{% endif %}
+    <span class="fc__title">{{ item.title }}</span>
+    <span class="fc__meta">
+      <span class="fc__cat"><span class="fc__mini">{{ cat_art(top) }}</span>{{ cat.name|t if cat else "" }}</span>
+      <span>{{ icon("pin") }}{% if item.district %}{{ item.district }}, {% endif %}{{ item.city|t }}</span>
+    </span>
+    {% if hist|length > 1 %}<span class="fc__hist">{{ _("История цены") }}: {% for h in hist[-3:] %}{{ h.price|money }}{% if not loop.last %} → {% endif %}{% endfor %}</span>{% endif %}
+  </span>
+  <button class="card__fav fc__fav{% if fav_ids and item.id in fav_ids %} is-on{% endif %}" type="button" aria-label="{{ _("В избранное") }}" aria-pressed="{{ 'true' if fav_ids and item.id in fav_ids else 'false' }}" data-fav="{{ item.id }}">{{ icon("heart") }}</button>
+</a>
+{%- endmacro %}

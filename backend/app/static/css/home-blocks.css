@@ -110,3 +110,17 @@
   .dir2__art, .ticket, .fc__pic img, .fc__art, .perk2__art { transition: none !important; transform: none !important; }
   .fc__when.is-new::before { animation: none; }
 }
+
+/* «Для вас»: from the person's own views and favourites; each card says why it is here */
+.section--foryou { padding-bottom: 0; }
+.foryou__note { font-size: .86rem; color: var(--muted); }
+.foryou__item { display: grid; grid-template-rows: 1fr auto; gap: 6px; min-width: 0; }
+.foryou__why { font-size: .8rem; line-height: 1.3; color: var(--muted); padding: 0 6px; overflow-wrap: anywhere; }
+.foryou__sub { margin: 6px 0 10px; font-size: 1.05rem; }
+.foryou__recent { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(132px, 160px); gap: 10px; overflow-x: auto;
+  padding-bottom: 6px; margin-bottom: 16px; scroll-snap-type: x proximity; }
+.foryou__mini { display: grid; gap: 4px; color: var(--text); text-decoration: none; scroll-snap-align: start; min-height: 44px; }
+.foryou__mini-pic { aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: hsl(var(--h) 60% 88%); }
+.foryou__mini-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foryou__mini-price { font-weight: 700; font-size: .9rem; }
+.foryou__mini-title { font-size: .8rem; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

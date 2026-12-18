@@ -8,7 +8,7 @@
   {% if not data %}
   <div class="empty"><span class="empty__ic">{{ icon("search") }}</span><h2>{{ error|t }}</h2><p>{{ _("Нажмите «Сравнить» на странице объявления. Можно выбрать до пяти.") }}</p></div>
   {% else %}
-  <p class="muted small">{{ _("Показано только то, что указали продавцы. Система не выбирает лучший вариант за вас.") }}</p>
+  <p class="muted small">{{ _("Здесь только то, что указали продавцы. Лучший вариант выбираете вы.") }}</p>
   <div class="cmp" style="--n:{{ data.columns|length }}">
     <div class="cmp__row cmp__row--head"><span></span>
       {% for c in data.columns %}

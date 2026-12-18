@@ -656,6 +656,41 @@
       });
     };
     if (cat && grid) { cat.addEventListener("change", build); build(); }
+
+    /* «Заполнить по фото»: a draft from the first photo; only empty fields are filled, the person checks it all */
+    const desc = $("[data-describe]", pf), photos = $('input[name="photos"]', pf);
+    if (desc && photos) {
+      const note = $("[data-describe-note]", desc), run = $("[data-describe-run]", desc);
+      photos.addEventListener("change", () => { desc.hidden = !photos.files.length; });
+      run.addEventListener("click", async () => {
+        const file = photos.files[0];
+        if (!file) return;
+        run.disabled = true;
+        note.textContent = tr("Смотрим на фото…");
+        try {
+          const body = new FormData();
+          body.append("photo", file);
+          const r = await fetch("/post/describe", { method: "POST", body, credentials: "same-origin", headers: { "x-requested-with": "fetch" } });
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.detail || "");
+          const setIfEmpty = (name, v) => { const f = $(`[name="${name}"]`, pf); if (f && v && !f.value.trim()) f.value = v; };
+          setIfEmpty("title", d.title);
+          setIfEmpty("description", d.description);
+          if (d.category && cat && !cat.value && [...cat.options].some((o) => o.value === d.category)) {
+            cat.value = d.category;
+          }
+          Object.entries(d.attributes || {}).forEach(([k, v]) => { if (!kept[k]) kept[k] = v; });
+          if (cat && grid) build();
+          pf.dispatchEvent(new Event("input"));
+          const parts = [d.source === "ai" ? tr("Черновик составлен по фото автоматически.") : tr("Черновик по похожим объявлениям и цвету на фото.")];
+          if (d.price_hint) parts.push(tr("Похожие продаются примерно за") + " " + fmt(d.price_hint) + ".");
+          parts.push(tr("Проверьте и поправьте: заполнены только пустые поля."));
+          note.textContent = parts.join(" ");
+        } catch (err) {
+          note.textContent = err.message || tr("Не получилось. Заполните поля вручную.");
+        } finally { run.disabled = false; }
+      });
+    }
   }
 
   /* Photo picker: previews of chosen files */
@@ -855,6 +890,35 @@
     } catch (_) { /* try again on the next page */ }
   })();
 
+  /* «Для вас» for a guest: hearts and the last opened listings stay on this device; the server only gets ids */
+  const SEEN_KEY = "sauda:seen";
+  const seenId = $("[data-seen]")?.getAttribute("data-seen");
+  if (!signedIn && seenId && /^[\w-]{1,32}$/.test(seenId)) {
+    try {
+      const old = JSON.parse(localStorage.getItem(SEEN_KEY)) || [];
+      localStorage.setItem(SEEN_KEY, JSON.stringify([seenId, ...old.filter((x) => x !== seenId)].slice(0, 30)));
+    } catch { /* storage off */ }
+  }
+  const forYou = $("[data-for-you]");
+  if (forYou && !signedIn) {
+    let seen = [];
+    try { seen = (JSON.parse(localStorage.getItem(SEEN_KEY)) || []).filter((x) => typeof x === "string" && /^[\w-]{1,32}$/.test(x)); } catch { /* none */ }
+    const favs = loadGuestFavs().slice(0, 60);
+    if (favs.length || seen.length) {
+      const q = new URLSearchParams({ seed: favs.join(","), seen: seen.join(",") });
+      fetch("/for-you/cards?" + q, { credentials: "same-origin" })
+        .then((r) => (r.ok ? r.text() : ""))
+        .then((html) => {
+          if (!html.trim()) return;
+          forYou.innerHTML = html;
+          forYou.hidden = false;
+          forYou.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+          loadGuestFavs().forEach((id) => forYou.querySelectorAll(`[data-fav="${id}"]`).forEach((b) => setFav(b, true, tr("В избранном"), tr("В избранное"))));
+        })
+        .catch(() => { /* offline: the block stays hidden */ });
+    }
+  }
+
   /* Receipt: print or save as PDF */
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-print]")) window.print();
@@ -889,5 +953,54 @@
   if (retry) {
     retry.addEventListener("click", (e) => { e.preventDefault(); location.reload(); });
     addEventListener("online", () => location.reload());
+  }
+  /* Catalogue: grid or list; the cookie lets the server render the same view next time (no flash) */
+  const viewGrid = $("[data-view-grid]");
+  $$("[data-view]").forEach((b) => b.addEventListener("click", () => {
+    const list = b.dataset.view === "list";
+    if (viewGrid) viewGrid.classList.toggle("is-list", list);
+    $$("[data-view]").forEach((x) => { const on = x === b; x.classList.toggle("is-on", on); x.setAttribute("aria-pressed", String(on)); });
+    document.cookie = "view=" + (list ? "list" : "grid") + "; path=/; max-age=31536000; samesite=lax";
+  }));
+
+  /* «Предложить цену»: quick amounts fill the field */
+  $$("[data-offer]").forEach((b) => b.addEventListener("click", () => {
+    const input = b.closest("form").querySelector('input[name="price"]');
+    input.value = b.dataset.offer; input.focus();
+  }));
+  /* Catalogue «Показать ещё»: the next cards are fetched and added under the ones already shown */
+  const more = $("[data-more]");
+  if (more && viewGrid) {
+    more.addEventListener("click", async (e) => {
+      e.preventDefault();
+      more.setAttribute("aria-busy", "true");
+      try {
+        const r = await fetch(more.href, { headers: { "x-requested-with": "fetch" } });
+        if (!r.ok) throw new Error(String(r.status));
+        const tpl = document.createElement("template");
+        tpl.innerHTML = await r.text();
+        const next = tpl.content.querySelector("[data-more-next]");
+        if (next) next.remove();
+        const start = viewGrid.children.length;
+        viewGrid.append(tpl.content);
+        [...viewGrid.children].slice(start).forEach((c, i) => {
+          c.style.setProperty("--i", i % 8);
+          if (c.classList.contains("reveal")) io.observe(c);
+          const fav = c.querySelector("[data-fav]");
+          if (fav && !signedIn && loadGuestFavs().includes(fav.dataset.fav)) setFav(fav, true, tr("В избранном"), tr("В избранное"));
+        });
+        if (next) {
+          const u = new URL(more.href, location.href);
+          u.searchParams.set("page", next.dataset.moreNext);
+          more.href = u.toString();
+        } else {
+          more.parentElement.remove();
+        }
+      } catch (err) {
+        location.href = more.href; // fall back to the plain link
+      } finally {
+        more.removeAttribute("aria-busy");
+      }
+    });
   }
 })();

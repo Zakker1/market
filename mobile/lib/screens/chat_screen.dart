@@ -241,7 +241,9 @@ class _Bubble extends StatelessWidget {
         decoration: BoxDecoration(
           color: m.mine ? AppColors.strong : AppColors.card,
           borderRadius: BorderRadius.circular(16),
-          border: m.warning ? Border.all(color: AppColors.amber, width: 2) : null,
+          border: m.warning
+              ? Border.all(color: AppColors.amber, width: 2)
+              : m.body.startsWith('Предлагаю цену: ') ? Border.all(color: AppColors.sun, width: 2) : null,
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(m.body, style: TextStyle(color: m.mine ? AppColors.onStrong : AppColors.text)),
@@ -261,13 +263,13 @@ class _Bubble extends StatelessWidget {
 }
 
 /// Opens (or creates) the dialog about a listing; asks to sign in first.
-Future<void> openChatAbout(BuildContext context, Listing x) async {
+Future<void> openChatAbout(BuildContext context, Listing x, {String text = ''}) async {
   if (Api.instance.account.value == null) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Войдите, чтобы написать'))));
     return;
   }
   try {
-    final conv = await Api.instance.startChat(x.id);
+    final conv = await Api.instance.startChat(x.id, text: text);
     if (!context.mounted) return;
     await Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(id: conv.id)));
   } on ApiException catch (e) {
