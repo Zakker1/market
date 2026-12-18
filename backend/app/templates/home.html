@@ -46,7 +46,7 @@
           <span class="is-on">{{ _("ищете") }}</span><span>{{ _("продаёте") }}</span><span>{{ _("меняете") }}</span>
         </span>
       </h1>
-      <p class="hero__lead rise" style="--d:2">{{ _("Опишите товар своими словами на русском или казахском. Бот сам подберёт объявления, соберёт партию из нескольких продавцов и сообщит, когда появится новое.") }}</p>
+      <p class="hero__lead rise" style="--d:2">{{ _("Напишите своими словами, по-русски или по-казахски. Бот подберёт объявления, соберёт партию у нескольких продавцов и напишет, когда появится новое.") }}</p>
 
       <form class="hsearch rise" style="--d:3" action="/catalog" data-hsearch>
         <div class="hsearch__tabs" role="tablist" aria-label="{{ _("Направление") }}">
@@ -156,14 +156,14 @@
 
 <section class="section">
   <div class="wrap">
-    <div class="section__head reveal"><h2>{{ _("Три направления на одной площадке") }}</h2></div>
+    <div class="section__head reveal"><h2>{{ _("Продать, купить или обменять") }}</h2></div>
     <div class="dirs2">
       {% set ex = examples.sale %}
       <a class="dir2 dir2--sale reveal" href="/catalog?direction=sale">
         <span class="dir2__art">{{ scene_art("sale") }}</span>
         <span class="dir2__copy">
           <h3>{{ _("Продажа") }}</h3>
-          <p>{{ _("Обычные объявления продавцов: частных и бизнеса. История цены видна всем.") }}</p>
+          <p>{{ _("Объявления от частников и бизнеса. Историю цены видят все.") }}</p>
           {% if ex %}<span class="ticket"><small>{{ _("Сейчас продают") }}</small><b>{{ ex.title }}</b><em>{{ ex.price|money }} · {{ ex.city|t }}</em></span>{% endif %}
           <span class="dir__go">{{ _("Смотреть") }} {{ icon("arrow") }}</span>
         </span>
@@ -183,7 +183,7 @@
         <span class="dir2__art">{{ scene_art("exchange") }}</span>
         <span class="dir2__copy">
           <h3>{{ _("Обмен") }}</h3>
-          <p>{{ _("Меняйтесь вещами с доплатой или без. Бот найдёт взаимовыгодные варианты.") }}</p>
+          <p>{{ _("Меняйтесь вещами, с доплатой или без. Бот найдёт встречные предложения.") }}</p>
           {% if ex %}<span class="ticket"><small>{{ _("Сейчас меняют") }}</small><b>{{ ex.title }}</b><em>{% if ex.exchange_for %}{{ _("Взамен:") }} {{ ex.exchange_for }}{% else %}{{ ex.city|t }}{% endif %}</em></span>{% endif %}
           <span class="dir__go">{{ _("Варианты обмена") }} {{ icon("arrow") }}</span>
         </span>
@@ -196,11 +196,11 @@
   <div class="wrap how__in">
     <div class="how__copy reveal">
       <span class="pill">{{ icon("bot") }} {{ _("Как работает бот") }}</span>
-      <h2>{{ _("Вы описываете, бот ищет. Днём и ночью.") }}</h2>
+      <h2>{{ _("Вы пишете, что нужно, а бот ищет круглые сутки") }}</h2>
       <ol class="steps">
         <li><b>{{ _("Пишете как удобно") }}</b><span>{{ _("«Куплю 15 ноутбуков до 2,7 млн» или «PS5 сатып аламын».") }}</span></li>
         <li><b>{{ _("Проверяете параметры") }}</b><span>{{ _("Бот показывает, что понял: категорию, количество, бюджет, город. Всё можно поправить.") }}</span></li>
-        <li><b>{{ _("Получаете совпадения") }}</b><span>{{ _("Каждое помечено честно: полное, частичное, совокупное или неопределённое.") }}</span></li>
+        <li><b>{{ _("Получаете совпадения") }}</b><span>{{ _("У каждого есть пометка: полное, частичное, совокупное или неопределённое.") }}</span></li>
         <li><b>{{ _("Узнаёте о новых первым") }}</b><span>{{ _("Бот следит за новыми объявлениями и снижением цены и не присылает повторов.") }}</span></li>
       </ol>
       <a class="btn btn--primary btn--lg" href="/bot">{{ _("Попробовать умный поиск") }} {{ icon("arrow") }}</a>
@@ -219,10 +219,10 @@
 <section class="section">
   <div class="wrap">
     <div class="perks2">
-      <div class="perk2 perk2--wide reveal"><span class="perk2__art">{{ scene_art("fair") }}</span><div><h3>{{ _("Честная выдача") }}</h3><p>{{ _("Никаких VIP и поднятий. Объявления ранжируются по релевантности и свежести.") }}</p></div></div>
-      <div class="perk2 reveal" style="--i:1"><span class="perk2__art">{{ scene_art("safety") }}</span><div><h3>{{ _("Безопасность") }}</h3><p>{{ _("Вход по SMS, модерация, жалобы и блокировки. Точный адрес не показывается.") }}</p></div></div>
-      <div class="perk2 reveal" style="--i:2"><span class="perk2__art">{{ scene_art("price") }}</span><div><h3>{{ _("Слежение за ценой") }}</h3><p>{{ _("Публичная история цены и уведомление, когда понравившийся товар подешевеет.") }}</p></div></div>
-      <div class="perk2 perk2--wide reveal" style="--i:3"><span class="perk2__art">{{ scene_art("lang") }}</span><div><h3>{{ _("Қазақша және орысша") }}</h3><p>{{ _("Интерфейс и умный поиск на двух языках, включая смешанную речь.") }}</p></div></div>
+      <div class="perk2 perk2--wide reveal"><span class="perk2__art">{{ scene_art("fair") }}</span><div><h3>{{ _("Честная выдача") }}</h3><p>{{ _("VIP и платных поднятий нет. Порядок зависит от совпадения с запросом и свежести.") }}</p></div></div>
+      <div class="perk2 reveal" style="--i:1"><span class="perk2__art">{{ scene_art("safety") }}</span><div><h3>{{ _("Безопасность") }}</h3><p>{{ _("Вход по SMS, модерация, жалобы и блокировки. Точный адрес мы не показываем.") }}</p></div></div>
+      <div class="perk2 reveal" style="--i:2"><span class="perk2__art">{{ scene_art("price") }}</span><div><h3>{{ _("Слежение за ценой") }}</h3><p>{{ _("История цены открыта всем. Если понравившийся товар подешевеет, мы сообщим.") }}</p></div></div>
+      <div class="perk2 perk2--wide reveal" style="--i:3"><span class="perk2__art">{{ scene_art("lang") }}</span><div><h3>{{ _("Қазақша және орысша") }}</h3><p>{{ _("Сайт и умный поиск понимают оба языка, даже если вы их смешиваете.") }}</p></div></div>
     </div>
   </div>
 </section>
@@ -231,8 +231,8 @@
   <div class="wrap app-promo__in">
     <div class="app-promo__copy reveal">
       <span class="pill pill--glass">{{ _("Скоро в App Store и Google Play") }}</span>
-      <h2>{{ _("Всё то же самое в кармане") }}</h2>
-      <p>{{ _("Мобильное приложение для iOS и Android с тем же аккаунтом, черновиками и уведомлениями от бота.") }}</p>
+      <h2>{{ _("То же самое в телефоне") }}</h2>
+      <p>{{ _("Приложение для iOS и Android. Аккаунт, черновики и уведомления от бота те же, что на сайте.") }}</p>
       <ul class="ticks">
         <li>{{ icon("check") }} {{ _("Черновики синхронизируются с сайтом") }}</li>
         <li>{{ icon("check") }} {{ _("Push о новых совпадениях") }}</li>
@@ -265,8 +265,8 @@
 
 <section class="cta">
   <div class="wrap cta__in reveal">
-    <h2>{{ _("Продайте ненужное сегодня") }}</h2>
-    <p>{{ _("Объявление публикуется за минуту и сразу попадает в поиск бота у покупателей.") }}</p>
+    <h2>{{ _("Есть что продать?") }}</h2>
+    <p>{{ _("Объявление подаётся за минуту, и бот сразу начинает предлагать его покупателям.") }}</p>
     <div class="cta__btns">
       <a class="btn btn--accent btn--lg" href="/post">{{ icon("plus") }} {{ _("Подать объявление") }}</a>
       <a class="btn btn--ghost btn--lg" href="/bot">{{ icon("bot") }} {{ _("Найти через бота") }}</a>

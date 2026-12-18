@@ -4,7 +4,7 @@
 {% block content %}
 <div class="wrap wrap--narrow">
   <h1>{{ _("Обратная связь") }}</h1>
-  {% if sent %}<p class="notice notice--ok">{{ _("Спасибо! Мы прочитаем каждое сообщение.") }}</p>{% endif %}
+  {% if sent %}<p class="notice notice--ok">{{ _("Спасибо, мы читаем все сообщения.") }}</p>{% endif %}
   {% if err %}<p class="notice notice--err">{{ err }}</p>{% endif %}
   <p>{{ _("Расскажите, что понравилось, что сломалось и чего не хватает.") }}</p>
   <form method="post" action="/feedback" class="form">

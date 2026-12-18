@@ -115,3 +115,7 @@
 {"type": "relation", "from": "Сохранить поиск и вид выдачи", "to": "Sauda", "relationType": "applies_to"}
 {"type": "entity", "name": "Проблема: белый экран Flutter web в облачной сессии", "entityType": "problem", "observations": ["CanvasKit по умолчанию с www.gstatic.com, хост закрыт прокси", "Решение: flutter build web --no-web-resources-cdn"]}
 {"type": "relation", "from": "Проблема: белый экран Flutter web в облачной сессии", "to": "Sauda", "relationType": "applies_to"}
+{"type": "entity", "name": "Решение: зоны нажатия 44 px на телефоне", "entityType": "decision", "observations": ["18.12.2026: блок в конце app.css под @media (max-width: 819px), (pointer: coarse)", "Поля 16 px против зума iOS, чекбоксы 24 px со строкой 44 px"]}
+{"type": "entity", "name": "Проблема: высокий TBT главной в headless Playwright", "entityType": "problem", "observations": ["Headless Chromium рисует WebGL программно (SwiftShader), TBT ~1.7 с завышен", "3D уже в лёгком режиме на телефоне; в облаке executable_path=/opt/pw-browsers/chromium"]}
+{"type": "relation", "from": "Решение: зоны нажатия 44 px на телефоне", "to": "Sauda", "relationType": "applies_to"}
+{"type": "relation", "from": "Проблема: высокий TBT главной в headless Playwright", "to": "Sauda", "relationType": "applies_to"}

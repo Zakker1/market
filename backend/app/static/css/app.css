@@ -1539,3 +1539,54 @@ main > .wrap > .section__head:first-child { margin-top: 24px; }
 .sidetips p { margin: 0 0 6px; color: var(--muted); }
 .sidetips ul { margin: 0; padding-left: 18px; color: var(--muted); display: grid; gap: 4px; }
 @media (min-width: 900px) { .grid--five { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+/* ---------- Touch targets on phones (WCAG 2.5.8 min 24px, goal 44px): hit areas grow, the look stays ---------- */
+@media (max-width: 819px), (pointer: coarse) {
+  .logo, .foot .logo { min-height: 44px; }
+  .skip { min-height: 44px; display: inline-flex; align-items: center; }
+  .tabbar a:not(.tabbar__add) { align-self: stretch; align-content: center; min-height: 48px; font-size: 12px; }
+  .card__fav { width: 44px; height: 44px; right: 6px; top: 6px; }
+  .themebtn, .iconbtn, .voicebtn { width: 44px; height: 44px; min-width: 44px; }
+  .btn--sm, .btn { min-height: 44px; }
+  .btn, .btn--sm { font-size: 14px; }
+  .btn--lg { font-size: 16px; }
+  .btn--sm { padding: 0 14px; }
+  /* footer link lists: every link is a full-width row */
+  .foot__cols a, .foot__h + a { display: flex; align-items: center; min-height: 44px; }
+  .foot__cols div { gap: 0; }
+  .foot__cols .foot__h { margin-bottom: 4px; }
+  .crumbs { gap: 0 6px; }
+  .crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
+  .link, .linkbtn, .small.link, a.small { display: inline-flex; align-items: center; min-height: 44px; }
+  summary, .help__q summary, .report summary, .privacy summary { display: flex; align-items: center; min-height: 44px; }
+  .help__q summary { padding: 0; }
+  .chip, .subcats .chip, .activefilters .chip, .offerbox__quick .chip, .quickq .chip, a.chip, button.chip {
+    min-height: 44px; display: inline-flex; align-items: center; font-size: 14px; }
+  .dirtabs a, .legal__nav a, .seg span { display: flex; align-items: center; justify-content: center; min-height: 44px; }
+  .seg span { padding: 0 8px; }
+  .dirtabs, .subcats, .activefilters, .quickq, .offerbox__quick { gap: 8px; }
+  /* iOS zooms into inputs under 16px */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, textarea { font-size: 16px; }
+  select, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]) { min-height: 44px; }
+  /* checkboxes: a bigger box and the whole row is the target */
+  .check, label:has(> input[type=checkbox]), label:has(> input[type=radio]) { min-height: 44px; align-items: center; }
+  input[type=checkbox], input[type=radio] { width: 24px; height: 24px; flex: none; }
+  .check input { width: 24px; height: 24px; }
+  .check a, .muted a, .hint a, .small a { padding: 12px 0; margin: -12px 0; } /* text links in a sentence: taller tap area, same line height */
+}
+
+@media (max-width: 819px), (pointer: coarse) {
+  .hsearch__tabs button, .tabs__item, .examples a { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .examples a { font-size: 14px; }
+  .tabs { gap: 8px; }
+  .viewtoggle .iconbtn { width: 44px; height: 44px; }
+  .viewtoggle { gap: 4px; }
+  select, .hsearch__row select { min-height: 44px; font-size: 16px; }
+  .btn--soft, .btn--ghost-dark { font-size: 14px; }
+}
+@media (max-width: 819px), (pointer: coarse) {
+  .sort select, .region select, .picker__region select, .adm__inline select, .params--edit select { min-height: 44px; font-size: 16px; }
+  .detail__row .btn { font-size: 14px; padding: 0 14px; }
+  .picker__region select, .region select { font-size: 16px; }
+}
+@media (max-width: 819px), (pointer: coarse) { .crumbs { align-items: center; } .crumbs--pad { padding: 6px 0; } }

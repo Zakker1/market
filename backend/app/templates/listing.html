@@ -54,7 +54,7 @@
           {% if listing.direction.value == "exchange" %}{{ _("Обмен") }}{% elif listing.direction.value == "buy" %}{{ _("Бюджет до") }} {{ listing.price|money }}{% else %}{{ listing.price|money }}{% endif %}
         </div>
         {% if price_note %}
-        <p class="pricenote">{{ icon("chart") }} <span>{{ _("Цена заметно ниже, чем у похожих объявлений") if price_note.side == "lower" else _("Цена заметно выше, чем у похожих объявлений") }}: {{ _("в среднем") }} {{ price_note.median|money }} {{ _("по") }} {{ price_note.count }} {{ _("объявлениям.") }} {{ _("Это не повод считать продавца недобросовестным; просто уточните детали перед сделкой.") }}</span></p>
+        <p class="pricenote">{{ icon("chart") }} <span>{{ _("Цена заметно ниже, чем у похожих объявлений") if price_note.side == "lower" else _("Цена заметно выше, чем у похожих объявлений") }}: {{ _("в среднем") }} {{ price_note.median|money }} {{ _("по") }} {{ price_note.count }} {{ _("объявлениям.") }} {{ _("Это не значит, что с продавцом что-то не так. Просто уточните детали перед сделкой.") }}</span></p>
         {% endif %}
         <h1 class="detail__title" data-tr-title>{{ listing.title }}</h1>
         {% if translate_to %}<p class="trbar"><button class="linkbtn" type="button" data-translate="{{ listing.id }}" data-lang="{{ translate_to }}"

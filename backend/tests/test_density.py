@@ -9,7 +9,7 @@ def _auth(token: str) -> dict:
 def test_home_listings_come_right_after_categories():
     page = client.get("/").text
     assert 'class="catstrip"' in page and 'class="stats"' not in page
-    fresh, dirs = page.index("Свежие объявления"), page.index("Три направления")
+    fresh, dirs = page.index("Свежие объявления"), page.index("Продать, купить или обменять")
     assert page.index('class="catstrip"') < fresh < dirs
     assert "fc--lead" not in page  # all cards the same size
 
