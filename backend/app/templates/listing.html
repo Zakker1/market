@@ -104,7 +104,28 @@
           {% endif %}
         </div>
         {% endif %}
+        {% if order %}
+        <a class="orderbar orderbar--{{ order.status }}" href="/order/{{ order.id }}">{{ icon("box") }}
+          <span><b>{{ _("Ваш заказ") if order.role == "buyer" else _("Заказ покупателя") }}: {{ order.status_name|t }}</b>
+          <small>{{ order.amount|money }} · {{ _("Открыть") }}</small></span>{{ icon("arrow") }}</a>
+        {% endif %}
         {% if is_owner %}
+        {% if can_buy %}
+        <div class="owner sellpay">
+          <b class="owner__title">{{ _("Принять оплату") }}</b>
+          <a class="btn btn--accent btn--block" href="/listing/{{ listing.id }}/qr">{{ icon("grid") }} {{ _("Показать QR покупателю") }}</a>
+          <details class="sellpay__sms">
+            <summary class="btn btn--soft btn--block">{{ icon("phone") }} {{ _("Счёт по номеру телефона") }}</summary>
+            <form method="post" action="/listing/{{ listing.id }}/invoice" class="form">
+              <label class="field"><span>{{ _("Номер покупателя") }}</span>
+                <input name="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="+7 7__ ___ __ __" required maxlength="20"></label>
+              <label class="check"><input type="checkbox" name="remote" value="1"{% if listing.delivery %} checked{% endif %}> {{ _("Отправлю доставкой") }}</label>
+              <button class="btn btn--accent btn--block">{{ _("Отправить счёт") }} · {{ listing.price|money }}</button>
+              <p class="muted small">{{ _("Покупатель получит SMS со ссылкой и оплатит в одно нажатие.") }}</p>
+            </form>
+          </details>
+        </div>
+        {% endif %}
         {% if listing.status.value not in ("archived", "sold") %}
         <form method="post" action="/listing/{{ listing.id }}/price" class="owner owner__price">
           <label class="field"><span>{{ _("Изменить цену") }}{% if fav_count %} {{ _("· в избранном у") }} {{ fav_count }}{% endif %}</span>
@@ -137,9 +158,15 @@
         </form>
         {% else %}
         <div class="detail__actions">
+          {% if can_buy and not order %}
+          <form method="post" action="/listing/{{ listing.id }}/buy" class="buybox">
+            <button class="btn btn--accent btn--lg btn--block">{{ icon("bag") }} {{ _("Купить") }} · {{ listing.price|money }}</button>
+            <p class="buybox__note small">{{ icon("shield") }} {% if listing.delivery %}{{ _("Безопасная сделка: продавец получит деньги, когда вы введёте код из SMS при получении.") }}{% else %}{{ _("Безопасная сделка: деньги дойдут продавцу, когда вы получите товар и введёте код.") }}{% endif %}</p>
+          </form>
+          {% endif %}
           {% if listing.status.value in ("active", "reserved") %}
           <form method="post" action="/listing/{{ listing.id }}/chat">
-            <button class="btn btn--accent btn--lg btn--block">{{ icon("chat") }} {{ _("Написать") }} {{ _("покупателю") if listing.direction.value == "buy" else _("продавцу") }}</button>
+            <button class="btn {{ 'btn--soft' if can_buy else 'btn--accent' }} btn--lg btn--block">{{ icon("chat") }} {{ _("Написать") }} {{ _("покупателю") if listing.direction.value == "buy" else _("продавцу") }}</button>
           </form>
           {% if listing.direction.value != "buy" %}
           <form method="post" action="/listing/{{ listing.id }}/chat" class="quickq" aria-label="{{ _("Быстрый вопрос") }}">

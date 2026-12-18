@@ -11,7 +11,7 @@ from tests.test_app import API, _auth, _post, client, login_as
 # Write endpoints that work without a session on purpose.
 PUBLIC_WRITES = {
     f"{API}/auth/start", f"{API}/auth/verify", f"{API}/bot/parse", f"{API}/bot/matches",
-    f"{API}/payments/webhook/{{provider}}", f"{API}/feedback",
+    f"{API}/payments/webhook/{{provider}}", f"{API}/feedback", f"{API}/client-errors",
 }
 
 

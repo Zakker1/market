@@ -47,6 +47,7 @@ import pytest
 
 from app.core.ratelimit import ip_limiter, sms_limiter
 from app.modules.chat import message_limiter
+from app.modules.orders import code_limiter
 
 
 @pytest.fixture(autouse=True)
@@ -55,4 +56,5 @@ def _fresh_rate_limits():
     sms_limiter.reset()
     ip_limiter.reset()
     message_limiter.reset()
+    code_limiter.reset()
     yield

@@ -1,6 +1,7 @@
 """Paid features of ТЗ 12: access to "Покупка", "Обмен" and the bot (24 hours or a month), the shop subscription,
 seller packages (a higher daily publication limit) and the fee for finally closing a listing without a sale.
-Nothing here is ever paid for goods, and nothing changes the order of the search results (no boosts, no VIP).
+Goods are paid only through a safe deal (plan "order", module orders: the money waits for the buyer's receipt
+code). Nothing here changes the order of the search results (no boosts, no VIP).
 
 Rules from the documents:
 - no auto-renewal: every period is paid by hand; a new period starts where the current one ends;
@@ -36,16 +37,17 @@ PLANS = {"day": ("Доступ на 24 часа", timedelta(hours=24)), "month":
          "pack_s": ("Пакет продавца «Малый» на 30 дней", timedelta(days=30)),
          "pack_l": ("Пакет продавца «Большой» на 30 дней", timedelta(days=30)),
          "close": ("Закрытие объявления", timedelta(0)),
-         "close_multi": ("Закрытие мультиобъявления", timedelta(0))}
+         "close_multi": ("Закрытие мультиобъявления", timedelta(0)),
+         "order": ("Оплата товара", timedelta(0))}
 KINDS = {"day": "access", "month": "access", "shop_month": "shop", "pack_s": "pack", "pack_l": "pack",
-         "close": "close", "close_multi": "close"}
+         "close": "close", "close_multi": "close", "order": "order"}
 PLAN_RE = "^(" + "|".join(PLANS) + ")$"
 
 
 def default_price(plan: str) -> int:
     return {"day": settings.price_day, "month": settings.price_month, "shop_month": settings.price_shop_month,
             "pack_s": settings.price_pack_s, "pack_l": settings.price_pack_l, "close": settings.price_close,
-            "close_multi": settings.price_close_multi}[plan]
+            "close_multi": settings.price_close_multi, "order": 0}[plan]
 
 
 def pack_daily(plan: str) -> int:
@@ -53,6 +55,8 @@ def pack_daily(plan: str) -> int:
 
 
 def price_of(plan: str) -> int:
+    if plan == "order":  # the price of goods comes from the order, never from tariffs
+        return 0
     """The admin's price from the panel (ADM-002) if one was set, else the one in settings.
 
     A new price applies to payments created after the change; ones already created keep their amount."""
@@ -161,6 +165,7 @@ class PaymentOut(BaseModel):
     provider_ref: str = ""
     kind: str = "access"
     listing_id: str | None = None
+    order_id: str | None = None  # a payment for goods (kind "order")
 
 
 class ReceiptOut(BaseModel):
@@ -185,7 +190,9 @@ def _out(r: PaymentRow, url: str = "") -> PaymentOut:
     return PaymentOut(id=r.id, plan=r.plan, name=PLANS[r.plan][0], amount=r.amount, currency=r.currency,
                       status=r.status, created_at=r.created_at, paid_at=r.paid_at, period_start=r.period_start,
                       period_end=r.period_end, checkout_url=url if r.status == "pending" else "", provider=r.provider,
-                      provider_ref=r.provider_ref, kind=KINDS.get(r.plan, "access"), listing_id=r.target_id)
+                      provider_ref=r.provider_ref, kind=(kind := KINDS.get(r.plan, "access")),
+                      listing_id=None if kind == "order" else r.target_id,
+                      order_id=r.target_id if kind == "order" else None)
 
 
 def _event(s, payment_id: str, kind: str, data: dict | None = None) -> None:
@@ -193,6 +200,8 @@ def _event(s, payment_id: str, kind: str, data: dict | None = None) -> None:
 
 
 def create(account: Account, plan: str, key: str, listing_id: str | None = None) -> PaymentOut:
+    if KINDS[plan] == "order":
+        raise HTTPException(422, "Товар оплачивается из заказа")
     if KINDS[plan] == "close":
         from .listings import owned
 
@@ -223,6 +232,7 @@ def create(account: Account, plan: str, key: str, listing_id: str | None = None)
         if listing_id:  # one closing is paid once: a second press while the first payment waits gets the same one
             waiting = s.scalar(select(PaymentRow).where(PaymentRow.target_id == listing_id,
                                                         PaymentRow.status == "pending",
+                                                        PaymentRow.plan.in_(["close", "close_multi"]),
                                                         PaymentRow.account_id == account.id).limit(1))
             if waiting is not None:
                 return _out(waiting, prov.checkout_url(waiting))
@@ -240,6 +250,33 @@ def create(account: Account, plan: str, key: str, listing_id: str | None = None)
             if existing is None:
                 raise
             return replay(existing)
+
+
+def create_for_order(account_id: str, order_id: str, amount: int) -> PaymentOut:
+    """A payment for goods: one per order while it waits; a repeated press gets the same checkout."""
+    prov = provider()
+    with SessionLocal.begin() as s:
+        waiting = s.scalar(select(PaymentRow).where(PaymentRow.target_id == order_id, PaymentRow.plan == "order",
+                                                    PaymentRow.status.in_(["pending", "paid"])).limit(1))
+        if waiting is not None:
+            return _out(waiting, prov.checkout_url(waiting))
+        row = PaymentRow(id=str(uuid.uuid4()), account_id=account_id, plan="order", amount=amount,
+                         provider=prov.name, idempotency_key=f"order-{order_id}-{uuid.uuid4().hex[:8]}",
+                         target_id=order_id)
+        s.add(row)
+        _event(s, row.id, "created", {"plan": "order", "amount": amount, "order": order_id})
+        s.flush()
+        return _out(row, prov.checkout_url(row))
+
+
+def refund(payment_id: str, reason: str) -> None:
+    """Return a paid order payment (the order was cancelled). The provider's refund call goes here."""
+    with SessionLocal.begin() as s:
+        row = s.get(PaymentRow, payment_id, with_for_update=True)
+        if row is None or row.status != "paid":
+            return
+        row.status = "refunded"
+        _event(s, row.id, "refunded", {"reason": reason})
 
 
 def confirm(payment_id: str, ok: bool, provider_ref: str = "", source: str = "webhook") -> PaymentOut:
@@ -269,7 +306,7 @@ def confirm(payment_id: str, ok: bool, provider_ref: str = "", source: str = "we
             start = acc.package_until if same else now  # another size starts now and replaces the current one
             row.period_start, row.period_end = start, start + PLANS[row.plan][1]
             acc.package_daily, acc.package_until = daily, row.period_end
-        elif kind == "close":
+        elif kind in ("close", "order"):
             row.period_start = row.period_end = now
         else:
             acc = s.get(AccountRow, row.account_id, with_for_update=True)
@@ -280,6 +317,11 @@ def confirm(payment_id: str, ok: bool, provider_ref: str = "", source: str = "we
         out, account_id = _out(row), row.account_id
     if out.kind == "close":
         _close_paid(out, account_id)
+        return out
+    if out.kind == "order":
+        from . import orders
+
+        orders.on_paid(out.order_id or "")
         return out
     title = "Оплата прошла, пакет включён" if out.kind == "pack" else "Оплата прошла, доступ включён"
     notify.notify(account_id, "listing", title,
