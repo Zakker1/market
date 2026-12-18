@@ -1219,6 +1219,6 @@ def test_home_blocks_drawn_as_scenes():
     # Three directions, fresh listings and perks: scenes instead of icon tiles, fresh ones by freshness only
     html = client.get("/").text
     assert 'class="dirs2"' in html and html.count('class="dir2 ') == 3
-    assert 'class="feed"' in html and "fc--lead" in html
+    assert 'class="feed"' in html and "fc--lead" not in html  # 18.12.2026: equal cards, no 2x2 lead
     assert html.count('class="perk2__art"') == 4
     assert "VIP" not in html.split('class="feed"')[1].split("</section>")[0]

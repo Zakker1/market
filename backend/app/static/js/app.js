@@ -890,4 +890,18 @@
     retry.addEventListener("click", (e) => { e.preventDefault(); location.reload(); });
     addEventListener("online", () => location.reload());
   }
+  /* Catalogue: grid or list; the cookie lets the server render the same view next time (no flash) */
+  const viewGrid = $("[data-view-grid]");
+  $$("[data-view]").forEach((b) => b.addEventListener("click", () => {
+    const list = b.dataset.view === "list";
+    if (viewGrid) viewGrid.classList.toggle("is-list", list);
+    $$("[data-view]").forEach((x) => { const on = x === b; x.classList.toggle("is-on", on); x.setAttribute("aria-pressed", String(on)); });
+    document.cookie = "view=" + (list ? "list" : "grid") + "; path=/; max-age=31536000; samesite=lax";
+  }));
+
+  /* «Предложить цену»: quick amounts fill the field */
+  $$("[data-offer]").forEach((b) => b.addEventListener("click", () => {
+    const input = b.closest("form").querySelector('input[name="price"]');
+    input.value = b.dataset.offer; input.focus();
+  }));
 })();

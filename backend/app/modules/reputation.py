@@ -74,8 +74,28 @@ class PublicProfile(BaseModel):
     rating: float | None = None    # shown from three ratings
     ratings_count: int = 0
     reviews: list[ReviewOut] = Field(default_factory=list)
+    reply_time: str | None = None  # «обычно отвечает в течение часа»; shown from three dialogs
     active: list[Listing] = Field(default_factory=list)
     sold: list[Listing] = Field(default_factory=list)
+
+
+REPLY_MIN_DIALOGS = 3
+
+
+def reply_time(seller_id: str) -> str | None:
+    """Typical answer time from the median of recent dialogs (90 days). None while there is too little data."""
+    delays, asked = repo.reply_delays(seller_id)
+    if asked < REPLY_MIN_DIALOGS:
+        return None
+    if len(delays) * 2 < asked:  # answers fewer than half of the people who write
+        return "Отвечает не на все сообщения"
+    delays.sort()
+    median = delays[len(delays) // 2]
+    for limit, label in ((900, "Обычно отвечает за 15 минут"), (3600, "Обычно отвечает в течение часа"),
+                         (3 * 3600, "Обычно отвечает за несколько часов"), (86400, "Обычно отвечает в течение дня")):
+        if median <= limit:
+            return label
+    return "Отвечает реже раза в день"
 
 
 def sales_of(seller_id: str) -> tuple[int, int]:
@@ -113,7 +133,7 @@ def profile(account_id: str) -> PublicProfile:
         since=None if acc.hide_since else acc.created_at, level=level_for(sold_count),
         sales=None if acc.hide_sales else sold_count, confirmed_sales=confirmed, ratings_count=len(reviews),
         active=[x for x in listings if x.status in (ListingStatus.active, ListingStatus.reserved)][:40],
-        sold=[x for x in listings if x.status == ListingStatus.sold][:20])
+        sold=[x for x in listings if x.status == ListingStatus.sold][:20], reply_time=reply_time(acc.id))
     if len(reviews) >= MIN_RATINGS:
         out.rating = round(sum(r.rating for r in reviews) / len(reviews), 1)
         out.reviews = reviews

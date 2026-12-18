@@ -1427,3 +1427,96 @@ main > .wrap > .section__head:first-child { margin-top: 24px; }
 .understood .chip--soft { padding: 3px 10px; border-radius: 999px; background: var(--surface-2, #eef4fb);
   border: 1px solid var(--line, #d9e2ec); font-weight: 600; }
 .understood a { margin-left: 4px; text-decoration: underline; }
+
+/* ---------- Density (Dec 2026): shorter hero, categories as a strip, listings on the first screen ---------- */
+.hero { min-height: 0; padding: calc(var(--top-h) + 28px) 0 56px; }
+.hero__title { margin: 14px 0 12px; }
+.hsearch { margin-top: 20px; }
+.hero__chips { margin-top: 14px; }
+.ornament-band { bottom: 14px; height: 28px; }
+@media (max-width: 819px) {
+  .page-home .stage { display: none; } /* the demo card is the desktop's side column; on phones it pushed listings 900px down */
+  .hero { padding: calc(var(--top-h) + 18px) 0 44px; }
+  .hero__title { font-size: clamp(30px, 8vw, 44px); }
+  .hero__lead { font-size: 15px; }
+}
+.section { padding: 40px 0; }
+@media (min-width: 900px) { .section { padding: 56px 0; } }
+.section--fresh { padding-top: 22px; }
+.section__head { margin-bottom: 16px; }
+
+.catstrip { position: relative; z-index: 2; margin-top: -26px; }
+.catstrip__row { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: max-content; gap: 8px;
+  overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.catstrip__row::-webkit-scrollbar { display: none; }
+.catstrip__row--one { grid-template-rows: auto; margin-bottom: 10px; }
+.catchip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 14px; background: var(--card);
+  box-shadow: var(--shadow); color: var(--text); font-weight: 700; font-size: 14px; white-space: nowrap; scroll-snap-align: start;
+  transition: transform .25s var(--ease), box-shadow .25s var(--ease); }
+.catchip:hover, .catchip:focus-visible { transform: translateY(-2px); box-shadow: var(--shadow), 0 12px 22px -16px rgba(0, 150, 184, .6); }
+.catchip__art { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 10px; background: var(--bg); overflow: hidden; }
+.catchip__art .ca { width: 46px; }
+.catchip__art--ic .ic { width: 22px; height: 22px; color: var(--sky); }
+.catchip:hover .ca-m, .catchip:focus-visible .ca-m { animation-duration: calc(var(--d) / 2); }
+@media (min-width: 900px) {
+  .catstrip__row:not(.catstrip__row--one) { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); overflow: visible; }
+}
+
+/* home feed: ten equal cards, no 2x2 lead */
+@media (min-width: 900px) {
+  .feed { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+}
+
+/* ---------- Catalogue: grid / list toggle, save search ---------- */
+.viewtoggle { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.viewtoggle .iconbtn { width: 36px; height: 36px; min-height: 0; border-radius: 999px; color: var(--muted); }
+.viewtoggle .iconbtn.is-on { background: var(--ink); color: #fff; }
+:root[data-theme="dark"] .viewtoggle .iconbtn.is-on { background: var(--sky); color: var(--ink); }
+.savesearch { margin: 0; }
+.savesearch .btn { min-height: 42px; padding: 0 14px; font-size: 14px; }
+@media (max-width: 639px) { .savesearch .btn span { display: none; } }
+.grid.is-list { grid-template-columns: 1fr !important; gap: 10px; }
+.grid.is-list .card { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); }
+.grid.is-list .card:hover { transform: none; }
+.grid.is-list .thumb { aspect-ratio: 4 / 3; height: 100%; }
+.grid.is-list .card__body { align-content: start; padding: 14px 18px; }
+.grid.is-list .card__title { -webkit-line-clamp: 3; font-size: 15px; }
+.grid.is-list .card__meta { justify-content: flex-start; gap: 16px; }
+.grid.is-list .card__fav { left: auto; right: 10px; }
+
+/* ---------- Listing: «Предложить цену», seller reply time ---------- */
+.offerbox summary { list-style: none; cursor: pointer; }
+.offerbox summary::-webkit-details-marker { display: none; }
+.offerbox[open] summary { box-shadow: inset 0 0 0 2px var(--sky); }
+.offerbox__form { margin-top: 10px; padding: 14px; border-radius: 16px; background: var(--bg); }
+.offerbox__quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.offerbox__quick .chip { cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 6px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+.seller__reply { display: flex; align-items: center; gap: 4px; color: var(--green); }
+.seller__reply .ic { width: 14px; height: 14px; }
+.msg--offer p { font-weight: 700; }
+.msg--offer { box-shadow: inset 0 0 0 2px var(--sun); }
+@media (max-width: 819px) {
+  .page-home .hero__lead, .page-home .hero__chips { display: none; } /* the category strip right below does the chips' job */
+  .page-home .hsearch__row { grid-template-columns: auto 1fr auto; }
+  .page-home .hsearch__row select { display: none; } /* city is picked in the catalogue; here it cost 60px */
+  .page-home .hsearch__row .btn { grid-column: auto; min-height: 44px; padding: 0 16px; }
+  .page-home .hsearch__tabs { margin-bottom: 6px; }
+}
+@media (min-width: 820px) {
+  .hero__title { font-size: clamp(34px, 5vw, 56px); }
+  .hero__lead { font-size: 17px; }
+  .page-home .stage { padding: 14px; }
+  .page-home .stage__wires { height: 40px; }
+  .page-home .verdict { margin-top: 8px; padding: 10px 12px; }
+}
+@media (min-width: 900px) {
+  .catstrip__row:not(.catstrip__row--one) { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .catstrip__row:not(.catstrip__row--one) .catchip { white-space: normal; line-height: 1.2; font-size: 13px; padding-right: 10px; min-height: 52px; }
+}
+@media (max-width: 819px) {
+  .page-home .hsearch__row { grid-template-columns: auto minmax(0, 1fr) auto auto; padding-left: 12px; }
+  .section--fresh .section__head h2 { font-size: 22px; }
+}
+.section--fresh .section__head h2::after { display: none; }
+.section--fresh .section__head { align-items: center; }
+@media (min-width: 900px) { .catchip--all { display: none; } }

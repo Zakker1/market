@@ -244,22 +244,16 @@ def _dec(raw: str | None) -> Decimal | None:
 
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request):
-    # «Свежие объявления»: only by freshness (no VIP or promotion), the newest one shown large
-    fresh = search_listings(direction=Direction.sale)[:9]
+    # «Свежие объявления»: only by freshness (no VIP or promotion), all cards the same size
+    fresh = search_listings(direction=Direction.sale)[:10]
     requests_ = search_listings(direction=Direction.buy)[:3]
     swaps = search_listings(direction=Direction.exchange)[:1]
-    # one live example for each direction card
     # one live example for each direction card: the newest one with a price and a real title
     def example(items):
         return next((x for x in items if x.price > 0 and len(x.title) > 6), items[0] if items else None)
 
     examples = {"sale": example(fresh), "buy": example(requests_), "exchange": swaps[0] if swaps else None}
-    stats = {
-        "listings": len(search_listings()),
-        "cities": len(repo.CITIES),
-        "categories": len(repo.categories()),
-    }
-    return render(request, "home.html", fresh=fresh, requests=requests_, stats=stats, examples=examples)
+    return render(request, "home.html", fresh=fresh, requests=requests_, examples=examples)
 
 
 @router.get("/catalog", response_class=HTMLResponse)
@@ -331,7 +325,29 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
                   located=bool(here), understood=understood, partial=partial,
                   path=path, subcategories=[x for x in repo.categories() if section and x.parent == section.slug],
                   attr_filters=spec["attributes"], chosen=chosen, ranges_in=ranges_in, spec=spec,
-                  active=_active_filters(filters, chosen, ranges_in, spec))
+                  active=_active_filters(filters, chosen, ranges_in, spec),
+                  view="list" if request.cookies.get("view") == "list" else "grid")
+
+
+@router.post("/catalog/save")
+def catalog_save(request: Request, q: str = Form(""), category: str = Form(""), city: str = Form(""),
+                 price_max: str = Form(""), direction: str = Form("")):
+    """«Сохранить поиск»: the catalog's query becomes a search task; the bot then reports new matches."""
+    back = "/catalog?" + urlencode({k: v for k, v in (("q", q), ("category", category), ("city", city),
+                                                      ("price_max", price_max), ("direction", direction)) if v})
+    user = _need_user(request, back)
+    if isinstance(user, RedirectResponse):
+        return user
+    if not q.strip() and not repo.category_by_slug(category):
+        return RedirectResponse(back, status_code=303)
+    params = _task_params(q[:200], category if repo.category_by_slug(category) else "", "1", price_max, city, "")
+    params.text = q[:200]
+    try:
+        task = tk.create(user, tk.TaskIn(params=params))
+    except HTTPException as exc:
+        target = "/access" if exc.status_code == 402 else "/tasks"
+        return RedirectResponse(f"{target}?err={quote(str(exc.detail))}", status_code=303)
+    return RedirectResponse(f"/tasks/{task.id}", status_code=303)
 
 
 def _active_filters(filters: dict, chosen: dict, ranges_in: dict, spec: dict) -> list[tuple[str, str]]:
@@ -1237,6 +1253,21 @@ def listing_chat(request: Request, listing_id: str, text: str = Form("")):
     except HTTPException as exc:
         return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}", status_code=303)
     return RedirectResponse(f"/chats/{conv.id}", status_code=303)
+
+
+@router.post("/listing/{listing_id}/offer")
+def listing_offer(request: Request, listing_id: str, price: str = Form(""), text: str = Form("")):
+    user = _need_user(request, f"/listing/{listing_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    value = _dec("".join(c for c in price if c.isdigit()))
+    try:
+        if value is None:
+            raise HTTPException(422, "Укажите цену")
+        conv = ch.offer(listing_id, user, value, text[:500])
+    except HTTPException as exc:
+        return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}", status_code=303)
+    return RedirectResponse(f"/chats/{conv.id}#end", status_code=303)
 
 
 @router.get("/chats", response_class=HTMLResponse)

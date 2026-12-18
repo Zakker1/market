@@ -2105,6 +2105,39 @@
         "title": "Notification",
         "type": "object"
       },
+      "OfferIn": {
+        "properties": {
+          "listing_id": {
+            "title": "Listing Id",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "listing_id",
+          "price"
+        ],
+        "title": "OfferIn",
+        "type": "object"
+      },
       "ParseIn": {
         "properties": {
           "text": {
@@ -2474,6 +2507,17 @@
             "default": 0,
             "title": "Ratings Count",
             "type": "integer"
+          },
+          "reply_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Time"
           },
           "reviews": {
             "items": {
@@ -5225,6 +5269,59 @@
           }
         },
         "summary": "Start Chat",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/chats/offer": {
+      "post": {
+        "operationId": "make_offer_api_v1_chats_offer_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Offer",
         "tags": [
           "chat"
         ]

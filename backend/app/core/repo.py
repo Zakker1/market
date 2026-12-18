@@ -1089,3 +1089,25 @@ def purge_history() -> None:
     with SessionLocal.begin() as s:
         s.execute(delete(ViewHistoryRow).where(ViewHistoryRow.viewed_at < utcnow() - HISTORY_KEEP))
 
+
+
+def reply_delays(owner_id: str, days: int = 90, limit: int = 50) -> tuple[list[float], int]:
+    """How fast a seller answers: seconds from the first message of each recent dialog about their listings
+    to their first answer after it, and how many such dialogs there were (answered or not)."""
+    since = utcnow() - timedelta(days=days)
+    with SessionLocal() as s:
+        convs = s.scalars(select(ConversationRow.id).where(
+            ConversationRow.owner_id == owner_id, ConversationRow.last_message_at.is_not(None),
+            ConversationRow.created_at >= since).order_by(ConversationRow.id.desc()).limit(limit)).all()
+        if not convs:
+            return [], 0
+        rows = s.execute(select(MessageRow.conversation_id, MessageRow.sender_id, MessageRow.created_at)
+                         .where(MessageRow.conversation_id.in_(convs)).order_by(MessageRow.id)).all()
+    first_ask: dict[int, datetime] = {}
+    delays: dict[int, float] = {}
+    for conv_id, sender, at in rows:
+        if sender != owner_id:
+            first_ask.setdefault(conv_id, at)
+        elif conv_id in first_ask and conv_id not in delays:
+            delays[conv_id] = max(0.0, (at - first_ask[conv_id]).total_seconds())
+    return list(delays.values()), len(first_ask)
