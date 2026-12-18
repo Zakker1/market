@@ -14,6 +14,8 @@
 <div class="wrap" data-seen="{{ listing.id }}">
   {% if request.query_params.get("err") %}
   <div class="toast toast--err reveal">{{ request.query_params.get("err") }}</div>
+  {% elif request.query_params.get("done") == "calendar" %}
+  <div class="toast reveal">{{ icon("check") }} {{ _("Календарь сохранён. Гости видят занятые даты.") }}</div>
   {% elif request.query_params.get("done") %}
   <div class="toast reveal">{{ icon("check") }} {{ _("Готово. Статус:") }} {{ status_names[listing.status.value]|t }}.</div>
   {% elif request.query_params.get("reported") %}
@@ -67,7 +69,7 @@
     <aside class="detail__side reveal">
       <div class="panel">
         <div class="detail__price">
-          {% if listing.direction.value == "exchange" %}{{ _("Обмен") }}{% elif listing.direction.value == "buy" %}{{ _("Бюджет до") }} {{ listing.price|money }}{% else %}{{ listing.price|money }}{% endif %}
+          {% if listing.direction.value == "exchange" %}{{ _("Обмен") }}{% elif listing.direction.value == "buy" %}{{ _("Бюджет до") }} {{ listing.price|money }}{% else %}{{ listing.price|money }}{% set u = price_unit(listing) %}{% if u and listing.price > 0 %} <small class="detail__unit">{{ u }}</small>{% endif %}{% endif %}
         </div>
         {% if price_note %}
         <p class="pricenote">{{ icon("chart") }} <span>{{ _("Цена заметно ниже, чем у похожих объявлений") if price_note.side == "lower" else _("Цена заметно выше, чем у похожих объявлений") }}: {{ _("в среднем") }} {{ price_note.median|money }} {{ _("по") }} {{ price_note.count }} {{ _("объявлениям.") }} {{ _("Это не значит, что с продавцом что-то не так. Просто уточните детали перед сделкой.") }}</span></p>
@@ -219,13 +221,6 @@
         </div>
         {% endif %}
       </div>
-      {% if can_confirm %}
-      <form class="panel deal" method="post" action="/listing/{{ listing.id }}/deal">
-        <b>{{ _("Купили этот товар?") }}</b>
-        <p class="muted small">{{ _("Подтвердите покупку, и вы сможете оставить отзыв продавцу.") }}</p>
-        <button class="btn btn--soft btn--block">{{ icon("check") }} {{ _("Подтвердить покупку") }}</button>
-      </form>
-      {% endif %}
       {% if deal_id %}
       <form class="panel deal" id="review" method="post" action="/listing/{{ listing.id }}/review">
         <b>{{ _("Изменить отзыв") if reviewed else _("Оцените продавца") }}</b>
@@ -238,7 +233,7 @@
       {% endif %}
       <a class="panel seller" {% if listing.owner_id %}href="/user/{{ listing.owner_id }}"{% endif %}>
         <span class="seller__ava" style="--h:{{ listing.hue|brand_hue }}">{{ listing.seller_name[:1] }}</span>
-        <div><b>{{ listing.seller_name|t }}</b><span>{{ _("Бизнес-продавец") if listing.seller_type.value == "business" else _("Частное лицо") }}{% if seller and seller.business_verified %} · <span class="verified">{{ icon("check") }} {{ _("подтверждён") }}</span>{% endif %}{% if seller and seller.level %} · {{ seller.level }}{% endif %}{% if listing.stale %} · <em class="stale">{{ _("Неактивный продавец") }}</em>{% endif %}</span>
+        <div><b>{{ listing.seller_name|t }}</b><span>{{ _("Бизнес-продавец") if listing.seller_type.value == "business" else _("Частное лицо") }}{% if seller and seller.business_verified %} · <span class="verified">{{ icon("check") }} {{ _("подтверждён") }}</span>{% endif %}{% if seller and seller.verified_seller %} · <span class="verified" title="{{ _("Телефон подтверждён по SMS, личность через eGov") }}">{{ icon("shield") }} {{ _("Проверенный продавец") }}</span>{% endif %}{% if seller and seller.level %} · {{ seller.level }}{% endif %}{% if listing.stale %} · <em class="stale">{{ _("Неактивный продавец") }}</em>{% endif %}</span>
         {% if seller %}<span class="small">{% if seller.rating %}★ {{ seller.rating }} · {{ seller.ratings_count }} {{ _("отзыв.") }}{% else %}{{ _("Мало оценок для рейтинга") }}{% endif %}{% if seller.since %} {{ _("· с") }} {{ seller.since.strftime("%Y") }}{% endif %}</span>{% endif %}
         {% if seller and seller.reply_time %}<span class="small seller__reply">{{ icon("clock") }} {{ _(seller.reply_time) }}</span>{% endif %}
         {% if seller and seller.seen %}<span class="small muted">{{ _(seller.seen) }}</span>{% endif %}</div>
@@ -309,6 +304,54 @@
           {% if listing.exchange_for %}<div><dt>{{ _("Хочу взамен") }}</dt><dd>{{ listing.exchange_for }}</dd></div>{% endif %}
         </dl>
       </section>
+      {% if realty and realty.kind == "mortgage" %}
+      <section class="panel reveal mortgage" id="mortgage" data-mortgage data-price="{{ listing.price|int }}">
+        <h2>{{ _("Ипотечный калькулятор") }}</h2>
+        <div class="mortgage__presets" role="group" aria-label="{{ _("Программы") }}">
+          {% for p in realty.presets %}<button type="button" class="chip" data-preset data-rate="{{ p.rate }}" data-down="{{ p.down }}" data-years="{{ p.years }}" title="{{ p.note|t }}">{{ p.name|t }} · {{ p.rate|round(1) }}%</button>{% endfor %}
+        </div>
+        <div class="mortgage__grid">
+          <label class="field"><span>{{ _("Цена, ₸") }}</span><input data-m="price" inputmode="numeric" value="{{ listing.price|int }}"></label>
+          <label class="field"><span>{{ _("Первоначальный взнос") }}, %</span><input data-m="down" type="number" min="0" max="95" step="1" value="{{ realty.presets[2].down }}"></label>
+          <label class="field"><span>{{ _("Ставка годовых") }}, %</span><input data-m="rate" type="number" min="0" max="60" step="0.1" value="{{ realty.presets[2].rate }}"></label>
+          <label class="field"><span>{{ _("Срок, лет") }}</span><input data-m="years" type="number" min="1" max="35" step="1" value="{{ realty.presets[2].years }}"></label>
+        </div>
+        <dl class="mortgage__out" aria-live="polite">
+          <div class="mortgage__main"><dt>{{ _("Платёж в месяц") }}</dt><dd data-out="monthly">—</dd></div>
+          <div><dt>{{ _("Взнос") }}</dt><dd data-out="down">—</dd></div>
+          <div><dt>{{ _("Сумма кредита") }}</dt><dd data-out="loan">—</dd></div>
+          <div><dt>{{ _("Переплата") }}</dt><dd data-out="overpay">—</dd></div>
+          <div><dt>{{ _("Доход для одобрения, от") }}</dt><dd data-out="income">—</dd></div>
+        </dl>
+        <p class="muted small">{{ _("Расчёт примерный: аннуитетный платёж без страховки и комиссий. Условия программ меняются, точную ставку и одобрение даёт банк.") }}</p>
+      </section>
+      {% elif realty and realty.kind == "daily" %}
+      <section class="panel reveal stay" id="stay" data-stay data-price="{{ listing.price|int }}" data-max="{{ realty.max_nights }}" data-owner="{{ '1' if is_owner else '' }}">
+        <h2>{{ _("Свободные даты") }}</h2>
+        <script type="application/json" data-stay-busy>{{ realty.busy|tojson }}</script>
+        <div class="stay__legend muted small"><span><i class="stay__dot"></i> {{ _("свободно") }}</span><span><i class="stay__dot stay__dot--busy"></i> {{ _("занято") }}</span>{% if not is_owner %}<span><i class="stay__dot stay__dot--pick"></i> {{ _("ваши даты") }}</span>{% endif %}</div>
+        <div class="stay__cal" data-stay-cal data-months="{{ _("Январь,Февраль,Март,Апрель,Май,Июнь,Июль,Август,Сентябрь,Октябрь,Ноябрь,Декабрь") }}" data-days="{{ _("Пн,Вт,Ср,Чт,Пт,Сб,Вс") }}"></div>
+        {% if is_owner %}
+        <form method="post" action="/listing/{{ listing.id }}/calendar" class="form stay__owner">
+          <input type="hidden" name="days" value="{{ realty.busy|join(',') }}" data-stay-days>
+          <p class="muted small">{{ _("Нажимайте на дни, чтобы отметить их занятыми или снова свободными. Договорились с гостем в чате: отметьте его ночи здесь.") }}</p>
+          <button class="btn btn--accent">{{ _("Сохранить календарь") }}</button>
+        </form>
+        {% elif listing.status.value in ("active", "reserved") %}
+        <form method="post" action="/listing/{{ listing.id }}/booking" class="form stay__form">
+          <div class="stay__dates">
+            <label class="field"><span>{{ _("Заезд") }}</span><input type="date" name="check_in" required data-stay-in></label>
+            <label class="field"><span>{{ _("Выезд") }}</span><input type="date" name="check_out" required data-stay-out></label>
+            <label class="field"><span>{{ _("Гостей") }}</span><input type="number" name="guests" min="1" max="{{ realty.beds or 20 }}" value="1" required></label>
+          </div>
+          <p class="stay__total" data-stay-total aria-live="polite" data-tpl-nights="{{ _("Ночей") }}" data-tpl-total="{{ _("Итого") }}" data-tpl-busy="{{ _("В эти даты есть занятые ночи") }}"></p>
+          <label class="field"><span>{{ _("Комментарий (необязательно)") }}</span><input name="text" maxlength="500" placeholder="{{ _("Например: приедем с ребёнком, заезд вечером") }}"></label>
+          <button class="btn btn--accent btn--block">{{ icon("chat") }} {{ _("Спросить хозяина о датах") }}</button>
+          <p class="muted small">{{ _("Запрос придёт хозяину в чат. Оплата и заселение по договорённости с ним; бронь появится, когда он отметит даты.") }}</p>
+        </form>
+        {% endif %}
+      </section>
+      {% endif %}
       <section class="panel reveal">
         <h2>{{ _("Описание") }}</h2>
         <p class="detail__desc" data-tr-desc>{{ listing.description }}</p>

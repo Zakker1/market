@@ -648,6 +648,7 @@
           options.forEach((o, i) => input.append(el("option", { value: o, textContent: optionLabels[i] })));
         } else {
           input = el("input", { maxLength: 80 });
+          if (name === "Модель" && $("#post-models")) input.setAttribute("list", "post-models");
         }
         input.name = "attr." + name;
         input.value = kept[name] || "";
@@ -1003,6 +1004,106 @@
       }
     });
   }
+
+
+  /* Ипотечный калькулятор (core/realty.py): аннуитет, пересчёт на каждый ввод */
+  const mort = $("[data-mortgage]");
+  if (mort) {
+    const f = (k) => $(`[data-m="${k}"]`, mort), out = (k) => $(`[data-out="${k}"]`, mort);
+    const fmt = (v) => Math.round(v).toLocaleString("ru-RU").replace(/,/g, " ") + " ₸";
+    const num = (el) => parseFloat(String(el.value).replace(/[^\d.,]/g, "").replace(",", ".")) || 0;
+    const calc = () => {
+      const price = num(f("price")), down = price * Math.min(95, num(f("down"))) / 100;
+      const rate = num(f("rate")), n = Math.round(num(f("years")) * 12), loan = price - down;
+      if (!(price > 0 && n > 0 && n <= 420 && rate <= 60)) { ["monthly", "down", "loan", "overpay", "income"].forEach((k) => { out(k).textContent = "—"; }); return; }
+      const r = rate / 1200, m = r ? loan * r / (1 - Math.pow(1 + r, -n)) : loan / n;
+      out("monthly").textContent = fmt(m); out("down").textContent = fmt(down); out("loan").textContent = fmt(loan);
+      out("overpay").textContent = fmt(Math.max(0, m * n - loan)); out("income").textContent = fmt(m * 2);
+    };
+    $$("[data-m]", mort).forEach((el) => el.addEventListener("input", calc));
+    $$("[data-preset]", mort).forEach((b) => b.addEventListener("click", () => {
+      f("rate").value = b.dataset.rate; f("down").value = b.dataset.down; f("years").value = b.dataset.years;
+      $$("[data-preset]", mort).forEach((x) => x.classList.toggle("is-on", x === b)); calc();
+    }));
+    calc();
+  }
+
+  /* Посуточная аренда: календарь на 2 месяца; гость выбирает заезд и выезд, хозяин отмечает занятые ночи */
+  const stay = $("[data-stay]");
+  if (stay) {
+    const cal = $("[data-stay-cal]", stay), owner = !!stay.dataset.owner, price = +stay.dataset.price || 0;
+    const busy = new Set(JSON.parse($("[data-stay-busy]", stay)?.textContent || "[]"));
+    const months = cal.dataset.months.split(","), wd = cal.dataset.days.split(",");
+    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const inEl = $("[data-stay-in]", stay), outEl = $("[data-stay-out]", stay), total = $("[data-stay-total]", stay);
+    const daysEl = $("[data-stay-days]", stay);
+    if (inEl) { inEl.min = iso(today); outEl.min = iso(new Date(today.getTime() + 864e5)); }
+    const nightsOf = () => {
+      if (!inEl || !inEl.value || !outEl.value) return [];
+      const a = new Date(inEl.value + "T00:00"), b = new Date(outEl.value + "T00:00"), out = [];
+      for (let d = new Date(a); d < b && out.length <= 400; d.setDate(d.getDate() + 1)) out.push(iso(d));
+      return out;
+    };
+    const draw = () => {
+      const picked = new Set(nightsOf());
+      cal.replaceChildren();
+      for (let k = 0; k < 2; k++) {
+        const first = new Date(today.getFullYear(), today.getMonth() + k, 1);
+        const box = document.createElement("div"); box.className = "stay__month";
+        const h = document.createElement("b"); h.textContent = `${months[first.getMonth()]} ${first.getFullYear()}`; box.append(h);
+        const grid = document.createElement("div"); grid.className = "stay__grid";
+        wd.forEach((w) => { const e = document.createElement("span"); e.className = "stay__wd"; e.textContent = w; grid.append(e); });
+        for (let i = 0; i < (first.getDay() + 6) % 7; i++) grid.append(document.createElement("span"));
+        for (let d = new Date(first); d.getMonth() === first.getMonth(); d.setDate(d.getDate() + 1)) {
+          const key = iso(d), past = d < today;
+          const b = document.createElement("button"); b.type = "button"; b.textContent = d.getDate(); b.dataset.day = key;
+          b.className = "stay__day" + (busy.has(key) ? " is-busy" : "") + (picked.has(key) ? " is-pick" : "");
+          b.disabled = past || (!owner && busy.has(key));
+          b.setAttribute("aria-pressed", busy.has(key) || picked.has(key) ? "true" : "false");
+          grid.append(b);
+        }
+        box.append(grid); cal.append(box);
+      }
+      if (total) {
+        const n = picked.size, clash = [...picked].some((d) => busy.has(d));
+        total.textContent = !n ? "" : clash ? total.dataset.tplBusy
+          : `${total.dataset.tplNights}: ${n} · ${total.dataset.tplTotal}: ${(n * price).toLocaleString("ru-RU").replace(/,/g, " ")} ₸`;
+        total.classList.toggle("is-err", clash);
+      }
+    };
+    cal.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-day]"); if (!b || b.disabled) return;
+      const day = b.dataset.day;
+      if (owner) {
+        busy.has(day) ? busy.delete(day) : busy.add(day);
+        daysEl.value = [...busy].sort().join(",");
+      } else if (!inEl.value || outEl.value || day <= inEl.value) {
+        inEl.value = day; outEl.value = "";
+      } else {
+        const next = new Date(day + "T00:00"); next.setDate(next.getDate() + 1); outEl.value = iso(next);
+      }
+      draw();
+    });
+    [inEl, outEl].forEach((el) => el && el.addEventListener("change", draw));
+    draw();
+  }
+
+  /* «Модель» после «Марки»: подсказки моделей выбранной марки (форма объявления и фильтры каталога) */
+  const models = (() => { try { return JSON.parse($("#model-map")?.textContent || "{}"); } catch (e) { return {}; } })();
+  const fillModels = (list, makes) => {
+    list.replaceChildren(...[...new Set(makes.flatMap((m) => models[m] || []))].map((v) => Object.assign(document.createElement("option"), { value: v })));
+  };
+  $$("[data-model-list]").forEach((list) => {
+    const scope = list.closest("form") || document;
+    const update = () => {
+      const sel = $$('select[name="attr.Марка"]', scope).map((x) => x.value)
+        .concat($$('input[name="attr"][value^="Марка:"]:checked', scope).map((x) => x.value.slice(6))).filter(Boolean);
+      fillModels(list, sel.length ? sel : Object.keys(models));
+    };
+    scope.addEventListener("change", update);
+    update();
+  });
 })();
 
 // Safe deal: the seller's QR screen waits for the payment and shows «Оплачено» without a reload.

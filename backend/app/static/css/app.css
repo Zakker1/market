@@ -1657,3 +1657,40 @@ main > .wrap > .section__head:first-child { margin-top: 24px; }
 .describe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: -4px 0 4px; }
 .describe .btn { min-height: 44px; }
 .describe .btn[disabled] { opacity: .6; cursor: progress; }
+
+/* ---------- Недвижимость: ипотека и посуточная аренда (core/realty.py) ---------- */
+.detail__unit, .card__unit { font-size: .62em; font-weight: 600; color: var(--muted); }
+.card__unit { font-size: .78em; }
+.mortgage__presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
+.mortgage__presets .chip, .stay__day { cursor: pointer; }
+.mortgage__presets .chip { border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; min-height: 36px; }
+.mortgage__presets .chip.is-on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.mortgage__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.mortgage__out { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0 8px; }
+.mortgage__out div { background: var(--bg); border-radius: var(--radius-sm); padding: 10px 12px; }
+.mortgage__out dt { font-size: 13px; color: var(--muted); }
+.mortgage__out dd { margin: 2px 0 0; font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; }
+.mortgage__out .mortgage__main { grid-column: 1 / -1; background: var(--ink); color: #fff; }
+.mortgage__out .mortgage__main dt { color: rgba(255, 255, 255, .7); }
+.mortgage__out .mortgage__main dd { font-size: 26px; color: var(--sun); }
+.stay__legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; }
+.stay__legend span { display: inline-flex; align-items: center; gap: 6px; }
+.stay__dot { width: 12px; height: 12px; border-radius: 4px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); display: inline-block; }
+.stay__dot--busy { background: #f3c4c4; box-shadow: none; }
+.stay__dot--pick { background: var(--sun); box-shadow: none; }
+.stay__cal { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+.stay__month > b { display: block; margin-bottom: 6px; }
+.stay__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.stay__wd { font-size: 12px; color: var(--muted); text-align: center; }
+.stay__day { min-height: 40px; border: 0; border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; }
+.stay__day:disabled { opacity: .35; cursor: default; }
+.stay__day.is-busy { background: #f3c4c4; color: #7a1d1d; text-decoration: line-through; opacity: 1; }
+.stay__day.is-pick { background: var(--sun); color: var(--ink); font-weight: 700; }
+.stay__day:not(:disabled):hover { box-shadow: inset 0 0 0 2px var(--sky); }
+.stay__dates { display: grid; grid-template-columns: 1fr 1fr 90px; gap: 10px; margin-top: 14px; }
+@media (max-width: 480px) { .stay__dates { grid-template-columns: 1fr 1fr; } }
+.stay__total { font-weight: 700; min-height: 1.4em; margin: 4px 0; }
+.stay__total.is-err { color: #b42318; }
+.stay__owner { margin-top: 12px; }
+:root[data-theme="dark"] .stay__day.is-busy, :root[data-theme="dark"] .stay__dot--busy { background: rgba(240, 90, 90, .28); color: #ffd0d0; }
+:root[data-theme="dark"] .mortgage__out .mortgage__main { background: rgba(255, 255, 255, .06); }

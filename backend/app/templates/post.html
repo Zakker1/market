@@ -60,6 +60,8 @@
     <fieldset class="field attrs" data-attrs hidden><legend>{{ _("Характеристики") }}</legend>
       <div class="attrs__grid" data-attrs-grid></div>
     </fieldset>
+    <datalist id="post-models" data-model-list></datalist>
+    <script type="application/json" id="model-map">{{ car_models|tojson }}</script>
     <script type="application/json" id="attr-map">{{ attr_map|tojson }}</script>
     <script type="application/json" id="attr-values">{{ form_attrs|default({})|tojson }}</script>
 

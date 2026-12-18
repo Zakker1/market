@@ -21,7 +21,46 @@ AGE_KIDS = ["0–1 год", "1–3 года", "3–7 лет", "7–12 лет", "
 MATERIAL_FURNITURE = ["ЛДСП", "МДФ", "Массив дерева", "Металл", "Стекло", "Другой"]
 
 # Free-text characteristics that hold a number: the catalogue filters them «from–to» (year, mileage, area, floor).
-NUMERIC = {"Год", "Пробег, км", "Площадь, м²", "Этаж", "Участок, соток", "Этажность"}
+NUMERIC = {"Год", "Пробег, км", "Площадь, м²", "Этаж", "Участок, соток", "Этажность", "Объём двигателя, л",
+           "Спальных мест"}
+
+# Real estate: sold, let by the month or by the night. «Посуточно» turns on the booking calendar (core/realty.py),
+# «Продажа» the mortgage calculator; the price of a rental is per month or per night.
+DEAL = "Тип сделки"
+DEAL_SALE, DEAL_MONTH, DEAL_DAILY = "Продажа", "Аренда помесячно", "Посуточно"
+DEALS_HOME = [DEAL_SALE, DEAL_MONTH, DEAL_DAILY]
+DEALS = [DEAL_SALE, DEAL_MONTH]
+
+# Car models per make, the ones most often sold in Kazakhstan. «Модель» stays free text (any model can be typed),
+# the list only suggests: in the post form after the make is chosen and as a model filter in the catalogue.
+CAR_MODELS: dict[str, list[str]] = {
+    "Toyota": ["Camry", "Corolla", "RAV4", "Land Cruiser", "Land Cruiser Prado", "Highlander", "Hilux", "Fortuner",
+               "Yaris", "Avensis", "Alphard", "Estima", "Ipsum", "Sienna", "C-HR"],
+    "Hyundai": ["Accent", "Elantra", "Sonata", "Tucson", "Santa Fe", "Creta", "Palisade", "Solaris", "Getz", "i30",
+                "Grandeur", "Starex"],
+    "Kia": ["Rio", "Cerato", "K5", "Optima", "Sportage", "Sorento", "Seltos", "Carnival", "Soul", "Picanto", "K8"],
+    "Chevrolet": ["Cobalt", "Nexia", "Onix", "Tracker", "Malibu", "Captiva", "Cruze", "Lacetti", "Spark", "Damas",
+                  "Equinox", "Niva", "Tahoe"],
+    "Lada": ["Granta", "Vesta", "Largus", "Niva", "Niva Travel", "Priora", "Kalina", "2107", "2114", "XRAY"],
+    "Volkswagen": ["Polo", "Jetta", "Passat", "Golf", "Tiguan", "Touareg", "Teramont", "Caddy", "Multivan"],
+    "Nissan": ["Almera", "Qashqai", "X-Trail", "Juke", "Murano", "Pathfinder", "Patrol", "Teana", "Tiida", "Note",
+               "Cefiro"],
+    "Lexus": ["RX", "LX", "GX", "ES", "NX", "LS", "IS", "UX"],
+    "Mercedes-Benz": ["C-Класс", "E-Класс", "S-Класс", "GLE", "GLS", "GLC", "G-Класс", "ML", "Sprinter", "Vito",
+                      "190"],
+    "BMW": ["3 серия", "5 серия", "7 серия", "X1", "X3", "X5", "X6", "X7"],
+    "Audi": ["A4", "A6", "A8", "Q3", "Q5", "Q7", "Q8", "80", "100"],
+    "Mitsubishi": ["Outlander", "Pajero", "Pajero Sport", "Lancer", "ASX", "L200", "Galant", "Delica"],
+    "Honda": ["Accord", "Civic", "CR-V", "Fit", "Odyssey", "Elysion", "Stepwgn", "HR-V"],
+    "Mazda": ["3", "6", "CX-5", "CX-9", "CX-30", "626", "MPV"],
+    "Subaru": ["Forester", "Outback", "Legacy", "Impreza", "XV"],
+    "Skoda": ["Octavia", "Rapid", "Superb", "Kodiaq", "Karoq", "Fabia"],
+    "Haval": ["Jolion", "H6", "F7", "F7x", "Dargo", "H9", "M6"],
+    "Chery": ["Tiggo 2", "Tiggo 4", "Tiggo 7", "Tiggo 8", "Arrizo 8"],
+    "Geely": ["Coolray", "Monjaro", "Atlas", "Tugella", "Emgrand", "Okavango"],
+}
+# Free-text characteristic → (the characteristic it depends on, suggestions per value of that one).
+SUGGEST: dict[str, tuple[str, dict[str, list[str]]]] = {"Модель": ("Марка", CAR_MODELS)}
 
 # (slug, name, name_kk, icon, attributes); attributes: {name: options or None}; children follow their section.
 TREE: list[tuple[str, str, str, str, dict, list]] = [
@@ -84,7 +123,7 @@ TREE: list[tuple[str, str, str, str, dict, list]] = [
          {"Марка": ["Toyota", "Hyundai", "Kia", "Chevrolet", "Lada", "Volkswagen", "Nissan", "Lexus", "Mercedes-Benz",
                     "BMW", "Audi", "Mitsubishi", "Honda", "Mazda", "Subaru", "Skoda", "Haval", "Chery", "Geely",
                     "Другая"],
-          "Модель": None, "Год": None, "Пробег, км": None,
+          "Модель": None, "Год": None, "Пробег, км": None, "Объём двигателя, л": None,
           "Коробка": ["Механика", "Автомат", "Вариатор", "Робот"],
           "Топливо": ["Бензин", "Дизель", "Газ-бензин", "Гибрид", "Электро"],
           "Кузов": ["Седан", "Хэтчбек", "Универсал", "Кроссовер", "Внедорожник", "Минивэн", "Пикап", "Купе"],
@@ -108,17 +147,20 @@ TREE: list[tuple[str, str, str, str, dict, list]] = [
     ]),
     ("realty", "Недвижимость", "Жылжымайтын мүлік", "building", {}, [
         ("apartments", "Квартиры", "Пәтерлер", "building",
-         {"Комнат": ["1", "2", "3", "4", "5+"], "Площадь, м²": None, "Этаж": None,
+         {DEAL: DEALS_HOME, "Комнат": ["1", "2", "3", "4", "5+"], "Площадь, м²": None, "Этаж": None,
+          "Спальных мест": None,
           "Тип дома": ["Кирпичный", "Панельный", "Монолитный", "Иное"],
           "Состояние ремонта": ["Черновая отделка", "Требует ремонта", "Свежий ремонт", "Евроремонт"]}),
         ("houses", "Дома и дачи", "Үйлер мен саяжайлар", "home",
-         {"Тип": ["Дом", "Дача", "Коттедж", "Часть дома"], "Площадь, м²": None, "Участок, соток": None}),
+         {DEAL: DEALS_HOME, "Тип": ["Дом", "Дача", "Коттедж", "Часть дома"], "Площадь, м²": None,
+          "Участок, соток": None, "Спальных мест": None}),
         ("land", "Земельные участки", "Жер учаскелері", "pin",
          {"Назначение": ["ИЖС", "Сельхоз", "Коммерческое", "Дачное"], "Участок, соток": None}),
         ("commercial", "Коммерческая недвижимость", "Коммерциялық жылжымайтын мүлік", "store",
-         {"Тип": ["Офис", "Магазин", "Склад", "Производство", "Общепит", "Другое"], "Площадь, м²": None}),
+         {DEAL: DEALS, "Тип": ["Офис", "Магазин", "Склад", "Производство", "Общепит", "Другое"],
+          "Площадь, м²": None}),
         ("garages", "Гаражи и паркинги", "Гараждар мен паркингтер", "car",
-         {"Тип": ["Гараж", "Паркинг", "Машиноместо"]}),
+         {DEAL: DEALS, "Тип": ["Гараж", "Паркинг", "Машиноместо"]}),
     ]),
     ("home", "Дом и сад", "Үй және бақша", "home", {}, [
         ("dishes", "Посуда и кухня", "Ыдыс-аяқ және ас үй", "kettle",

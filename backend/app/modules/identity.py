@@ -1,8 +1,12 @@
 """Identity check (ТЗ ID-001, ID-002): the result, the date and the method are stored; nothing else.
 
+A confirmed phone (every account signs in by SMS) plus a confirmed identity give the free
+«Проверенный продавец» badge (reputation.verified_seller). The eGov path goes through core/egov.py.
+
 The legal basis and the method are not approved yet (ТЗ 18), so the integration is conditional:
-- "egov": a government or bank KYC provider behind `Provider`. Not connected until there is a contract and
-  official access (ID-002: 1414 is not a universal OTP or a guaranteed API). Until then it answers 503.
+- "egov": eGov Mobile / eGov ID behind `core.egov.Provider`. The real one waits for a contract and official
+  access (ID-002: 1414 is not a universal OTP or a guaranteed API); in development a stand-in page works.
+  Without a provider it answers 503.
 - "test": a built-in page in development to walk through the flow (like the test payment page).
 - "manual": the person asks for a manual check; a staff member decides from documents shown outside the app.
 The IIN, the state full name and the address are never stored or shown; the public profile only says
@@ -19,7 +23,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from ..core import notify
+from ..core import egov, notify
 from ..core.config import settings
 from ..core.db import AccountRow, IdentityCheckRow, SessionLocal, utcnow
 from ..core.models import Account
@@ -50,7 +54,11 @@ class DecideIn(BaseModel):
 
 
 def _out(r: IdentityCheckRow) -> CheckOut:
-    url = f"/identity/test/{r.id}" if r.method == "test" and r.status == "pending" else ""
+    url = ""
+    if r.status == "pending" and r.method == "test":
+        url = f"/identity/test/{r.id}"
+    elif r.status == "pending" and r.method == "egov" and (p := egov.provider()) is not None:
+        url = p.start_url(r.id)
     return CheckOut(id=r.id, method=r.method, status=r.status, started_at=r.started_at, decided_at=r.decided_at,
                     note=r.note or "", url=url)
 
@@ -71,7 +79,7 @@ def checks(account_id: str) -> list[CheckOut]:
 def start(account: Account, method: str) -> CheckOut:
     if verified_at(account.id):
         raise HTTPException(409, "Личность уже подтверждена")
-    if method == "egov":
+    if method == "egov" and egov.provider() is None:
         raise HTTPException(503, "Проверка через eGov ещё не подключена: нужен договор и официальный доступ. "
                                  "Можно запросить ручную проверку.")
     if method == "test" and settings.environment != "development":
@@ -79,8 +87,10 @@ def start(account: Account, method: str) -> CheckOut:
     with SessionLocal.begin() as s:
         open_ = s.scalar(select(IdentityCheckRow).where(IdentityCheckRow.account_id == account.id,
                                                         IdentityCheckRow.status == "pending"))
-        if open_:
+        if open_ and open_.method == method:
             return _out(open_)
+        if open_:  # switching method: the old request is closed, a new one starts
+            open_.status, open_.decided_at, open_.note = "rejected", utcnow(), "Выбран другой способ"
         row = IdentityCheckRow(id=str(uuid.uuid4()), account_id=account.id, method=method)
         s.add(row)
         s.flush()
@@ -103,6 +113,38 @@ def decide(check_id: str, verified: bool, note: str = "", decided_by: str | None
     notify.notify(account_id, "moderation", "Личность подтверждена" if verified else "Проверка личности не пройдена",
                   note or ("Отметка появилась в профиле." if verified else "Можно попробовать ещё раз."), "/profile#identity")
     return out
+
+
+MIN_AGE = 18
+
+
+def egov_result(check_id: str, iin: str, ok: bool, source: str) -> CheckOut:
+    """eGov answered: check the IIN it returned, keep only its HMAC, and decide."""
+    with SessionLocal() as s:
+        row = s.get(IdentityCheckRow, check_id)
+        if row is None or row.method != "egov":
+            raise HTTPException(404, "Проверка не найдена")
+        if row.status != "pending":
+            return _out(row)
+        account_id = row.account_id
+    if not ok:
+        return decide(check_id, False, "Отказ в eGov", source)
+    iin = "".join(ch for ch in iin if ch.isdigit())
+    born = egov.birth_date(iin)
+    if born is None:
+        return decide(check_id, False, "eGov вернул неверный ИИН", source)
+    if egov.age(born) < MIN_AGE:
+        return decide(check_id, False, "Продавать через Sauda можно с 18 лет", source)
+    digest = egov.subject_hash(iin)
+    with SessionLocal.begin() as s:
+        taken = s.scalar(select(IdentityCheckRow.id).where(IdentityCheckRow.subject_hash == digest,
+                                                           IdentityCheckRow.status == "verified",
+                                                           IdentityCheckRow.account_id != account_id).limit(1))
+        if not taken:
+            s.get(IdentityCheckRow, check_id).subject_hash = digest
+    if taken:
+        return decide(check_id, False, "Этот ИИН уже подтверждён в другом аккаунте", source)
+    return decide(check_id, True, "Подтверждено через eGov", source)
 
 
 def require_identity(account: Account) -> None:
@@ -133,9 +175,23 @@ def post_decision(check_id: str, body: DecideIn, staff: Account = Depends(requir
     return decide(check_id, body.verified, body.note, staff.id)
 
 
+class EgovStubIn(BaseModel):
+    iin: str = Field(default="", max_length=20)
+    ok: bool = True
+
+
+@router.post("/{check_id}/egov-stub", response_model=CheckOut)
+def post_egov_stub(check_id: str, body: EgovStubIn, account: Account = Depends(current_account)):
+    """Development only: the app's stand-in for eGov Mobile, like the test cashier for payments."""
+    if not isinstance(egov.provider(), egov.StubProvider) or check_id not in {c.id for c in checks(account.id)}:
+        raise HTTPException(404, "Нет такой проверки")
+    return egov_result(check_id, body.iin, body.ok, "provider:egov-stub")
+
+
 class WebhookIn(BaseModel):
     check_id: str
     verified: bool
+    iin: str = Field(default="", max_length=20)  # eGov: the IIN from the signed certificate; never stored
 
 
 @router.post("/webhook/{provider_name}")
@@ -145,4 +201,9 @@ async def webhook(provider_name: str, request: Request, x_signature: str = Heade
     if not settings.identity_webhook_secret or not hmac.compare_digest(x_signature, sign(raw)):
         raise HTTPException(401, "Неверная подпись")
     body = WebhookIn.model_validate_json(raw)
+    with SessionLocal() as s:
+        row = s.get(IdentityCheckRow, body.check_id)
+        is_egov = row is not None and row.method == "egov"
+    if is_egov:
+        return egov_result(body.check_id, body.iin, body.verified, f"provider:{provider_name}"[:36])
     return decide(body.check_id, body.verified, decided_by=f"provider:{provider_name}"[:36])

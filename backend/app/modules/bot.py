@@ -13,7 +13,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Header
 from pydantic import BaseModel
 
-from ..core import nlp, repo
+from ..core import nlp, realty, repo
 from ..core.models import Condition, Direction, Listing, ListingStatus, Match, MatchType, SearchTaskParams
 
 router = APIRouter(prefix="/bot", tags=["bot"])
@@ -128,7 +128,7 @@ def price_note(listing: Listing) -> dict | None:
     if listing.direction != Direction.sale or listing.price <= 0:
         return None
     pool = [x for x in repo.find_listings(direction=Direction.sale, categories_in={listing.category})
-            if x.id != listing.id and x.price > 0]
+            if x.id != listing.id and x.price > 0 and realty.deal(x) == realty.deal(listing)]  # a night ≠ a flat
     words = set(nlp.keywords(nlp.normalize(listing.title)))
     similar = [x for x in pool if words & set(nlp.keywords(nlp.normalize(x.title)))]
     sample = similar if len(similar) >= PRICE_SAMPLES else pool
@@ -153,7 +153,7 @@ def price_market(listing: Listing) -> dict | None:
     if listing.direction != Direction.sale or listing.price <= 0:
         return None
     pool = [x for x in repo.find_listings(direction=Direction.sale, categories_in={listing.category})
-            if x.id != listing.id and x.price > 0]
+            if x.id != listing.id and x.price > 0 and realty.deal(x) == realty.deal(listing)]  # a night ≠ a flat
     words = set(nlp.keywords(nlp.normalize(listing.title)))
     sample = [x for x in pool if words & set(nlp.keywords(nlp.normalize(x.title)))]
     if len(sample) < MARKET_MIN:

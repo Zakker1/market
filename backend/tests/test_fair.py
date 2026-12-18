@@ -251,14 +251,18 @@ def test_multi_listing_positions_have_their_own_status():
     assert parse_positions("Кресло — 25 000 ₸\n- Стол\n") == [{"title": "Кресло", "price": 25000}, {"title": "Стол", "price": None}]
 
 
-def test_identity_check_and_call_signals_without_numbers():
+def test_identity_check_and_call_signals_without_numbers(monkeypatch):
     from app.core import repo
     from app.modules import identity
 
     sp, bp = _phone(), _phone()
     seller, buyer = login_as(sp), login_as(bp)
     hs, hb = {"Authorization": f"Bearer {seller}"}, {"Authorization": f"Bearer {buyer}"}
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "egov_provider", "off")  # no contracted eGov provider
     assert client.post(f"{API}/identity", headers=hs, json={"method": "egov"}).status_code == 503
+    monkeypatch.undo()
     c = client.post(f"{API}/identity", headers=hs, json={"method": "test"}).json()
     assert c["status"] == "pending" and c["url"]
     identity.decide(c["id"], True, "ok", "provider:test")

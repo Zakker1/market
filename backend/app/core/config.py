@@ -77,6 +77,7 @@ class Settings(BaseSettings):
     vapid_subject: str = "mailto:support@sauda.kz"
     identity_required: bool = False  # ID-001: require a confirmed identity to publish (rules not approved yet)
     identity_webhook_secret: str = ""
+    egov_provider: str = ""  # "" = the eGov Mobile stand-in in development, off elsewhere until there is a contract
     webrtc_stun: str = "stun:stun.l.google.com:19302"  # comma-separated; calls in the chat (modules/calls.py)
     webrtc_turn_url: str = ""  # with a TURN relay the two sides never see each other's IP address
     webrtc_turn_user: str = ""

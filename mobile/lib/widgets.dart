@@ -106,7 +106,26 @@ class DirectionBadge extends StatelessWidget {
 String priceLabel(Listing x) => switch (x.direction) {
       'exchange' => tr('Обмен'),
       'buy' => trf('до {price}', {'price': money(x.price)}),
-      _ => money(x.price),
+      _ => x.price > 0 && priceUnit(x).isNotEmpty ? '${money(x.price)} ${priceUnit(x)}' : money(x.price),
+    };
+
+// Real estate (core/realty.py): sale, rent by the month or by the night; no field means a sale.
+const realtyCategories = {'apartments', 'houses', 'commercial', 'garages', 'land'};
+
+String realtyDeal(Listing x) {
+  final v = x.attributes['Тип сделки'] ?? '';
+  return realtyCategories.contains(x.category) && (v == 'Аренда помесячно' || v == 'Посуточно') ? v : 'Продажа';
+}
+
+bool isDailyRental(Listing x) => {'apartments', 'houses'}.contains(x.category) && realtyDeal(x) == 'Посуточно';
+
+bool hasMortgage(Listing x) =>
+    realtyCategories.contains(x.category) && realtyDeal(x) == 'Продажа' && x.direction == 'sale' && x.price > 0;
+
+String priceUnit(Listing x) => switch (realtyDeal(x)) {
+      'Посуточно' => tr('за сутки'),
+      'Аренда помесячно' => tr('в месяц'),
+      _ => '',
     };
 
 /// Listing card used in grids. Pops in with a short fade and slide.

@@ -269,11 +269,17 @@ def create_for_order(account_id: str, order_id: str, amount: int) -> PaymentOut:
         return _out(row, prov.checkout_url(row))
 
 
-def refund(payment_id: str, reason: str) -> None:
-    """Return a paid order payment (the order was cancelled). The provider's refund call goes here."""
+def refund(payment_id: str, reason: str, amount: int | None = None) -> None:
+    """Return a paid order payment (cancelled order, or a dispute decision). The provider's refund call goes here.
+
+    `amount` below the payment is a partial refund (dispute «partial»): the payment stays paid, the event keeps
+    the sum."""
     with SessionLocal.begin() as s:
         row = s.get(PaymentRow, payment_id, with_for_update=True)
         if row is None or row.status != "paid":
+            return
+        if amount is not None and 0 < amount < row.amount:
+            _event(s, row.id, "partial_refund", {"reason": reason, "amount": amount})
             return
         row.status = "refunded"
         _event(s, row.id, "refunded", {"reason": reason})

@@ -41,7 +41,7 @@ CODE_TRIES = 5
 INVOICES_PER_DAY = 20
 code_limiter = RateLimiter(limit=3, window_seconds=60 * 60)  # receipt codes per order: SMS costs money
 STATUS_NAMES = {"awaiting": "Ждёт оплаты", "paid": "Оплачено", "shipped": "Отправлено", "completed": "Завершено",
-                "cancelled": "Отменено", "disputed": "Есть проблема"}
+                "cancelled": "Отменено", "disputed": "Спор: деньги заморожены", "refunded": "Деньги возвращены"}
 
 
 # ---------- model ----------
@@ -68,6 +68,9 @@ class OrderOut(BaseModel):
     checkout_url: str = ""
     payment_id: str | None = None
     actions: list[str] = Field(default_factory=list)  # what this person can press now
+    can_review: bool = False  # the buyer closed it with the receipt code
+    review_rating: int | None = None
+    dispute_id: int | None = None
 
 
 def _mask(phone: str) -> str:
@@ -87,6 +90,8 @@ def _actions(r: OrderRow, role: str) -> list[str]:
         return ["dispute"]
     if r.status == "shipped":
         return ["receive", "resend", "dispute"] if role == "buyer" else []
+    if r.status == "disputed":
+        return ["withdraw"] if role == "buyer" else []
     return []
 
 
@@ -285,7 +290,7 @@ def on_paid(order_id: str) -> None:
     if meet_qr:
         _finish(order_id, listing_id, seller, buyer)
         _tell(seller, "Оплата получена", f"«{title}», {_money(amount)}. Можно отдавать товар", order_id)
-        _tell(buyer, "Оплата прошла", f"«{title}», {_money(amount)}. Оставьте отзыв продавцу", order_id)
+        _tell(buyer, "Оплата прошла", f"«{title}», {_money(amount)}. Товар ваш", order_id)
         return
     if mode == "remote":
         _tell(seller, "Заказ оплачен, отправьте товар",
@@ -346,7 +351,7 @@ def receive(buyer: Account, order_id: str, code: str) -> OrderOut:
         listing_id, seller, title, amount = r.listing_id, r.seller_id, r.title, r.amount
     if wrong:
         raise HTTPException(422, wrong)
-    _finish(order_id, listing_id, seller, buyer.id)
+    _finish(order_id, listing_id, seller, buyer.id, by_code=True)
     _tell(seller, "Покупатель получил товар", f"«{title}». {_money(amount)} переведены вам", order_id)
     _tell(buyer.id, "Сделка завершена", f"«{title}». Оставьте отзыв продавцу", order_id)
     return get(order_id, buyer)
@@ -362,8 +367,8 @@ def resend(buyer: Account, order_id: str) -> OrderOut:
     return get(order_id, buyer)
 
 
-def _finish(order_id: str, listing_id: str, seller: str, buyer: str | None) -> None:
-    """The deal is done: the listing is sold and the buyer may leave a review (DealRow, PROF-003)."""
+def _finish(order_id: str, listing_id: str, seller: str, buyer: str | None, by_code: bool = False) -> None:
+    """The deal is done: the listing is sold. A deal closed with the receipt code gives a review (PROF-003)."""
     from .listings import change_status
 
     listing = repo.listing_by_id(listing_id)
@@ -374,8 +379,12 @@ def _finish(order_id: str, listing_id: str, seller: str, buyer: str | None) -> N
             pass
     if buyer:
         with SessionLocal.begin() as s:
-            if s.scalar(select(DealRow.id).where(DealRow.listing_id == listing_id, DealRow.buyer_id == buyer)) is None:
-                s.add(DealRow(listing_id=listing_id, seller_id=seller, buyer_id=buyer))
+            deal = s.scalar(select(DealRow).where(DealRow.listing_id == listing_id, DealRow.buyer_id == buyer))
+            if deal is None:
+                s.add(DealRow(listing_id=listing_id, seller_id=seller, buyer_id=buyer, by_code=by_code,
+                              order_id=order_id))
+            elif by_code and not deal.by_code:
+                deal.by_code, deal.order_id = True, order_id
 
 
 def cancel(account: Account, order_id: str) -> OrderOut:
@@ -408,16 +417,11 @@ def cancel(account: Account, order_id: str) -> OrderOut:
     return get(order_id, account)
 
 
-def dispute(buyer: Account, order_id: str, text: str) -> OrderOut:
-    with SessionLocal.begin() as s:
-        r = _load(s, order_id, buyer, lock=True)
-        if r.buyer_id != buyer.id or r.status not in ("paid", "shipped"):
-            raise HTTPException(409, "Сообщить о проблеме можно по оплаченному заказу")
-        r.status, r.note = "disputed", text.strip()[:300]
-        seller, title = r.seller_id, r.title
-    repo.audit(buyer.id, "order.dispute", "order", order_id, {"text": text[:300]})
-    _tell(seller, "Покупатель сообщил о проблеме", f"«{title}». Деньги ждут, пока поддержка разберётся", order_id)
-    _tell(buyer.id, "Мы разберёмся", f"«{title}». Деньги не уйдут продавцу, пока поддержка не ответит", order_id)
+def dispute(buyer: Account, order_id: str, text: str, reason: str = "other") -> OrderOut:
+    """«Проблема с заказом»: opens a dispute; the money stays frozen until a moderator decides."""
+    from . import disputes
+
+    disputes.open_dispute(buyer, order_id, reason, text)
     return get(order_id, buyer)
 
 
@@ -442,9 +446,17 @@ def auto_release() -> int:
 # ---------- reading ----------
 
 def get(order_id: str, account: Account) -> OrderOut:
+    from ..core.db import DisputeRow, ReviewRow
+
     with SessionLocal() as s:
         r = _load(s, order_id, account)
         out = _out(r, account.id)
+        out.dispute_id = s.scalar(select(DisputeRow.id).where(DisputeRow.order_id == order_id))
+        if out.role == "buyer" and r.status == "completed":
+            deal = s.scalar(select(DealRow).where(DealRow.order_id == order_id, DealRow.by_code.is_(True)))
+            if deal is not None:
+                out.can_review = True
+                out.review_rating = s.scalar(select(ReviewRow.rating).where(ReviewRow.deal_id == deal.id))
     if "pay" in out.actions and out.payment_id:
         with SessionLocal() as s:
             from ..core.db import PaymentRow
@@ -514,7 +526,13 @@ class CodeIn(BaseModel):
 
 
 class DisputeIn(BaseModel):
-    text: str = Field(min_length=3, max_length=300)
+    text: str = Field(min_length=3, max_length=1000)
+    reason: str = Field(default="other", pattern="^(not_received|not_as_described|damaged|incomplete|other)$")
+
+
+class OrderReviewIn(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    text: str = Field(default="", max_length=1000)
 
 
 @router.get("", response_model=list[OrderOut])
@@ -575,4 +593,16 @@ def api_cancel(order_id: str, account: Account = Depends(current_account)):
 
 @router.post("/{order_id}/dispute", response_model=OrderOut)
 def api_dispute(order_id: str, body: DisputeIn, account: Account = Depends(current_account)):
-    return dispute(account, order_id, body.text)
+    return dispute(account, order_id, body.text, body.reason)
+
+
+@router.put("/{order_id}/review", response_model=OrderOut)
+def api_review(order_id: str, body: OrderReviewIn, account: Account = Depends(current_account)):
+    """A review of the seller: only after the buyer entered the receipt code for this order."""
+    from . import reputation
+
+    out = get(order_id, account)
+    if not out.can_review:
+        raise HTTPException(403, "Отзыв можно оставить после покупки через Sauda, когда вы ввели код получения")
+    reputation.write_review(out.listing_id, account, reputation.ReviewIn(rating=body.rating, text=body.text))
+    return get(order_id, account)

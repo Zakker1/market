@@ -9,9 +9,9 @@
 <div class="wrap wrap--narrow">
   <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/orders">{{ _("Покупки и продажи") }}</a><span>/</span><span>{{ _("Заказ") }} {{ o.id }}</span></nav>
   {% if qp.get("err") %}<div class="toast toast--err reveal">{{ qp.get("err") }}</div>{% endif %}
-  {% if qp.get("done") %}<div class="toast reveal">{{ {"paid": _("Оплата прошла"), "invoice": _("Счёт отправлен по SMS"), "ship": _("Отмечено. Покупатель получил код"), "receive": _("Сделка завершена"), "resend": _("Новый код отправлен"), "cancel": _("Заказ отменён"), "dispute": _("Мы разберёмся")}.get(qp.get("done"), "") }}</div>{% endif %}
+  {% if qp.get("done") %}<div class="toast reveal">{{ {"paid": _("Оплата прошла"), "invoice": _("Счёт отправлен по SMS"), "ship": _("Отмечено. Покупатель получил код"), "receive": _("Сделка завершена"), "resend": _("Новый код отправлен"), "cancel": _("Заказ отменён"), "dispute": _("Мы разберёмся. Деньги заморожены до решения"), "withdraw": _("Жалоба отозвана, сделка продолжается"), "review": _("Спасибо за отзыв")}.get(qp.get("done"), "") }}</div>{% endif %}
   <article class="panel order">
-    <a class="order__item" href="/listing/{{ o.listing_id }}">{% if listing %}{{ thumb(listing) }}{% endif %}<span><b>{{ o.title }}</b><small class="muted">{{ _("Покупатель") if o.role == "buyer" else _("Продавец") }}: {{ _("вы") }}{% if o.role == "seller" and o.buyer_phone %} · {{ _("покупатель") }} {{ o.buyer_phone }}{% endif %}</small></span></a>
+    <a class="order__item" href="/listing/{{ o.listing_id }}">{% if listing %}{{ thumb(listing) }}{% endif %}<span><b>{{ o.title }}</b><small class="muted">{% if o.role == "buyer" and seller_verified %}<span class="verified">{{ icon("shield") }} {{ _("Проверенный продавец") }}</span> · {% endif %}{{ _("Покупатель") if o.role == "buyer" else _("Продавец") }}: {{ _("вы") }}{% if o.role == "seller" and o.buyer_phone %} · {{ _("покупатель") }} {{ o.buyer_phone }}{% endif %}</small></span></a>
     <div class="order__head"><p class="order__sum">{{ o.amount|money }}</p><span class="ostatus ostatus--{{ o.status }}">{{ o.status_name|t }}</span></div>
 
     {% if o.status not in ("cancelled",) and not (o.method == "qr" and o.status == "completed") %}
@@ -22,7 +22,7 @@
     {% endif %}
     {% if o.tracking %}<p class="small">{{ _("Трек-номер") }}: <b>{{ o.tracking }}</b></p>{% endif %}
     {% if o.status == "paid" and o.role == "buyer" %}<p class="muted">{{ _("Продавец отправит товар, а вы получите код по SMS.") if remote else _("При встрече продавец передаст товар, а вы получите код по SMS.") }}</p>{% endif %}
-    {% if o.note %}<p class="notice small">{{ _("Проблема") }}: {{ o.note }}</p>{% endif %}
+    {% if o.note and not dispute %}<p class="notice small">{{ _("Проблема") }}: {{ o.note }}</p>{% endif %}
 
     <div class="order__actions">
     {% if "pay" in o.actions %}
@@ -45,15 +45,44 @@
       <form method="post" action="/order/{{ o.id }}/resend"><button class="btn btn--ghost-dark btn--sm">{{ _("Прислать код ещё раз") }}</button></form>
     {% endif %}
     {% if o.status == "shipped" and o.role == "seller" %}<p class="muted">{{ _("Ждём, когда покупатель получит товар и введёт код. Без кода и жалоб сделка закроется сама через 14 дней.") }}</p>{% endif %}
-    {% if o.status == "completed" and o.role == "buyer" %}<a class="btn btn--soft btn--block" href="/listing/{{ o.listing_id }}#review">{{ icon("spark") }} {{ _("Оставить отзыв продавцу") }}</a>{% endif %}
+    {% if o.can_review %}
+      <form class="panel deal" id="review" method="post" action="/order/{{ o.id }}/review">
+        <b>{{ _("Изменить отзыв") if o.review_rating else _("Оцените продавца") }}</b>
+        <p class="muted small">{{ _("Отзыв можно оставить только по заказу, где вы ввели код получения.") }}</p>
+        <div class="stars" role="radiogroup" aria-label="{{ _("Оценка") }}">
+          {% for n in range(5, 0, -1) %}<input type="radio" name="rating" id="ostar{{ n }}" value="{{ n }}" required {% if o.review_rating == n %}checked{% endif %}><label for="ostar{{ n }}" title="{{ n }}">★</label>{% endfor %}
+        </div>
+        <textarea name="text" rows="3" maxlength="1000" placeholder="{{ _("Как прошла сделка?") }}"></textarea>
+        <button class="btn btn--primary btn--block">{{ _("Отправить отзыв") }}</button>
+      </form>
+    {% elif o.status == "completed" and o.role == "buyer" %}<p class="muted small">{{ _("Отзыв оставляют по коду получения. Эта сделка закрыта без кода.") }}</p>{% endif %}
     {% if o.payment_id and o.status in ("paid", "shipped", "completed", "cancelled", "disputed") and o.role == "buyer" and o.paid_at %}<a class="btn btn--ghost-dark btn--sm" href="/access/receipt/{{ o.payment_id }}">{{ _("Квитанция") }}</a>{% endif %}
     {% if "dispute" in o.actions %}
       <details class="report"><summary>{{ _("Проблема с заказом") }}</summary>
-        <form method="post" action="/order/{{ o.id }}/dispute" class="form"><label class="field"><span>{{ _("Что случилось") }}</span><textarea name="text" rows="3" minlength="3" maxlength="300" required></textarea></label>
+        <form method="post" action="/order/{{ o.id }}/dispute" class="form">
+        <label class="field"><span>{{ _("Причина") }}</span><select name="reason">{% for key, name in reasons.items() %}<option value="{{ key }}">{{ _(name) }}</option>{% endfor %}</select></label>
+        <label class="field"><span>{{ _("Что случилось") }}</span><textarea name="text" rows="3" minlength="3" maxlength="1000" required></textarea></label>
         <button class="btn btn--soft">{{ _("Сообщить") }}</button><p class="muted small">{{ _("Деньги не уйдут продавцу, пока поддержка не разберётся.") }}</p></form></details>
     {% endif %}
     {% if "cancel" in o.actions %}<form method="post" action="/order/{{ o.id }}/cancel"><button class="btn btn--ghost-dark btn--sm">{{ _("Отменить заказ") }}{% if o.status == "paid" %} {{ _("и вернуть деньги") }}{% endif %}</button></form>{% endif %}
     </div>
   </article>
+  {% if dispute %}{% set d = dispute %}
+  <section class="panel dispute" id="dispute">
+    <div class="order__head"><h2>{{ icon("shield") }} {{ _("Спор") }}: {{ _(d.reason_name) }}</h2><span class="ostatus ostatus--{{ "completed" if d.status == "resolved" else "disputed" if d.status in ("open", "answered") else "cancelled" }}">{{ _(d.status_name) }}</span></div>
+    {% if d.status in ("open", "answered") %}<p class="muted small">{{ _("Деньги заморожены. Модератор прочитает переписку и решит: вернуть деньги покупателю, перевести продавцу или вернуть часть.") }}</p>{% endif %}
+    {% if d.status == "resolved" %}<p class="notice"><b>{{ _(d.decision_name) }}</b>{% if d.decision == "partial" %}: {{ d.refund_amount|money }}{% endif %}{% if d.decision_note %}. {{ d.decision_note }}{% endif %}</p>{% endif %}
+    <ol class="dispute__log">
+      {% for m in d.messages %}<li class="dispute__msg dispute__msg--{{ m.role }}"><b>{{ {"buyer": _("Покупатель"), "seller": _("Продавец"), "moderator": _("Модератор")}[m.role] }}{% if m.role == d.role %} ({{ _("вы") }}){% endif %}</b><p>{{ m.text }}</p><small class="muted">{{ m.at|local }}</small></li>{% endfor %}
+    </ol>
+    {% if d.can_write %}
+    <form method="post" action="/order/{{ o.id }}/dispute-message" class="form">
+      <label class="field"><span>{{ _("Ответ продавца") if d.role == "seller" else _("Сообщение") }}</span><textarea name="text" rows="2" minlength="2" maxlength="1000" required placeholder="{{ _("Трек-номер, что произошло, что предлагаете") }}"></textarea></label>
+      <button class="btn btn--soft">{{ _("Отправить") }}</button>
+    </form>
+    {% endif %}
+    {% if d.can_withdraw %}<form method="post" action="/order/{{ o.id }}/withdraw"><button class="btn btn--ghost-dark btn--sm">{{ _("Отозвать жалобу") }}</button></form>{% endif %}
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

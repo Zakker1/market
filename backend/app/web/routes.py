@@ -34,7 +34,7 @@ from ..modules import payments as pay
 from ..modules import reputation as rep
 from ..modules import tasks as tk
 from ..modules.listings import ListingIn, attach_photo, create_listing, read_limited
-from ..modules.search import POSTED, SORTS, filter_spec, parse_attrs, parse_ranges, search_listings
+from ..modules.search import POSTED, SORTS, filter_spec, parse_attrs, parse_ranges, parse_stay, search_listings
 
 router = APIRouter(include_in_schema=False)
 log = logging.getLogger("sauda.web")
@@ -91,6 +91,20 @@ templates.env.add_extension("jinja2.ext.i18n")
 templates.env.install_gettext_callables(i18n.gettext, i18n.ngettext, newstyle=True)
 templates.env.filters["t"] = i18n.gettext  # for labels that come from data: categories, statuses
 templates.env.filters["money"] = money
+
+
+def price_unit(x) -> str:
+    """«за сутки» / «в месяц» after the price of a rental (core/realty.py); empty for a sale."""
+    from ..core import realty
+
+    unit = realty.price_unit(x)
+    return i18n.gettext(unit) if unit else ""
+
+
+templates.env.globals["price_unit"] = price_unit
+templates.env.globals["suggest_for"] = lambda f, picked: list(dict.fromkeys(
+    v for p in picked for v in (f.get("suggest") or {}).get(p, [])))
+templates.env.globals["car_models"] = __import__("app.core.taxonomy", fromlist=["CAR_MODELS"]).CAR_MODELS
 
 
 _REASON_PARTS = (
@@ -334,7 +348,8 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
             attr: list[str] = Query(default_factory=list, max_length=30),
             range_: list[str] = Query(default_factory=list, alias="range", max_length=10),
             seller_type: str = "", with_photo: str = "", delivery: str = "", district: str = "", posted: str = "",
-            group: str = "", nogroup: str = "", exact: str = "", page: int = Query(1, ge=1, le=1000)):
+            group: str = "", nogroup: str = "", exact: str = "", page: int = Query(1, ge=1, le=1000),
+            check_in: str = Query("", max_length=10), check_out: str = Query("", max_length=10)):
     # The filter form sends free-text characteristics as `t.Модель` and number ranges as `rmin.Год`/`rmax.Год`;
     # links and the API use the canonical `attr=Модель:…` and `range=Год:2015-2020`.
     attr, range_ = list(attr), list(range_)
@@ -360,10 +375,18 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
     user = user_of(request)
     here = geo.parse(request.cookies.get("near"))  # rounded in the browser, kept only in its cookie
     near = here or geo.point(city or (user.city if user else "") or "")
+    stay, stay_error = None, ""
+    if spec.get("stay"):
+        try:
+            stay = parse_stay(check_in, check_out)
+        except HTTPException as exc:
+            stay_error = str(exc.detail)
+    if not stay:
+        check_in = check_out = ""
     items = search_listings(q or None, d, category or None, city or None, _dec(price_min), _dec(price_max),
                             c, sort, chosen, near=near, seller_type=st, with_photo=bool(with_photo),
                             delivery=bool(delivery), district=district or None, posted=posted or None, ranges=spans,
-                            exact=bool(exact))
+                            exact=bool(exact), stay=stay)
     read = query.understand(q) if q.strip() and not exact else None  # «поняли так» chips above the results
     if read is not None:  # a field the person set wins over the text, so the chips show what was applied
         read.city = None if city else read.city
@@ -376,7 +399,7 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
     filters = dict(q=q, direction=direction, category=category, city=city, price_min=price_min,
                    price_max=price_max, condition=condition, sort=sort, seller_type=st.value if st else "",
                    with_photo="1" if with_photo else "", delivery="1" if delivery else "", district=district,
-                   posted=posted)
+                   posted=posted, check_in=check_in, check_out=check_out)
     raw_ranges = {k: v for k, v in ((r.rpartition(":")[0].strip(), r.rpartition(":")[2]) for r in range_) if k in spans}
     ranges_in = {k: tuple(p.strip() for p in (v.partition("-")[0], v.partition("-")[2])) for k, v in raw_ranges.items()}
     path = repo.category_path(category)
@@ -413,7 +436,7 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
                   located=bool(here), understood=understood, partial=partial,
                   path=path, subcategories=[x for x in repo.categories() if section and x.parent == section.slug],
                   attr_filters=spec["attributes"], chosen=chosen, ranges_in=ranges_in, spec=spec,
-                  active=_active_filters(filters, chosen, ranges_in, spec),
+                  active=_active_filters(filters, chosen, ranges_in, spec), stay_error=stay_error,
                   view="list" if request.cookies.get("view") == "list" else "grid")
 
 
@@ -466,6 +489,10 @@ def _active_filters(filters: dict, chosen: dict, ranges_in: dict, spec: dict) ->
         out.append((filters["district"], url("district")))
     if filters.get("posted"):
         out.append((pick("posted", filters["posted"]), url("posted")))
+    if filters.get("check_in"):
+        day = lambda v: ".".join(reversed(v.split("-")))[:5]
+        out.append((f"{i18n.gettext('Свободно')}: {day(filters['check_in'])}–{day(filters['check_out'])}",
+                    url("check_in", "check_out")))
     if filters.get("with_photo"):
         out.append((i18n.gettext("С фото"), url("with_photo")))
     if filters.get("delivery"):
@@ -527,8 +554,7 @@ def listing_page(request: Request, listing_id: str):
         if translate.configured() else None
     seller = rep.profile(listing.owner_id) if listing.owner_id else None
     deal_id, reviewed = rep.deal_for(listing.id, user.id) if user and not is_owner else (None, False)
-    can_confirm = bool(user and not is_owner and not deal_id and listing.status.value in ("reserved", "sold")
-                       and ch.has_dialog(listing.id, user.id))
+    can_confirm = False  # a chat confirmation no longer gives a review: only the receipt code does
     return render(request, "listing.html", listing=listing, similar=similar, is_owner=is_owner, price_note=price_note, market=market,
                   translate_to=translate_to,
                   history=repo.events_of(listing.id)[-12:][::-1] if is_owner else [],
@@ -540,7 +566,51 @@ def listing_page(request: Request, listing_id: str):
                   order=ords.current_for(listing.id, user) if user else None,
                   can_buy=ords.can_buy(listing),
                   close_plan=(close_plan := pay.closing_plan(listing) if is_owner else None),
-                  close_price=pay.price_of(close_plan) if close_plan else 0)
+                  close_price=pay.price_of(close_plan) if close_plan else 0, realty=_realty_view(listing))
+
+
+def _realty_view(listing) -> dict | None:
+    """Mortgage calculator for real estate on sale, the calendar for daily rentals (core/realty.py)."""
+    from ..core import realty
+
+    if realty.mortgage_ok(listing):
+        return {"kind": "mortgage", "presets": realty.MORTGAGE_PRESETS}
+    if realty.is_daily(listing):
+        return {"kind": "daily", "busy": [d.isoformat() for d in realty.busy_days(listing.id)],
+                "beds": ch.realty_beds(listing), "max_nights": realty.MAX_NIGHTS}
+    return None
+
+
+@router.post("/listing/{listing_id}/booking")
+def listing_booking(request: Request, listing_id: str, check_in: str = Form(""), check_out: str = Form(""),
+                    guests: str = Form("1"), text: str = Form("")):
+    from ..core import realty
+
+    user = _need_user(request, f"/listing/{listing_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        conv = ch.booking(listing_id, user, realty.parse_day(check_in), realty.parse_day(check_out),
+                          int(guests) if guests.strip().isdigit() else 0, text[:500])
+    except HTTPException as exc:
+        return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}#stay", status_code=303)
+    return RedirectResponse(f"/chats/{conv.id}#end", status_code=303)
+
+
+@router.post("/listing/{listing_id}/calendar")
+def listing_calendar(request: Request, listing_id: str, days: str = Form("")):
+    """The owner's calendar: the taken nights as a comma-separated list of dates."""
+    from ..core import realty
+
+    user = _need_user(request, f"/listing/{listing_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    x = lst.owned(listing_id, user)
+    if not realty.is_daily(x):
+        return RedirectResponse(f"/listing/{listing_id}", status_code=303)
+    picked = [d for d in (realty.parse_day(v) for v in days.split(",")[: realty.CALENDAR_DAYS]) if d]
+    realty.set_busy(x.id, picked)
+    return RedirectResponse(f"/listing/{listing_id}?done=calendar#stay", status_code=303)
 
 
 def _compare_candidates(listing) -> list:
@@ -596,8 +666,34 @@ def moderation_page(request: Request):
     if not can(user, Perm.moderate):
         raise HTTPException(404)
     items = [(c, repo.listing_by_id(c.listing_id)) for c in repo.cases(status="open")]
+    from ..modules import disputes
+
     return render(request, "moderation.html", items=[(c, x) for c, x in items if x], kinds=CASE_KINDS,
-                  appeals=trust.appeals(), business=trust.business_requests())
+                  appeals=trust.appeals(), business=trust.business_requests(), disputes=disputes.queue(user))
+
+
+@router.post("/moderation/dispute/{order_id}")
+def dispute_resolve(request: Request, order_id: str, decision: str = Form(...), refund_amount: int = Form(0),
+                    note: str = Form(""), text: str = Form("")):
+    """A moderator writes in a dispute or decides it: refund, release or partial."""
+    from ..modules import disputes
+
+    user = user_of(request)
+    if not can(user, Perm.moderate):
+        raise HTTPException(404)
+    try:
+        if decision == "message":
+            disputes.write(user, order_id, text)
+        elif decision in ("refund", "release", "partial"):
+            disputes.decide(user, order_id, disputes.DecisionIn(decision=decision, refund_amount=max(refund_amount, 0),
+                                                                note=note[:1000]))
+        else:
+            raise HTTPException(404)
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise
+        return RedirectResponse(f"/moderation?err={quote(str(exc.detail))}#disputes", status_code=303)
+    return RedirectResponse("/moderation?done=1#disputes", status_code=303)
 
 
 @router.post("/moderation/{kind}/{item_id}")
@@ -1759,6 +1855,37 @@ def identity_test_submit(request: Request, check_id: str, ok: str = Form("0")):
     return RedirectResponse("/profile#identity", status_code=303)
 
 
+@router.get("/identity/egov/{check_id}", response_class=HTMLResponse)
+def identity_egov_page(request: Request, check_id: str):
+    """Development stand-in for eGov Mobile: the real provider shows its own QR and returns the signed IIN."""
+    from ..core import egov
+    from ..modules import identity
+    from ..modules.orders import qr_svg
+
+    user = _need_user(request, "/profile")
+    if isinstance(user, RedirectResponse):
+        return user
+    mine = {c.id: c for c in identity.checks(user.id)}
+    if not isinstance(egov.provider(), egov.StubProvider) or check_id not in mine or mine[check_id].method != "egov":
+        raise HTTPException(404)
+    return render(request, "identity_egov.html", check=mine[check_id],
+                  qr=qr_svg(f"{settings.public_url.rstrip('/')}/identity/egov/{check_id}"))
+
+
+@router.post("/identity/egov/{check_id}")
+def identity_egov_submit(request: Request, check_id: str, iin: str = Form(""), ok: str = Form("0")):
+    from ..core import egov
+    from ..modules import identity
+
+    user = _need_user(request, "/profile")
+    if isinstance(user, RedirectResponse):
+        return user
+    if not isinstance(egov.provider(), egov.StubProvider) or check_id not in {c.id for c in identity.checks(user.id)}:
+        raise HTTPException(404)
+    identity.egov_result(check_id, iin[:20], ok == "1", "provider:egov-stub")
+    return RedirectResponse("/profile#identity", status_code=303)
+
+
 @router.get("/pay/test/{payment_id}", response_class=HTMLResponse)
 def test_checkout(request: Request, payment_id: str):
     """Development stand-in for a provider's payment page."""
@@ -1882,13 +2009,17 @@ def order_page(request: Request, order_id: str):
     user = _need_user(request, f"/order/{order_id}")
     if isinstance(user, RedirectResponse):
         return user
+    from ..modules import disputes
+
     order = ords.get(order_id, user)
-    return render(request, "order.html", order=order, listing=repo.listing_by_id(order.listing_id))
+    dispute = disputes.get(order_id, user) if order.dispute_id else None
+    return render(request, "order.html", order=order, listing=repo.listing_by_id(order.listing_id), dispute=dispute,
+                  reasons=disputes.REASONS, seller_verified=rep.verified_seller(order.seller_id))
 
 
 @router.post("/order/{order_id}/{action}")
 def order_action(request: Request, order_id: str, action: str, code: str = Form(""), tracking: str = Form(""),
-                 text: str = Form("")):
+                 text: str = Form(""), reason: str = Form("other"), rating: int = Form(0)):
     user = _need_user(request, f"/order/{order_id}")
     if isinstance(user, RedirectResponse):
         return user
@@ -1908,7 +2039,20 @@ def order_action(request: Request, order_id: str, action: str, code: str = Form(
         elif action == "dispute":
             if len(text.strip()) < 3:
                 raise HTTPException(422, "Опишите проблему в паре слов")
-            ords.dispute(user, order_id, text)
+            ords.dispute(user, order_id, text, reason)
+        elif action == "dispute-message":
+            from ..modules import disputes
+
+            disputes.write(user, order_id, text)
+            return RedirectResponse(f"{here}#dispute", status_code=303)
+        elif action == "withdraw":
+            from ..modules import disputes
+
+            disputes.withdraw(user, order_id)
+        elif action == "review":
+            if not 1 <= rating <= 5:
+                raise HTTPException(422, "Поставьте оценку от 1 до 5")
+            ords.api_review(order_id, ords.OrderReviewIn(rating=rating, text=text[:1000]), user)
         else:
             raise HTTPException(404)
     except HTTPException as exc:

@@ -287,6 +287,7 @@ Color _statusColor(String s) => switch (s) {
       'completed' => AppColors.green,
       'paid' || 'shipped' => AppColors.accent,
       'awaiting' || 'disputed' => AppColors.amber,
+      'refunded' => AppColors.muted,
       _ => AppColors.muted,
     };
 
@@ -385,21 +386,47 @@ class _OrderScreenState extends State<OrderScreen> {
     }
   }
 
+  static const _reasons = {
+    'not_received': 'Товар не пришёл',
+    'not_as_described': 'Не соответствует описанию',
+    'damaged': 'Товар повреждён',
+    'incomplete': 'Не хватает комплектации',
+    'other': 'Другое',
+  };
+
   Future<void> _dispute() async {
     final text = TextEditingController();
+    var reason = 'not_received';
     final ok = await showDialog<bool>(
       context: context,
-      builder: (d) => AlertDialog(
-        title: Text(tr('Проблема с заказом')),
-        content: TextField(controller: text, maxLines: 3, maxLength: 300, decoration: InputDecoration(hintText: tr('Что случилось'))),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Отмена'))),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Сообщить'))),
-        ],
+      builder: (d) => StatefulBuilder(
+        builder: (d, setD) => AlertDialog(
+          title: Text(tr('Проблема с заказом')),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(
+              initialValue: reason,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: tr('Причина')),
+              items: [for (final e in _reasons.entries) DropdownMenuItem(value: e.key, child: Text(tr(e.value)))],
+              onChanged: (v) => setD(() => reason = v ?? reason),
+            ),
+            TextField(controller: text, maxLines: 3, maxLength: 1000, decoration: InputDecoration(hintText: tr('Что случилось'))),
+            Text(tr('Деньги не уйдут продавцу, пока поддержка не разберётся.'),
+                style: TextStyle(color: AppColors.muted, fontSize: 12)),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Отмена'))),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Сообщить'))),
+          ],
+        ),
       ),
     );
-    if (ok == true) await _do('dispute', {'text': text.text.trim()}, tr('Мы разберёмся'));
+    if (ok == true) {
+      await _do('dispute', {'text': text.text.trim(), 'reason': reason}, tr('Мы разберёмся. Деньги заморожены до решения'));
+    }
   }
+
+  void _reload() => setState(() => _future = Api.instance.order(widget.id));
 
   Widget _step(String label, DateTime? when) => Expanded(
         child: Column(children: [
@@ -451,7 +478,7 @@ class _OrderScreenState extends State<OrderScreen> {
                 padding: const EdgeInsets.only(top: 12),
                 child: Text('${tr('Трек-номер')}: ${o.tracking}'),
               ),
-              if (o.note.isNotEmpty) Padding(
+              if (o.note.isNotEmpty && o.disputeId == null) Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Text('${tr('Проблема')}: ${o.note}', style: TextStyle(color: AppColors.amber)),
               ),
@@ -506,6 +533,11 @@ class _OrderScreenState extends State<OrderScreen> {
                 Text(o.remote
                     ? tr('Продавец отправит товар, а вы получите код по SMS.')
                     : tr('При встрече продавец передаст товар, а вы получите код по SMS.')),
+              if (o.canReview) _ReviewBox(order: o, onSaved: _reload),
+              if (!o.canReview && o.status == 'completed' && !o.isSeller)
+                Text(tr('Отзыв оставляют по коду получения. Эта сделка закрыта без кода.'),
+                    style: TextStyle(color: AppColors.muted, fontSize: 13)),
+              if (o.disputeId != null) _DisputeBox(orderId: o.id, onChanged: _reload),
               if (o.actions.contains('dispute'))
                 TextButton(onPressed: _busy ? null : _dispute, child: Text(tr('Проблема с заказом'))),
               if (o.actions.contains('cancel'))
@@ -519,4 +551,166 @@ class _OrderScreenState extends State<OrderScreen> {
       ),
     );
   }
+}
+
+
+/// The buyer's review of the seller: allowed only for an order closed with the receipt code.
+class _ReviewBox extends StatefulWidget {
+  const _ReviewBox({required this.order, required this.onSaved});
+  final Order order;
+  final VoidCallback onSaved;
+
+  @override
+  State<_ReviewBox> createState() => _ReviewBoxState();
+}
+
+class _ReviewBoxState extends State<_ReviewBox> {
+  late int _rating = widget.order.reviewRating ?? 0;
+  final _text = TextEditingController();
+  bool _busy = false;
+
+  Future<void> _send() async {
+    if (_rating == 0) return _snack(context, tr('Поставьте оценку от 1 до 5'));
+    setState(() => _busy = true);
+    try {
+      await Api.instance.orderReview(widget.order.id, _rating, _text.text.trim());
+      if (mounted) _snack(context, tr('Спасибо за отзыв'));
+      widget.onSaved();
+    } on ApiException catch (e) {
+      if (mounted) _snack(context, e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Card(
+        margin: const EdgeInsets.symmetric(vertical: 12),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(widget.order.reviewRating == null ? tr('Оцените продавца') : tr('Изменить отзыв'),
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(tr('Отзыв можно оставить только по заказу, где вы ввели код получения.'),
+                style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (var n = 1; n <= 5; n++)
+                IconButton(
+                  tooltip: '$n',
+                  onPressed: () => setState(() => _rating = n),
+                  icon: Icon(LucideIcons.star, color: n <= _rating ? AppColors.amber : AppColors.line, size: 30),
+                ),
+            ]),
+            TextField(controller: _text, maxLines: 3, maxLength: 1000, decoration: InputDecoration(hintText: tr('Как прошла сделка?'))),
+            FilledButton(onPressed: _busy ? null : _send, child: Text(tr('Отправить отзыв'))),
+          ]),
+        ),
+      );
+}
+
+/// A dispute on the order: the buyer, the seller and the moderator write here; the money waits for the decision.
+class _DisputeBox extends StatefulWidget {
+  const _DisputeBox({required this.orderId, required this.onChanged});
+  final String orderId;
+  final VoidCallback onChanged;
+
+  @override
+  State<_DisputeBox> createState() => _DisputeBoxState();
+}
+
+class _DisputeBoxState extends State<_DisputeBox> {
+  late Future<Dispute> _future = Api.instance.dispute(widget.orderId);
+  final _text = TextEditingController();
+  bool _busy = false;
+
+  Future<void> _run(Future<Dispute> Function() call, {bool refreshOrder = false}) async {
+    setState(() => _busy = true);
+    try {
+      final d = await call();
+      if (!mounted) return;
+      setState(() => _future = Future.value(d));
+      _text.clear();
+      if (refreshOrder) widget.onChanged();
+    } on ApiException catch (e) {
+      if (mounted) _snack(context, e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _who(String role) => switch (role) {
+        'buyer' => tr('Покупатель'),
+        'seller' => tr('Продавец'),
+        _ => tr('Модератор'),
+      };
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Dispute>(
+        future: _future,
+        builder: (context, snap) {
+          if (!snap.hasData) return const SizedBox.shrink();
+          final d = snap.data!;
+          return Card(
+            margin: const EdgeInsets.symmetric(vertical: 12),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Icon(LucideIcons.shieldAlert, color: d.live ? AppColors.amber : AppColors.muted),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('${tr('Спор')}: ${tr(d.reasonName)}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                ]),
+                Text(tr(d.statusName), style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                if (d.live)
+                  Text(tr('Деньги заморожены. Модератор прочитает переписку и решит: вернуть деньги покупателю, перевести продавцу или вернуть часть.'),
+                      style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                if (d.status == 'resolved')
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text('${tr(d.decisionName)}${d.decision == 'partial' ? ': ${money(d.refundAmount)}' : ''}'
+                        '${d.decisionNote.isEmpty ? '' : '. ${d.decisionNote}'}',
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                const SizedBox(height: 8),
+                for (final m in d.messages)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: m.role == d.role ? AppColors.accent.withValues(alpha: .08) : AppColors.line.withValues(alpha: .4),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${_who(m.role)}${m.role == d.role ? ' (${tr('вы')})' : ''} · ${shortDate(m.at)}',
+                          style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                      Text(m.text),
+                    ]),
+                  ),
+                if (d.canWrite) ...[
+                  TextField(
+                    controller: _text,
+                    maxLines: 2,
+                    maxLength: 1000,
+                    decoration: InputDecoration(
+                      labelText: d.role == 'seller' ? tr('Ответ продавца') : tr('Сообщение'),
+                      hintText: tr('Трек-номер, что произошло, что предлагаете'),
+                    ),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: _busy ? null : () {
+                      if (_text.text.trim().length >= 2) _run(() => Api.instance.disputeMessage(widget.orderId, _text.text.trim()));
+                    },
+                    child: Text(tr('Отправить')),
+                  ),
+                ],
+                if (d.canWithdraw)
+                  TextButton(
+                    onPressed: _busy ? null : () => _run(() => Api.instance.disputeWithdraw(widget.orderId), refreshOrder: true),
+                    child: Text(tr('Отозвать жалобу')),
+                  ),
+              ]),
+            ),
+          );
+        },
+      );
 }

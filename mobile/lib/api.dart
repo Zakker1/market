@@ -147,9 +147,18 @@ class FilterAttr {
       : name = j['name'],
         label = j['label'],
         type = j['type'],
-        options = [for (final o in j['options'] as List) FilterOption.fromJson(o)];
+        options = [for (final o in j['options'] as List) FilterOption.fromJson(o)],
+        dependsOn = j['depends_on'] as String?,
+        suggest = {
+          for (final e in ((j['suggest'] as Map?) ?? const {}).entries)
+            e.key as String: List<String>.from(e.value as List)
+        };
   final String name, label, type;
   final List<FilterOption> options;
+
+  /// «Модель» after «Марка»: suggested values per value of [dependsOn] (free text stays allowed).
+  final String? dependsOn;
+  final Map<String, List<String>> suggest;
 }
 
 /// What the catalogue can be filtered by for a category and city (GET /search/filters).
@@ -160,15 +169,60 @@ class FilterSpec {
         sorts = _opts(j['sorts']),
         posted = _opts(j['posted']),
         conditions = _opts(j['conditions']),
-        sellerTypes = _opts(j['seller_types']);
+        sellerTypes = _opts(j['seller_types']),
+        stay = j['stay'] == true;
   static List<FilterOption> _opts(dynamic l) => [for (final o in (l as List? ?? const [])) FilterOption.fromJson(o)];
   final List<FilterAttr> attributes;
   final List<FilterOption> districts, sorts, posted, conditions, sellerTypes;
+
+  /// Daily rentals can be listed here: the panel offers check-in and check-out dates.
+  final bool stay;
+}
+
+String isoDay(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+class RentalCalendar {
+  RentalCalendar.fromJson(Map<String, dynamic> j)
+      : daily = j['daily'] == true,
+        price = double.tryParse('${j['price']}') ?? 0,
+        busy = {for (final d in (j['busy'] as List? ?? const [])) '$d'},
+        maxNights = j['max_nights'] as int? ?? 60,
+        beds = j['beds'] as int? ?? 0;
+  final bool daily;
+  final double price;
+  final Set<String> busy;
+  final int maxNights, beds;
+}
+
+class MortgagePreset {
+  MortgagePreset.fromJson(Map<String, dynamic> j)
+      : name = j['name'],
+        note = j['note'] ?? '',
+        rate = (j['rate'] as num).toDouble(),
+        down = (j['down'] as num).toDouble(),
+        years = j['years'] as int;
+  final String name, note;
+  final double rate, down;
+  final int years;
+}
+
+/// Monthly annuity payment; the same formula as core/realty.py.
+double mortgageMonthly(double loan, double rate, int years) {
+  final n = years * 12, r = rate / 1200;
+  if (n <= 0) return 0;
+  if (r == 0) return loan / n;
+  var p = 1.0;
+  for (var i = 0; i < n; i++) {
+    p *= 1 + r;
+  }
+  return loan * r / (1 - 1 / p);
 }
 
 /// Everything chosen in the filter panel besides the text, category and direction.
 class SearchFilters {
   String? city, district, condition, sellerType, posted, priceMin, priceMax;
+  DateTime? checkIn, checkOut; // daily rental: free for every night between
   bool withPhoto = false, delivery = false;
   final attrs = <String, Set<String>>{}; // select: any of the values
   final ranges = <String, (String, String)>{}; // from, to
@@ -178,12 +232,13 @@ class SearchFilters {
     attrs.clear();
     ranges.clear();
     texts.clear();
+    checkIn = checkOut = null;
   }
 
   /// How many filters are on: shown as a badge on the filter button.
   int get count => [city, district, condition, sellerType, posted].where((x) => x != null).length +
       ((priceMin ?? '').isNotEmpty || (priceMax ?? '').isNotEmpty ? 1 : 0) +
-      (withPhoto ? 1 : 0) + (delivery ? 1 : 0) +
+      (withPhoto ? 1 : 0) + (delivery ? 1 : 0) + (checkIn != null && checkOut != null ? 1 : 0) +
       attrs.values.where((v) => v.isNotEmpty).length +
       ranges.values.where((r) => r.$1.isNotEmpty || r.$2.isNotEmpty).length +
       texts.values.where((t) => t.trim().isNotEmpty).length;
@@ -198,6 +253,8 @@ class SearchFilters {
         if ((priceMax ?? '').isNotEmpty) 'price_max': priceMax!.replaceAll(' ', ''),
         if (withPhoto) 'with_photo': 'true',
         if (delivery) 'delivery': 'true',
+        if (checkIn != null && checkOut != null) 'check_in': isoDay(checkIn!),
+        if (checkIn != null && checkOut != null) 'check_out': isoDay(checkOut!),
         'attr': [
           for (final e in attrs.entries) for (final v in e.value) '${e.key}:$v',
           for (final e in texts.entries) if (e.value.trim().isNotEmpty) '${e.key}:${e.value.trim()}',
@@ -360,8 +417,13 @@ class Order {
         paidAt = _date(j['paid_at']),
         shippedAt = _date(j['shipped_at']),
         completedAt = _date(j['completed_at']),
-        actions = [for (final a in (j['actions'] as List? ?? [])) a as String];
+        actions = [for (final a in (j['actions'] as List? ?? [])) a as String],
+        canReview = j['can_review'] ?? false,
+        reviewRating = j['review_rating'],
+        disputeId = j['dispute_id'];
   final String id, listingId, title, method, mode, status, statusName, role, buyerPhone, tracking, note;
+  final bool canReview; // the buyer closed the order with the receipt code
+  final int? reviewRating, disputeId;
   final String? paymentId;
   final int amount;
   final DateTime createdAt;
@@ -369,6 +431,45 @@ class Order {
   final List<String> actions;
   bool get remote => mode == 'remote';
   bool get isSeller => role == 'seller';
+}
+
+class DisputeMessage {
+  DisputeMessage.fromJson(Map<String, dynamic> j)
+      : role = j['role'],
+        text = j['text'] ?? '',
+        at = DateTime.parse(j['at']);
+  final String role, text; // role: buyer | seller | moderator
+  final DateTime at;
+}
+
+/// «Проблема с заказом»: the money stays frozen until a moderator decides.
+class Dispute {
+  Dispute.fromJson(Map<String, dynamic> j)
+      : reasonName = j['reason_name'] ?? '',
+        status = j['status'],
+        statusName = j['status_name'] ?? '',
+        decision = j['decision'] ?? '',
+        decisionName = j['decision_name'] ?? '',
+        decisionNote = j['decision_note'] ?? '',
+        refundAmount = j['refund_amount'] ?? 0,
+        role = j['role'] ?? 'buyer',
+        canWrite = j['can_write'] ?? false,
+        canWithdraw = j['can_withdraw'] ?? false,
+        messages = [for (final m in (j['messages'] as List? ?? [])) DisputeMessage.fromJson(m)];
+  final String reasonName, status, statusName, decision, decisionName, decisionNote, role;
+  final int refundAmount;
+  final bool canWrite, canWithdraw;
+  final List<DisputeMessage> messages;
+  bool get live => status == 'open' || status == 'answered';
+}
+
+class IdentityCheck {
+  IdentityCheck.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        method = j['method'],
+        status = j['status'],
+        note = j['note'] ?? '';
+  final String id, method, status, note;
 }
 
 class SellerReview {
@@ -388,6 +489,7 @@ class SellerProfile {
       : name = j['name'],
         city = j['city'],
         business = j['seller_type'] == 'business',
+        verifiedSeller = j['verified_seller'] ?? false,
         since = _date(j['since']),
         level = j['level'],
         sales = j['sales'],
@@ -402,6 +504,7 @@ class SellerProfile {
   final String? replyTime;
   final String? seen; // «Был в сети сегодня»: the day only // «Обычно отвечает в течение часа»; null while there are fewer than three dialogs
   final bool business;
+  final bool verifiedSeller; // «Проверенный продавец»: phone by SMS + identity via eGov, free
   final DateTime? since;
   final String? level;
   final int? sales;
@@ -627,6 +730,27 @@ class Api {
     );
   }
 
+  /// «Хочу снять посуточно»: dates, nights and total go to the owner in the chat; the dialog is returned.
+  Future<Conversation> booking(String listingId, DateTime checkIn, DateTime checkOut, int guests,
+          {String text = ''}) async =>
+      Conversation.fromJson(await _send('POST', '/chats/booking', body: {
+        'listing_id': listingId, 'check_in': isoDay(checkIn), 'check_out': isoDay(checkOut), 'guests': guests,
+        'text': text,
+      }));
+
+  /// Daily rental calendar: taken nights from today on, price per night, beds.
+  Future<RentalCalendar> calendar(String listingId) async =>
+      RentalCalendar.fromJson(await _send('GET', '/listings/$listingId/calendar'));
+
+  Future<RentalCalendar> setCalendar(String listingId, Set<String> days) async => RentalCalendar.fromJson(
+      await _send('PUT', '/listings/$listingId/calendar', body: {'days': (days.toList()..sort())}));
+
+  List<MortgagePreset>? _presets;
+
+  /// Mortgage programmes for the calculator (the numbers are a starting point, people can change them).
+  Future<List<MortgagePreset>> mortgagePresets() async => _presets ??=
+      [for (final j in await _send('GET', '/listings/realty/presets') as List) MortgagePreset.fromJson(j)];
+
   /// «Предложить цену»: the offer goes to the seller as a chat message; the dialog is returned.
   Future<Conversation> makeOffer(String listingId, int price, String text) async => Conversation.fromJson(
       await _send('POST', '/chats/offer', body: {'listing_id': listingId, 'price': price, 'text': text}));
@@ -720,6 +844,27 @@ class Api {
   Future<SellerProfile> seller(String id) async => SellerProfile.fromJson(await _send('GET', '/users/$id'));
 
   Future<void> confirmDeal(String listingId) async => _send('POST', '/listings/$listingId/deal');
+
+  Future<Order> orderReview(String orderId, int rating, String text) async =>
+      Order.fromJson(await _send('PUT', '/orders/$orderId/review', body: {'rating': rating, 'text': text}));
+
+  Future<Dispute> dispute(String orderId) async => Dispute.fromJson(await _send('GET', '/orders/$orderId/dispute'));
+
+  Future<Dispute> disputeMessage(String orderId, String text) async =>
+      Dispute.fromJson(await _send('POST', '/orders/$orderId/dispute/messages', body: {'text': text}));
+
+  Future<Dispute> disputeWithdraw(String orderId) async =>
+      Dispute.fromJson(await _send('POST', '/orders/$orderId/dispute/withdraw', body: {}));
+
+  Future<List<IdentityCheck>> identityChecks() async =>
+      [for (final j in await _send('GET', '/identity')) IdentityCheck.fromJson(j)];
+
+  Future<IdentityCheck> startIdentity(String method) async =>
+      IdentityCheck.fromJson(await _send('POST', '/identity', body: {'method': method}));
+
+  /// Development stand-in for eGov Mobile (the real one returns the IIN from a signed certificate).
+  Future<IdentityCheck> egovStub(String checkId, String iin, bool ok) async =>
+      IdentityCheck.fromJson(await _send('POST', '/identity/$checkId/egov-stub', body: {'iin': iin, 'ok': ok}));
 
   Future<void> review(String listingId, int rating, String text) async =>
       _send('PUT', '/listings/$listingId/review', body: {'rating': rating, 'text': text});

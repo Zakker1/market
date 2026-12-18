@@ -1,12 +1,13 @@
 """Database engine, session factory and ORM tables (SQLAlchemy 2)."""
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Date,
     DateTime,
     ForeignKey,
     Integer,
@@ -379,6 +380,8 @@ class IdentityCheckRow(Base):
     decided_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     decided_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     note: Mapped[str] = mapped_column(String(300), default="")
+    # HMAC of the IIN the provider confirmed: one IIN verifies one account; the IIN itself is never kept
+    subject_hash: Mapped[str] = mapped_column(String(64), default="", server_default="", index=True)
 
 
 class TranslationRow(Base):
@@ -447,6 +450,14 @@ class FavoriteRow(Base):
     target_price: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
 
 
+class RentalBusyRow(Base):
+    """A night a daily rental is taken: the owner marks it, or a booking the owner agreed to in chat (core/realty.py)."""
+
+    __tablename__ = "rental_busy"
+    listing_id: Mapped[str] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True, index=True)
+
+
 class PaymentRow(Base):
     """A payment: to the platform for digital access, or for goods through a safe deal (plan "order", OrderRow)."""
 
@@ -498,6 +509,9 @@ class DealRow(Base):
     seller_id: Mapped[str] = mapped_column(String(36), index=True)
     buyer_id: Mapped[str] = mapped_column(String(36), index=True)
     confirmed_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+    # the buyer entered the receipt code of a safe-deal order: only such a deal gives the right to a review
+    by_code: Mapped[bool] = mapped_column(default=False, server_default=false())
+    order_id: Mapped[str | None] = mapped_column(String(12), nullable=True)
 
 
 class OrderRow(Base):
@@ -527,6 +541,41 @@ class OrderRow(Base):
     paid_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     shipped_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+
+
+class DisputeRow(Base):
+    """«Проблема с заказом»: the money stays frozen until a moderator decides (modules/disputes.py).
+
+    status: open (waiting for the seller) | answered (the seller replied) | resolved | withdrawn.
+    decision: refund (all money back to the buyer) | release (money to the seller) | partial (part back)."""
+
+    __tablename__ = "disputes"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), unique=True)
+    buyer_id: Mapped[str] = mapped_column(String(36), index=True)
+    seller_id: Mapped[str] = mapped_column(String(36), index=True)
+    reason: Mapped[str] = mapped_column(String(20))
+    text: Mapped[str] = mapped_column(String(1000), default="")
+    prev_status: Mapped[str] = mapped_column(String(12))  # the order goes back to it if the buyer withdraws
+    status: Mapped[str] = mapped_column(String(10), default="open", index=True)
+    decision: Mapped[str] = mapped_column(String(10), default="")
+    refund_amount: Mapped[int] = mapped_column(Integer, default=0)
+    decision_note: Mapped[str] = mapped_column(String(1000), default="")
+    decided_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow, index=True)
+    decided_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+
+
+class DisputeMessageRow(Base):
+    """A message in a dispute: the buyer, the seller and the moderator see all of them."""
+
+    __tablename__ = "dispute_messages"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    dispute_id: Mapped[int] = mapped_column(ForeignKey("disputes.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[str] = mapped_column(String(36))
+    role: Mapped[str] = mapped_column(String(10))  # buyer | seller | moderator
+    text: Mapped[str] = mapped_column(String(1000))
+    at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
 
 class ReviewRow(Base):

@@ -6,13 +6,13 @@ Messages that ask for prepayment or payment outside the platform get a warning f
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..core import notify, repo
+from ..core import notify, realty, repo
 from ..core.models import Account, ChatMessage, Conversation, ListingStatus
 from ..core.ratelimit import RateLimiter
 from .auth import current_account
@@ -103,6 +103,38 @@ def offer(listing_id: str, account: Account, price: Decimal, note: str = "") -> 
     if note.strip():
         text += "\n" + note.strip()[:500]
     return start(listing_id, account, text)
+
+
+BOOKING = re.compile(r"^Хочу снять посуточно: ")  # the chat page draws such messages as a booking card
+
+
+def booking(listing_id: str, account: Account, check_in, check_out, guests: int = 1, note: str = "") -> Conversation:
+    """Daily rental: a chat message with the dates, nights and total. The owner answers and marks the nights taken;
+    nothing is booked or paid by itself (core/realty.py)."""
+    listing = repo.listing_by_id(listing_id)
+    if not listing or listing.status not in OPEN:
+        raise HTTPException(404, "Объявление недоступно для переписки")
+    if not realty.is_daily(listing) or listing.price <= 0:
+        raise HTTPException(409, "Даты можно выбрать только в объявлении о посуточной аренде")
+    try:
+        stay = realty.check_stay(check_in, check_out)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    beds = realty_beds(listing)
+    if guests < 1 or (beds and guests > beds):
+        raise HTTPException(422, f"Гостей может быть от 1 до {beds}" if beds else "Укажите число гостей")
+    if set(stay) & set(realty.busy_days(listing_id, stay[0], len(stay))):
+        raise HTTPException(409, "Часть этих ночей уже занята, выберите другие даты")
+    text = realty.booking_text(listing, check_in, check_out, guests)
+    if note.strip():
+        text += "\n" + note.strip()[:500]
+    return start(listing_id, account, text)
+
+
+def realty_beds(listing) -> int:
+    from .search import number
+    v = number(str(listing.attributes.get("Спальных мест", "")))
+    return int(v) if v and v > 0 else 0
 
 
 def send(conversation_id: int, account: Account, text: str) -> ChatMessage:
@@ -207,6 +239,20 @@ class OfferIn(BaseModel):
     listing_id: str
     price: Decimal = Field(gt=0, le=Decimal("1e12"))
     text: str = Field(default="", max_length=500)
+
+
+class BookingIn(BaseModel):
+    listing_id: str
+    check_in: date
+    check_out: date
+    guests: int = Field(default=1, ge=1, le=50)
+    text: str = Field(default="", max_length=500)
+
+
+@router.post("/booking", response_model=Conversation, status_code=201)
+def make_booking(body: BookingIn, account: Account = Depends(current_account)):
+    """«Хочу снять»: dates of a daily rental go to the owner in the chat."""
+    return booking(body.listing_id, account, body.check_in, body.check_out, body.guests, body.text)
 
 
 @router.post("/offer", response_model=Conversation, status_code=201)

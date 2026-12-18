@@ -95,7 +95,9 @@ class _ProfileViewState extends State<_ProfileView> {
         Text(a.name.isEmpty ? tr('Новый пользователь') : a.name,
             textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
         Text('$masked · ${a.city}', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        VerifiedSellerCard(accountId: a.id),
+        const SizedBox(height: 12),
         FilledButton.tonalIcon(
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyListingsScreen())),
           icon: const Icon(LucideIcons.package),
@@ -171,6 +173,114 @@ class _ProfileViewState extends State<_ProfileView> {
   }
 }
 
+
+/// «Проверенный продавец»: free badge for a phone confirmed by SMS (done at sign-in) and an IIN confirmed via eGov.
+/// Only the date and the result are kept; the IIN, the name and the address are never stored.
+class VerifiedSellerCard extends StatefulWidget {
+  const VerifiedSellerCard({super.key, required this.accountId});
+  final String accountId;
+
+  @override
+  State<VerifiedSellerCard> createState() => _VerifiedSellerCardState();
+}
+
+class _VerifiedSellerCardState extends State<VerifiedSellerCard> {
+  late Future<(bool, List<IdentityCheck>)> _future = _load();
+  bool _busy = false;
+
+  Future<(bool, List<IdentityCheck>)> _load() async {
+    final p = await Api.instance.seller(widget.accountId);
+    return (p.verifiedSeller, await Api.instance.identityChecks());
+  }
+
+  Future<void> _start() async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final c = await Api.instance.startIdentity('egov');
+      if (!mounted || c.status != 'pending') return;
+      final iin = TextEditingController();
+      final ok = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (d) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(d).viewInsets.bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(tr('Подтверждение через eGov Mobile'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text(tr('Тестовая страница, есть только в разработке. После договора с eGov здесь будет QR для приложения eGov Mobile, а ИИН придёт из подписанного сертификата.'),
+                style: TextStyle(color: AppColors.muted, fontSize: 13)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: iin,
+              keyboardType: TextInputType.number,
+              maxLength: 12,
+              decoration: InputDecoration(labelText: tr('ИИН (тест: так его вернёт eGov)')),
+            ),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(d, true),
+              icon: const Icon(LucideIcons.shieldCheck, size: 18),
+              label: Text(tr('Подписать в eGov Mobile')),
+            ),
+            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Отказаться'))),
+          ]),
+        ),
+      );
+      if (ok == null) return;
+      final res = await Api.instance.egovStub(c.id, iin.text.trim(), ok);
+      messenger.showSnackBar(SnackBar(
+          content: Text(res.status == 'verified' ? tr('Проверенный продавец: телефон и личность подтверждены') : tr(res.note))));
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() { _busy = false; _future = _load(); });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<(bool, List<IdentityCheck>)>(
+        future: _future,
+        builder: (context, snap) {
+          final verified = snap.data?.$1 ?? false;
+          final checks = snap.data?.$2 ?? const <IdentityCheck>[];
+          final pending = checks.any((c) => c.status == 'pending' && c.method == 'manual');
+          final last = checks.isEmpty ? null : checks.first;
+          return Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Icon(LucideIcons.shieldCheck, color: verified ? AppColors.green : AppColors.muted),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(tr('Проверенный продавец'), style: const TextStyle(fontWeight: FontWeight.w700))),
+                  if (verified) Icon(LucideIcons.check, color: AppColors.green),
+                ]),
+                const SizedBox(height: 6),
+                Text(
+                  verified
+                      ? tr('Проверенный продавец: телефон и личность подтверждены')
+                      : pending
+                          ? tr('Заявка на проверке. Мы пришлём уведомление с результатом.')
+                          : tr('Бесплатно. Телефон уже подтверждён по SMS, осталось подтвердить ИИН через eGov. Покупатели увидят значок «Проверенный продавец». Сохраняются только способ, дата и результат проверки.'),
+                  style: TextStyle(color: AppColors.muted, fontSize: 13),
+                ),
+                if (!verified && last != null && last.status == 'rejected' && last.note.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(tr(last.note), style: TextStyle(color: AppColors.amber, fontSize: 13)),
+                  ),
+                if (!verified && !pending && snap.hasData) ...[
+                  const SizedBox(height: 10),
+                  FilledButton.tonal(onPressed: _busy ? null : _start, child: Text(tr('Подтвердить через eGov'))),
+                ],
+              ]),
+            ),
+          );
+        },
+      );
+}
 
 /// Pilot feedback: idea, bug or complaint goes to the team (POST /feedback).
 Future<void> showFeedbackDialog(BuildContext context) async {
