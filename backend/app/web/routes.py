@@ -256,13 +256,16 @@ def home(request: Request):
     return render(request, "home.html", fresh=fresh, requests=requests_, examples=examples)
 
 
+PAGE = 24
+
+
 @router.get("/catalog", response_class=HTMLResponse)
 def catalog(request: Request, q: str = "", direction: str = "", category: str = "", city: str = "",
             price_min: str = "", price_max: str = "", condition: str = "", sort: str = "new",
             attr: list[str] = Query(default_factory=list, max_length=30),
             range_: list[str] = Query(default_factory=list, alias="range", max_length=10),
             seller_type: str = "", with_photo: str = "", delivery: str = "", district: str = "", posted: str = "",
-            group: str = "", nogroup: str = "", exact: str = ""):
+            group: str = "", nogroup: str = "", exact: str = "", page: int = Query(1, ge=1, le=1000)):
     # The filter form sends free-text characteristics as `t.Модель` and number ranges as `rmin.Год`/`rmax.Год`;
     # links and the API use the canonical `attr=Модель:…` and `range=Год:2015-2020`.
     attr, range_ = list(attr), list(range_)
@@ -311,7 +314,7 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
     section = path[0] if path else None
     fresh = ranking.fresh_dates(items)
     why = {x.id: ranking.explain(x, q=q, city=city or None, sort=sort, fresh=fresh.get(x.id), near=near) for x in items}
-    search_id = analytics.log_search(q, len(items)) if q.strip() and not group else None
+    search_id = analytics.log_search(q, len(items)) if q.strip() and not group and page == 1 else None
     ungrouped = set(filter(None, request.cookies.get("ungroup", "").split(".")))
     total = len(items)
     groups: dict = {}
@@ -320,7 +323,13 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
         items, groups = ranking.group_similar(items, ungrouped)
         if group and group in groups:  # «ещё N похожих»: the group opened on its own
             lead = next((x for x in items if x.id == group), None)
-    return render(request, "catalog.html", items=items, filters=filters, sorts=SORTS, current_category=current, why=why,
+    # «Показать ещё»: PAGE cards at a time; the button fetches only the next part (no full reload)
+    shown = items[: PAGE * page]
+    if request.headers.get("x-requested-with") == "fetch" and page > 1:
+        return render(request, "partials/cards.html", items=items[PAGE * (page - 1): PAGE * page], why=why,
+                      groups=groups, more=len(items) > PAGE * page, page=page)
+    return render(request, "catalog.html", items=shown, more=len(items) > len(shown), page=page, found=len(items),
+                  filters=filters, sorts=SORTS, current_category=current, why=why,
                   groups=groups, group_lead=lead, total=total, nogroup=bool(nogroup), search_id=search_id,
                   located=bool(here), understood=understood, partial=partial,
                   path=path, subcategories=[x for x in repo.categories() if section and x.parent == section.slug],
@@ -414,7 +423,13 @@ def listing_page(request: Request, listing_id: str):
     user = user_of(request)
     listing = lst.visible_listing(listing_id, user)  # 404 for someone else's draft
     is_owner = bool(user and listing.owner_id == user.id)
-    similar = [x for x in search_listings(category=listing.category) if x.id != listing.id][:4]
+    # «Похожие»: the same subcategory first, then the rest of its section; five in a row on a computer
+    path_ = repo.category_path(listing.category)
+    similar = [x for x in search_listings(category=listing.category) if x.id != listing.id][:10]
+    if len(similar) < 10 and path_ and path_[0].slug != listing.category:
+        seen_ids = {x.id for x in similar} | {listing.id}
+        similar += [x for x in search_listings(category=path_[0].slug) if x.id not in seen_ids][:10 - len(similar)]
+    similar = similar[:10]
     moderation_info = None
     if is_owner and listing.status.value in ("pending", "rejected"):
         moderation_info = {

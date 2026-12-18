@@ -2537,6 +2537,17 @@
             ],
             "title": "Sales"
           },
+          "seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen"
+          },
           "seller_type": {
             "title": "Seller Type",
             "type": "string"

@@ -1520,3 +1520,22 @@ main > .wrap > .section__head:first-child { margin-top: 24px; }
 .section--fresh .section__head h2::after { display: none; }
 .section--fresh .section__head { align-items: center; }
 @media (min-width: 900px) { .catchip--all { display: none; } }
+
+/* ---------- Catalogue head in one row; «Показать ещё» ---------- */
+.pagehead__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.pagehead__row .region { margin: 0; }
+.pagehead h1 { margin: 6px 0 12px; }
+.more { display: flex; justify-content: center; margin: 22px 0 8px; }
+.more .btn { min-width: 220px; }
+.more .btn[aria-busy="true"] { opacity: .6; pointer-events: none; }
+
+/* ---------- Listing: quick questions, area and safety, similar five in a row ---------- */
+.quickq { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.quickq .chip { cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 7px 12px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 600; }
+.quickq .chip:hover { border-color: var(--sky-2); }
+.sidetips { display: grid; gap: 6px; }
+.sidetips b { display: flex; align-items: center; gap: 6px; }
+.sidetips b .ic { width: 16px; height: 16px; color: var(--sky-2); }
+.sidetips p { margin: 0 0 6px; color: var(--muted); }
+.sidetips ul { margin: 0; padding-left: 18px; color: var(--muted); display: grid; gap: 4px; }
+@media (min-width: 900px) { .grid--five { grid-template-columns: repeat(5, minmax(0, 1fr)); } }

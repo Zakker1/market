@@ -123,6 +123,13 @@
           <form method="post" action="/listing/{{ listing.id }}/chat">
             <button class="btn btn--accent btn--lg btn--block">{{ icon("chat") }} {{ _("Написать") }} {{ _("покупателю") if listing.direction.value == "buy" else _("продавцу") }}</button>
           </form>
+          {% if listing.direction.value != "buy" %}
+          <form method="post" action="/listing/{{ listing.id }}/chat" class="quickq" aria-label="{{ _("Быстрый вопрос") }}">
+            {% for qq in ["Здравствуйте! Ещё актуально?", "Можно посмотреть сегодня?", "Какой минимальный торг?"] + (["Отправите в другой город?"] if listing.delivery else []) %}
+            <button class="chip" name="text" value="{{ _(qq) }}">{{ _(qq) }}</button>
+            {% endfor %}
+          </form>
+          {% endif %}
           {% if listing.direction.value == "sale" and listing.price > 0 %}
           <details class="offerbox">
             <summary class="btn btn--soft btn--block">{{ icon("tag") }} {{ _("Предложить цену") }}</summary>
@@ -190,8 +197,22 @@
         <span class="seller__ava" style="--h:{{ listing.hue|brand_hue }}">{{ listing.seller_name[:1] }}</span>
         <div><b>{{ listing.seller_name|t }}</b><span>{{ _("Бизнес-продавец") if listing.seller_type.value == "business" else _("Частное лицо") }}{% if seller and seller.business_verified %} · <span class="verified">{{ icon("check") }} {{ _("подтверждён") }}</span>{% endif %}{% if seller and seller.level %} · {{ seller.level }}{% endif %}{% if listing.stale %} · <em class="stale">{{ _("Неактивный продавец") }}</em>{% endif %}</span>
         {% if seller %}<span class="small">{% if seller.rating %}★ {{ seller.rating }} · {{ seller.ratings_count }} {{ _("отзыв.") }}{% else %}{{ _("Мало оценок для рейтинга") }}{% endif %}{% if seller.since %} {{ _("· с") }} {{ seller.since.strftime("%Y") }}{% endif %}</span>{% endif %}
-        {% if seller and seller.reply_time %}<span class="small seller__reply">{{ icon("clock") }} {{ _(seller.reply_time) }}</span>{% endif %}</div>
+        {% if seller and seller.reply_time %}<span class="small seller__reply">{{ icon("clock") }} {{ _(seller.reply_time) }}</span>{% endif %}
+        {% if seller and seller.seen %}<span class="small muted">{{ _(seller.seen) }}</span>{% endif %}</div>
       </a>
+      {% if not is_owner and listing.status.value in ("active", "reserved") %}
+      <section class="panel sidetips">
+        <b>{{ icon("pin") }} {{ _("Где находится") }}</b>
+        <p class="small">{{ listing.city|t }}{% if listing.district %}, {{ listing.district }}{% endif %}. {{ _("Точный адрес не показывается: продавец сообщит его в чате, когда договоритесь о встрече.") }}</p>
+        <b>{{ icon("check") }} {{ _("Как купить безопасно") }}</b>
+        <ul class="small">
+          <li>{{ _("Не вносите предоплату и не переводите деньги до встречи.") }}</li>
+          <li>{{ _("Не переходите по ссылкам на «доставку» и оплату от продавца.") }}</li>
+          <li>{{ _("Встречайтесь в людном месте и проверяйте товар до оплаты.") }}</li>
+          <li>{{ _("Переписывайтесь здесь: при обмане переписку увидит модератор.") }}</li>
+        </ul>
+      </section>
+      {% endif %}
       {% if stats %}
       <section class="panel stats">
         <b>{{ _("Статистика") }}</b>
@@ -288,7 +309,7 @@
   {% if similar %}
   <section class="section section--flush">
     <div class="section__head reveal"><h2>{{ _("Похожие объявления") }}</h2></div>
-    <div class="grid">{% for item in similar %}{{ listing_card(item) }}{% endfor %}</div>
+    <div class="grid grid--five">{% for item in similar %}{{ listing_card(item) }}{% endfor %}</div>
   </section>
   {% endif %}
 </div>

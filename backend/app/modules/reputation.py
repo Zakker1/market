@@ -75,6 +75,7 @@ class PublicProfile(BaseModel):
     ratings_count: int = 0
     reviews: list[ReviewOut] = Field(default_factory=list)
     reply_time: str | None = None  # «обычно отвечает в течение часа»; shown from three dialogs
+    seen: str | None = None  # «Был в сети сегодня»: only the day, never the exact time
     active: list[Listing] = Field(default_factory=list)
     sold: list[Listing] = Field(default_factory=list)
 
@@ -96,6 +97,25 @@ def reply_time(seller_id: str) -> str | None:
         if median <= limit:
             return label
     return "Отвечает реже раза в день"
+
+
+def seen_label(account_id: str) -> str | None:
+    """Coarse on purpose: an exact «online at 14:32» would let others track a person's day."""
+    from ..core.db import utcnow
+
+    at = repo.last_seen(account_id)
+    if at is None:
+        return None
+    days = (utcnow().date() - at.date()).days
+    if days <= 0:
+        return "Был в сети сегодня"
+    if days == 1:
+        return "Был в сети вчера"
+    if days <= 7:
+        return "Был в сети на этой неделе"
+    if days <= 31:
+        return "Был в сети в этом месяце"
+    return "Давно не заходил"
 
 
 def sales_of(seller_id: str) -> tuple[int, int]:
@@ -133,7 +153,8 @@ def profile(account_id: str) -> PublicProfile:
         since=None if acc.hide_since else acc.created_at, level=level_for(sold_count),
         sales=None if acc.hide_sales else sold_count, confirmed_sales=confirmed, ratings_count=len(reviews),
         active=[x for x in listings if x.status in (ListingStatus.active, ListingStatus.reserved)][:40],
-        sold=[x for x in listings if x.status == ListingStatus.sold][:20], reply_time=reply_time(acc.id))
+        sold=[x for x in listings if x.status == ListingStatus.sold][:20], reply_time=reply_time(acc.id),
+        seen=seen_label(acc.id))
     if len(reviews) >= MIN_RATINGS:
         out.rating = round(sum(r.rating for r in reviews) / len(reviews), 1)
         out.reviews = reviews

@@ -1111,3 +1111,11 @@ def reply_delays(owner_id: str, days: int = 90, limit: int = 50) -> tuple[list[f
         elif conv_id in first_ask and conv_id not in delays:
             delays[conv_id] = max(0.0, (at - first_ask[conv_id]).total_seconds())
     return list(delays.values()), len(first_ask)
+
+
+def last_seen(account_id: str) -> datetime | None:
+    """When the person last used any of their sessions (AUTH-005 keeps it per device)."""
+    from .db import SessionRow
+
+    with SessionLocal() as s:
+        return s.scalar(select(func.max(SessionRow.last_seen)).where(SessionRow.account_id == account_id))
