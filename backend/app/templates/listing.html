@@ -11,7 +11,7 @@
   <script type="application/ld+json">{{ breadcrumbs_jsonld(listing)|tojson }}</script>{% endblock %}
 {% block robots %}{% if listing.status.value not in ("active", "reserved") %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
 {% block content %}
-<div class="wrap">
+<div class="wrap" data-seen="{{ listing.id }}">
   {% if request.query_params.get("err") %}
   <div class="toast toast--err reveal">{{ request.query_params.get("err") }}</div>
   {% elif request.query_params.get("done") %}
@@ -45,6 +45,22 @@
       <div class="detail__strip" data-gallery>
         {% for p in listing.photos %}<button type="button" class="{% if loop.first %}is-on{% endif %}" data-src="{{ p.url }}" aria-label="{{ _("Фото") }} {{ loop.index }}"><img src="{{ p.thumb_url }}" alt="" loading="lazy"></button>{% endfor %}
       </div>
+      {% endif %}
+      {% if listing.video_url %}
+      <figure class="detail__video" id="video">
+        <video src="{{ listing.video_url }}" controls playsinline preload="metadata"{% if listing.photos %} poster="{{ listing.photos[0].url }}"{% endif %}></video>
+        <figcaption class="muted small">{{ icon("play") }} {{ _("Видео от продавца") }}</figcaption>
+      </figure>
+      {% endif %}
+      {% if is_owner and listing.status.value not in ("archived", "sold") %}
+      <form class="owner owner__video" method="post" action="/listing/{{ listing.id }}/video" enctype="multipart/form-data"{% if not listing.video_url %} id="video"{% endif %}>
+        <label class="field"><span>{{ _("Заменить видео") if listing.video_url else _("Добавить видео") }} <small class="muted">{{ _("до {s} секунд, MP4, MOV или WebM, до {mb} МБ").format(s=max_video_sec, mb=max_video_mb) }}</small></span>
+          <input type="file" name="video" accept="video/mp4,video/quicktime,video/webm"></label>
+        <div class="owner__btns">
+          <button class="btn btn--soft btn--sm">{{ _("Загрузить") }}</button>
+          {% if listing.video_url %}<button class="btn btn--ghost-dark btn--sm" name="remove" value="1">{{ _("Удалить видео") }}</button>{% endif %}
+        </div>
+      </form>
       {% endif %}
     </div>
 

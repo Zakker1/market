@@ -656,6 +656,41 @@
       });
     };
     if (cat && grid) { cat.addEventListener("change", build); build(); }
+
+    /* «Заполнить по фото»: a draft from the first photo; only empty fields are filled, the person checks it all */
+    const desc = $("[data-describe]", pf), photos = $('input[name="photos"]', pf);
+    if (desc && photos) {
+      const note = $("[data-describe-note]", desc), run = $("[data-describe-run]", desc);
+      photos.addEventListener("change", () => { desc.hidden = !photos.files.length; });
+      run.addEventListener("click", async () => {
+        const file = photos.files[0];
+        if (!file) return;
+        run.disabled = true;
+        note.textContent = tr("Смотрим на фото…");
+        try {
+          const body = new FormData();
+          body.append("photo", file);
+          const r = await fetch("/post/describe", { method: "POST", body, credentials: "same-origin", headers: { "x-requested-with": "fetch" } });
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.detail || "");
+          const setIfEmpty = (name, v) => { const f = $(`[name="${name}"]`, pf); if (f && v && !f.value.trim()) f.value = v; };
+          setIfEmpty("title", d.title);
+          setIfEmpty("description", d.description);
+          if (d.category && cat && !cat.value && [...cat.options].some((o) => o.value === d.category)) {
+            cat.value = d.category;
+          }
+          Object.entries(d.attributes || {}).forEach(([k, v]) => { if (!kept[k]) kept[k] = v; });
+          if (cat && grid) build();
+          pf.dispatchEvent(new Event("input"));
+          const parts = [d.source === "ai" ? tr("Черновик составлен по фото автоматически.") : tr("Черновик по похожим объявлениям и цвету на фото.")];
+          if (d.price_hint) parts.push(tr("Похожие продаются примерно за") + " " + fmt(d.price_hint) + ".");
+          parts.push(tr("Проверьте и поправьте: заполнены только пустые поля."));
+          note.textContent = parts.join(" ");
+        } catch (err) {
+          note.textContent = err.message || tr("Не получилось. Заполните поля вручную.");
+        } finally { run.disabled = false; }
+      });
+    }
   }
 
   /* Photo picker: previews of chosen files */
@@ -854,6 +889,35 @@
       }
     } catch (_) { /* try again on the next page */ }
   })();
+
+  /* «Для вас» for a guest: hearts and the last opened listings stay on this device; the server only gets ids */
+  const SEEN_KEY = "sauda:seen";
+  const seenId = $("[data-seen]")?.getAttribute("data-seen");
+  if (!signedIn && seenId && /^[\w-]{1,32}$/.test(seenId)) {
+    try {
+      const old = JSON.parse(localStorage.getItem(SEEN_KEY)) || [];
+      localStorage.setItem(SEEN_KEY, JSON.stringify([seenId, ...old.filter((x) => x !== seenId)].slice(0, 30)));
+    } catch { /* storage off */ }
+  }
+  const forYou = $("[data-for-you]");
+  if (forYou && !signedIn) {
+    let seen = [];
+    try { seen = (JSON.parse(localStorage.getItem(SEEN_KEY)) || []).filter((x) => typeof x === "string" && /^[\w-]{1,32}$/.test(x)); } catch { /* none */ }
+    const favs = loadGuestFavs().slice(0, 60);
+    if (favs.length || seen.length) {
+      const q = new URLSearchParams({ seed: favs.join(","), seen: seen.join(",") });
+      fetch("/for-you/cards?" + q, { credentials: "same-origin" })
+        .then((r) => (r.ok ? r.text() : ""))
+        .then((html) => {
+          if (!html.trim()) return;
+          forYou.innerHTML = html;
+          forYou.hidden = false;
+          forYou.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+          loadGuestFavs().forEach((id) => forYou.querySelectorAll(`[data-fav="${id}"]`).forEach((b) => setFav(b, true, tr("В избранном"), tr("В избранное"))));
+        })
+        .catch(() => { /* offline: the block stays hidden */ });
+    }
+  }
 
   /* Receipt: print or save as PDF */
   document.addEventListener("click", (e) => {

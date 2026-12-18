@@ -91,6 +91,14 @@
       {{ icon("plus") }}<b>{{ _("Добавить фото") }}</b><span>{{ _("До {n} фото, JPEG, PNG или WebP, до {mb} МБ каждое").format(n=max_photos, mb=max_photo_mb) }}</span>
       <div class="upload__previews" data-previews></div>
     </label>
+    <div class="describe" data-describe hidden>
+      <button class="btn btn--soft" type="button" data-describe-run>{{ icon("spark") }} {{ _("Заполнить по фото") }}</button>
+      <span class="muted small" data-describe-note>{{ _("Подскажем заголовок, категорию и описание по первому фото. Проверьте и поправьте перед публикацией.") }}</span>
+    </div>
+
+    <label class="field"><span>{{ _("Видео") }} <small class="muted">{{ _("необязательно; до {s} секунд, MP4, MOV или WebM, до {mb} МБ").format(s=max_video_sec, mb=max_video_mb) }}</small></span>
+      <input type="file" name="video" accept="video/mp4,video/quicktime,video/webm">
+    </label>
 
     <p class="muted small">{{ _("За сутки можно опубликовать до") }} {{ daily_publications }} {{ _("объявлений. Черновики в лимит не входят.") }}</p>
     <div class="postactions">

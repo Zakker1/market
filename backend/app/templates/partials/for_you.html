@@ -1,0 +1,33 @@
+{% from "partials/card.html" import icon with context %}
+{% from "partials/fresh_card.html" import fresh_card with context %}
+<section class="section section--fresh section--foryou" aria-labelledby="foryou-h">
+  <div class="wrap">
+    <div class="section__head reveal">
+      <h2 id="foryou-h">{{ _("Для вас") }}</h2>
+      <span class="foryou__note">{{ _("По вашим просмотрам и избранному. Платного продвижения нет.") }}{% if user %} <a class="link" href="/history">{{ _("История просмотров") }}</a>{% endif %}</span>
+    </div>
+    {% if for_you.recent %}
+    <h3 class="foryou__sub">{{ _("Вы недавно смотрели") }}</h3>
+    <div class="foryou__recent" role="list">
+      {% for x in for_you.recent %}
+      <a class="foryou__mini" role="listitem" href="/listing/{{ x.id }}" style="--h:{{ x.hue }}">
+        <span class="foryou__mini-pic">{% if x.photos %}<img src="{{ x.photos[0].thumb_url }}" alt="" loading="lazy" decoding="async">{% endif %}</span>
+        <span class="foryou__mini-price">{{ x.price|money }}</span>
+        <span class="foryou__mini-title">{{ x.title }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if for_you.items %}
+    <h3 class="foryou__sub">{{ _("Может понравиться") }}</h3>
+    <div class="feed">
+      {% for f in for_you.items %}
+      <div class="foryou__item">
+        {{ fresh_card(f.listing, False, loop.index0) }}
+        <span class="foryou__why">{{ f.why }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</section>
