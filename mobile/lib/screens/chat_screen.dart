@@ -263,13 +263,13 @@ class _Bubble extends StatelessWidget {
 }
 
 /// Opens (or creates) the dialog about a listing; asks to sign in first.
-Future<void> openChatAbout(BuildContext context, Listing x) async {
+Future<void> openChatAbout(BuildContext context, Listing x, {String text = ''}) async {
   if (Api.instance.account.value == null) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Войдите, чтобы написать'))));
     return;
   }
   try {
-    final conv = await Api.instance.startChat(x.id);
+    final conv = await Api.instance.startChat(x.id, text: text);
     if (!context.mounted) return;
     await Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(id: conv.id)));
   } on ApiException catch (e) {
