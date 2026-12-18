@@ -6,6 +6,7 @@ import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'tasks_screen.dart';
 
 class CatalogScreen extends StatefulWidget {
   const CatalogScreen({super.key});
@@ -27,6 +28,27 @@ class CatalogScreenState extends State<CatalogScreen> {
   }
 
   void _reload() => setState(() => _items = _load());
+
+  /// «Сохранить поиск»: the query becomes a search task; the bot reports new matches.
+  Future<void> _saveSearch() async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (Api.instance.account.value == null) {
+      messenger.showSnackBar(SnackBar(content: Text(tr('Войдите, чтобы сохранить поиск'))));
+      return;
+    }
+    try {
+      final q = _q.text.trim();
+      final p = q.isEmpty ? <String, dynamic>{'text': ''} : await Api.instance.botParse(q);
+      if (_category != null) p['category'] = _category;
+      if (_f.city != null) p['city'] = _f.city;
+      final max = (_f.priceMax ?? '').replaceAll(' ', '');
+      if (max.isNotEmpty) p['budget_max'] = max;
+      final t = await Api.instance.createTask(p);
+      if (mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => TaskScreen(task: t)));
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
 
   /// Called from other tabs (home search, category tiles).
   void apply({String? q, String? category, String? direction}) {
@@ -371,15 +393,31 @@ class CatalogScreenState extends State<CatalogScreen> {
                   ),
                 );
               }
-              return SliverMainAxisGroup(slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: Text('${tr('Найдено:')} ${items.length}', style: TextStyle(color: AppColors.muted)),
+              return ValueListenableBuilder<bool>(
+                valueListenable: Api.instance.listView,
+                builder: (context, list, _) => SliverMainAxisGroup(slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
+                      child: Row(children: [
+                        Expanded(child: Text('${tr('Найдено:')} ${items.length}', style: TextStyle(color: AppColors.muted))),
+                        if (_q.text.trim().isNotEmpty || _category != null)
+                          TextButton.icon(
+                            onPressed: _saveSearch,
+                            icon: const Icon(LucideIcons.bell, size: 18),
+                            label: Text(tr('Сохранить поиск')),
+                          ),
+                        IconButton(
+                          tooltip: list ? tr('Плиткой') : tr('Списком'),
+                          onPressed: () => Api.instance.setListView(!list),
+                          icon: Icon(list ? LucideIcons.layoutGrid : LucideIcons.list),
+                        ),
+                      ]),
+                    ),
                   ),
-                ),
-                ListingGrid(items: items, padding: const EdgeInsets.fromLTRB(16, 10, 16, 32)),
-              ]);
+                  ListingGrid(items: items, list: list, padding: const EdgeInsets.fromLTRB(16, 6, 16, 32)),
+                ]),
+              );
             },
           ),
         ]),

@@ -105,6 +105,26 @@
 {"type":"relation","from":"Дизайн-аудит 2026-12","to":"Sauda","relationType":"applies_to"}
 {"type":"relation","from":"Проблема: тёмная тема в Playwright","to":"Sauda","relationType":"applies_to"}
 {"type":"relation","from":"Картинки категорий (анимированные SVG)","to":"Бренд Sauda (ADR-0008)","relationType":"следует"}
+{"type": "entity", "name": "Плотность сайта (18.12.2026)", "entityType": "decision", "observations": ["Hero без min-height 100svh, на телефоне без демо-карточки и выбора города; полоса статистики убрана", "Категории полосой чипов (.catstrip/.catchip) на главной и в каталоге вместо больших плиток и catgroups", "Первая карточка: главная 801px (1440x900) и 596px (390x844), каталог ~470px"]}
+{"type": "entity", "name": "Предложить цену", "entityType": "feature", "observations": ["chat.offer: только sale с ценой, ниже цены и не ниже 30%; сообщение начинается с 'Предлагаю цену: '", "Web POST /listing/{id}/offer, API POST /chats/offer; в чате класс msg--offer"]}
+{"type": "entity", "name": "Время ответа продавца", "entityType": "feature", "observations": ["repo.reply_delays + reputation.reply_time: медиана за 90 дней, от 3 диалогов; поле reply_time в PublicProfile"]}
+{"type": "entity", "name": "Сохранить поиск и вид выдачи", "entityType": "feature", "observations": ["POST /catalog/save создаёт поисковое задание; 402 без доступа ведёт на /access", "Плитка/список: cookie view=list, класс .grid.is-list, сервер рисует вид сразу"]}
+{"type": "relation", "from": "Плотность сайта (18.12.2026)", "to": "Sauda", "relationType": "applies_to"}
+{"type": "relation", "from": "Предложить цену", "to": "Sauda", "relationType": "applies_to"}
+{"type": "relation", "from": "Время ответа продавца", "to": "Sauda", "relationType": "applies_to"}
+{"type": "relation", "from": "Сохранить поиск и вид выдачи", "to": "Sauda", "relationType": "applies_to"}
+{"type": "entity", "name": "Проблема: белый экран Flutter web в облачной сессии", "entityType": "problem", "observations": ["CanvasKit по умолчанию с www.gstatic.com, хост закрыт прокси", "Решение: flutter build web --no-web-resources-cdn"]}
+{"type": "relation", "from": "Проблема: белый экран Flutter web в облачной сессии", "to": "Sauda", "relationType": "applies_to"}
+{"type": "entity", "name": "Решение: зоны нажатия 44 px на телефоне", "entityType": "decision", "observations": ["18.12.2026: блок в конце app.css под @media (max-width: 819px), (pointer: coarse)", "Поля 16 px против зума iOS, чекбоксы 24 px со строкой 44 px"]}
+{"type": "entity", "name": "Проблема: высокий TBT главной в headless Playwright", "entityType": "problem", "observations": ["Headless Chromium рисует WebGL программно (SwiftShader), TBT ~1.7 с завышен", "3D уже в лёгком режиме на телефоне; в облаке executable_path=/opt/pw-browsers/chromium"]}
+{"type": "relation", "from": "Решение: зоны нажатия 44 px на телефоне", "to": "Sauda", "relationType": "applies_to"}
+{"type": "relation", "from": "Проблема: высокий TBT главной в headless Playwright", "to": "Sauda", "relationType": "applies_to"}
+{"type": "entity", "name": "Решение: лента «Для вас» без оплаты", "entityType": "decision", "observations": ["18.12.2026: modules/feed.py, только просмотры и избранное человека (гость: id с устройства), порядок по свежести, причина у карточки, ADR-0012"]}
+{"type": "entity", "name": "Решение: видео и водяной знак", "entityType": "decision", "observations": ["18.12.2026: видео до 60 с, ffmpeg -> H.264 MP4 без метаданных с водяным знаком; без ffmpeg затираются ©xyz/loci; фото: знак Sauda на полном размере, миниатюры чистые"]}
+{"type": "entity", "name": "Проблема: однотонные картинки совпадают по dHash", "entityType": "problem", "observations": ["Тест describe-photo падал в общем прогоне: однотонные PNG из других тестов имеют тот же dHash. Решение: картинка с узором"]}
+{"type": "relation", "from": "Решение: лента «Для вас» без оплаты", "to": "Sauda", "relationType": "applies_to"}
+{"type": "relation", "from": "Решение: видео и водяной знак", "to": "Sauda", "relationType": "applies_to"}
+{"type": "relation", "from": "Проблема: однотонные картинки совпадают по dHash", "to": "Sauda", "relationType": "applies_to"}
 {"type":"entity","name":"Боевой запуск (ADR-0013)","entityType":"decision","observations":["18.12.2026: один сервер в Казахстане, Docker Compose, deploy/deploy.sh и workflow Deploy","Ошибки в GlitchTip на своём сервере (совместим с Sentry), клиенты шлют на /api/v1/client-errors","prodcheck не даёт стартовать в продакшене с демо-данными, SQLite, без https, с тестовым ключом платежей","Шаги владельца: docs/LAUNCH.md; тексты магазинов: mobile/store/"]}
 {"type":"entity","name":"Проблема: демо-данные в продакшене","entityType":"problem","observations":["deploy/docker-compose.prod.yml не задавал SAUDA_SEED_DEMO_DATA, по умолчанию true","Решение 18.12.2026: false в compose и проверка в app/core/prodcheck.py"]}
 {"type":"relation","from":"Боевой запуск (ADR-0013)","to":"Sauda","relationType":"applies_to"}

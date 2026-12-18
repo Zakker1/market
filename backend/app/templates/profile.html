@@ -72,7 +72,7 @@
         </form>
         <p class="small"><a href="/user/{{ user.id }}">{{ _("Открыть страницу магазина") }}</a> · {{ _("Подписчиков:") }} {{ shop.followers }}</p>
         <h3>{{ _("Подписка магазина") }}</h3>
-        <p class="small muted">{{ _("Даёт инструменты, а не место в поиске.") }} {{ _("Публикаций в сутки") }}: {{ shop_limit }} ({{ _("обычно") }} {{ base_limit }}). {{ _("Выгрузка статистики объявлений в CSV.") }} {{ _("Порядок в поиске от подписки не зависит.") }}</p>
+        <p class="small muted">{{ _("Что входит:") }} {{ _("Публикаций в сутки") }}: {{ shop_limit }} ({{ _("обычно") }} {{ base_limit }}). {{ _("Выгрузка статистики объявлений в CSV.") }} {{ _("Порядок в поиске от подписки не зависит.") }}</p>
         {% if shop.subscribed_until %}<p class="verified">{{ icon("check") }} {{ _("Подписка действует до") }} {{ shop.subscribed_until[:10] }}</p>
           <a class="btn btn--ghost-dark" href="/profile/shop/stats.csv">{{ _("Скачать статистику (CSV)") }}</a>
         {% elif shop_price %}<a class="btn btn--accent" href="/access?plan=shop_month">{{ _("Оформить за") }} {{ shop_price|money }} / 30 {{ _("дней") }}</a>

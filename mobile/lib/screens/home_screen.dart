@@ -21,14 +21,25 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late Future<(List<Listing>, List<Listing>, List<Category>, List<Listing>)> _data = _load();
+  List<FeedItem> _forYou = const [];
+  List<Listing> _recent = const [];
 
   Future<(List<Listing>, List<Listing>, List<Category>, List<Listing>)> _load() async {
     final cats = await Api.instance.categories();
     final fresh = await Api.instance.search(direction: 'sale');
     final wants = await Api.instance.search(direction: 'buy');
     final swaps = await Api.instance.search(direction: 'exchange');
-    // fresh listings only by freshness (no VIP or promotion): the newest large, then 6 more
-    return (fresh.take(7).toList(), wants.take(3).toList(), cats, swaps.take(1).toList());
+    // «Для вас» from the person's own views and hearts; no history yet: the block is not shown
+    try {
+      final (items, recent, personal) = await Api.instance.forYou(limit: 8);
+      _forYou = personal ? items : const [];
+      _recent = recent;
+    } catch (_) {
+      _forYou = const [];
+      _recent = const [];
+    }
+    // fresh listings only by freshness (no VIP or promotion), all the same size
+    return (fresh.take(8).toList(), wants.take(3).toList(), cats, swaps.take(1).toList());
   }
 
   @override
@@ -45,8 +56,31 @@ class _HomeScreenState extends State<HomeScreen> {
             else if (!snap.hasData)
               const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())))
             else ...[
-              _title(tr('Категории')),
+              const SliverToBoxAdapter(child: SizedBox(height: 14)),
               SliverToBoxAdapter(child: _Categories(snap.data!.$3.where((c) => c.parent == null).toList())),
+              // 18.12.2026: listings right after the categories, the explanation blocks below them
+              if (_forYou.isNotEmpty || _recent.isNotEmpty) ...[
+                _title(tr('Для вас')),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                    child: Text(tr('По вашим просмотрам и избранному. Платного продвижения нет.'),
+                        style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor)),
+                  ),
+                ),
+                if (_recent.isNotEmpty) ...[
+                  _sub(tr('Вы недавно смотрели')),
+                  SliverToBoxAdapter(child: RecentRow(items: _recent)),
+                ],
+                if (_forYou.isNotEmpty) ...[
+                  _sub(tr('Может понравиться')),
+                  ForYouFeed(items: _forYou),
+                ],
+              ],
+              _title(tr('Свежие объявления'), action: () => Shell.openCatalog(context, direction: 'sale')),
+              FreshFeed(items: snap.data!.$1),
+              _title(tr('Покупатели ищут'), action: () => Shell.openCatalog(context, direction: 'buy')),
+              SliverList.list(children: [for (final w in snap.data!.$2) _WantTile(w)]),
               _title(tr('Три направления на одной площадке')),
               SliverToBoxAdapter(
                 child: DirectionsBlock(
@@ -55,10 +89,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   exchange: snap.data!.$4.firstOrNull,
                 ),
               ),
-              _title(tr('Свежие объявления'), action: () => Shell.openCatalog(context, direction: 'sale')),
-              FreshFeed(items: snap.data!.$1),
-              _title(tr('Покупатели ищут'), action: () => Shell.openCatalog(context, direction: 'buy')),
-              SliverList.list(children: [for (final w in snap.data!.$2) _WantTile(w)]),
               const SliverToBoxAdapter(child: _BotPromo()),
               const SliverToBoxAdapter(child: SizedBox(height: 32)),
             ],
@@ -71,6 +101,13 @@ class _HomeScreenState extends State<HomeScreen> {
   /// A live example for a direction card: the newest one with a price and a real title.
   static Listing? _example(List<Listing> items) =>
       items.where((x) => x.price > 0 && x.title.length > 6).firstOrNull ?? items.firstOrNull;
+
+  Widget _sub(String text) => SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        ),
+      );
 
   Widget _title(String text, {VoidCallback? action}) => SliverToBoxAdapter(
         child: Padding(
@@ -147,7 +184,7 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
             child: AnimatedBuilder(animation: _bg, builder: (_, _) => CustomPaint(painter: _BlobPainter(_bg.value))),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(20, top + 16, 20, 28),
+            padding: EdgeInsets.fromLTRB(20, top + 12, 20, 20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               _rise(0, Row(children: [
                 SaudaMark(size: 30, fill: AppColors.glow, on: AppColors.ink),
@@ -156,7 +193,7 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
                 const Spacer(),
                 _pill(tr('Умный поиск')),
               ])),
-              const SizedBox(height: 28),
+              const SizedBox(height: 16),
               _rise(1, Text(tr('Найдём то,\nчто вы'),
                   style: TextStyle(color: Colors.white, fontSize: 36, height: 1.08, fontWeight: FontWeight.w900, letterSpacing: -1))),
               _rise(1, ConstrainedBox(
@@ -174,10 +211,7 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
                       style: TextStyle(color: AppColors.sun, fontSize: 36, height: 1.2, fontWeight: FontWeight.w900, letterSpacing: -1)),
                 ),
               )),
-              const SizedBox(height: 12),
-              _rise(2, Text(tr('Опишите товар своими словами, а бот подберёт объявления по всему Казахстану.'),
-                  style: TextStyle(color: Colors.white.withValues(alpha: .78), fontSize: 15, height: 1.4))),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               _rise(3, TextField(
                 controller: _search,
                 textInputAction: TextInputAction.search,
@@ -257,7 +291,7 @@ class _Categories extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 148,
+      height: 104,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -293,17 +327,17 @@ class _CategoryTileState extends State<_CategoryTile> {
         onTapDown: (_) => _art.currentState?.boost(),
         onTap: () => Shell.openCatalog(context, category: c.slug),
         child: SizedBox(
-          width: 118,
+          width: 104,
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             if (CategoryArt.has(c.slug))
-              CategoryArt(key: _art, slug: c.slug, width: 92)
+              CategoryArt(key: _art, slug: c.slug, width: 56)
             else
-              SizedBox(height: 69, child: Icon(categoryIcons[c.icon] ?? LucideIcons.package, color: AppColors.accent, size: 32)),
-            const SizedBox(height: 8),
+              SizedBox(height: 42, child: Icon(categoryIcons[c.icon] ?? LucideIcons.package, color: AppColors.accent, size: 28)),
+            const SizedBox(height: 4),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Text(c.name, maxLines: 2, textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, height: 1.2)),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, height: 1.2)),
             ),
           ]),
         ),

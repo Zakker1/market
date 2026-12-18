@@ -184,11 +184,12 @@ def _to_model(r: ListingRow) -> Listing:
         photos=[Photo(id=p.id, url=media.storage.url(p.key), thumb_url=media.storage.url(p.thumb_key))
                 for p in r.photos],
         items=[ListingItem(id=i.id, title=i.title, price=i.price, status=i.status) for i in r.items],
+        video_url=media.storage.url(r.video_key) if r.video_key else None,
     )
 
 
 def _to_row(x: Listing) -> ListingRow:
-    data = x.model_dump(exclude={"price_history", "photos", "items"})
+    data = x.model_dump(exclude={"price_history", "photos", "items", "video_url"})
     data = {k: (v.value if hasattr(v, "value") else v) for k, v in data.items()}
     row = ListingRow(**data)
     row.items = [ListingItemRow(title=i.title, price=i.price, status=i.status.value, position=n)
@@ -367,6 +368,16 @@ def add_photo(listing_id: str, key: str, thumb_key: str, actor_id: str | None = 
         s.add(ListingEventRow(listing_id=listing_id, actor_id=actor_id, kind="photo_added", data={"key": key}))
         s.flush()
         return _to_model(r)
+
+
+def set_video(listing_id: str, key: str | None, actor_id: str | None = None) -> str | None:
+    """Put a new video key (None removes it); returns the old key, so the caller can delete the file."""
+    with SessionLocal.begin() as s:
+        r = s.get(ListingRow, listing_id)
+        old, r.video_key = r.video_key, key
+        s.add(ListingEventRow(listing_id=listing_id, actor_id=actor_id,
+                              kind="video_added" if key else "video_removed", data={}))
+        return old
 
 
 def set_items(listing_id: str, items: list, actor_id: str | None) -> Listing:
@@ -1089,3 +1100,33 @@ def purge_history() -> None:
     with SessionLocal.begin() as s:
         s.execute(delete(ViewHistoryRow).where(ViewHistoryRow.viewed_at < utcnow() - HISTORY_KEEP))
 
+
+
+def reply_delays(owner_id: str, days: int = 90, limit: int = 50) -> tuple[list[float], int]:
+    """How fast a seller answers: seconds from the first message of each recent dialog about their listings
+    to their first answer after it, and how many such dialogs there were (answered or not)."""
+    since = utcnow() - timedelta(days=days)
+    with SessionLocal() as s:
+        convs = s.scalars(select(ConversationRow.id).where(
+            ConversationRow.owner_id == owner_id, ConversationRow.last_message_at.is_not(None),
+            ConversationRow.created_at >= since).order_by(ConversationRow.id.desc()).limit(limit)).all()
+        if not convs:
+            return [], 0
+        rows = s.execute(select(MessageRow.conversation_id, MessageRow.sender_id, MessageRow.created_at)
+                         .where(MessageRow.conversation_id.in_(convs)).order_by(MessageRow.id)).all()
+    first_ask: dict[int, datetime] = {}
+    delays: dict[int, float] = {}
+    for conv_id, sender, at in rows:
+        if sender != owner_id:
+            first_ask.setdefault(conv_id, at)
+        elif conv_id in first_ask and conv_id not in delays:
+            delays[conv_id] = max(0.0, (at - first_ask[conv_id]).total_seconds())
+    return list(delays.values()), len(first_ask)
+
+
+def last_seen(account_id: str) -> datetime | None:
+    """When the person last used any of their sessions (AUTH-005 keeps it per device)."""
+    from .db import SessionRow
+
+    with SessionLocal() as s:
+        return s.scalar(select(func.max(SessionRow.last_seen)).where(SessionRow.account_id == account_id))

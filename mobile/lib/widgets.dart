@@ -218,12 +218,23 @@ class _ListingCardState extends State<ListingCard> with SingleTickerProviderStat
 
 /// Responsive grid: 2 columns on phones, more on tablets and the web.
 class ListingGrid extends StatelessWidget {
-  const ListingGrid({super.key, required this.items, this.padding = const EdgeInsets.all(16)});
+  const ListingGrid({super.key, required this.items, this.padding = const EdgeInsets.all(16), this.list = false});
   final List<Listing> items;
   final EdgeInsets padding;
+  final bool list; // one listing per row: photo on the left, text on the right
 
   @override
   Widget build(BuildContext context) {
+    if (list) {
+      return SliverPadding(
+        padding: padding,
+        sliver: SliverList.separated(
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
+          itemBuilder: (context, i) => ListingRow(listing: items[i]),
+        ),
+      );
+    }
     return SliverPadding(
       padding: padding,
       sliver: SliverGrid(
@@ -236,6 +247,54 @@ class ListingGrid extends StatelessWidget {
         delegate: SliverChildBuilderDelegate(
           (context, i) => ListingCard(listing: items[i], index: i),
           childCount: items.length,
+        ),
+      ),
+    );
+  }
+}
+
+/// A listing as one row of the list view.
+class ListingRow extends StatelessWidget {
+  const ListingRow({super.key, required this.listing});
+  final Listing listing;
+
+  @override
+  Widget build(BuildContext context) {
+    final x = listing;
+    return Material(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => openListing(context, x),
+        child: SizedBox(
+          height: 112,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(
+              width: 136,
+              child: Stack(children: [
+                Positioned.fill(child: Hero(tag: 'thumb-${x.id}', child: ListingThumb(listing: x))),
+                Positioned(left: 6, top: 6, child: DirectionBadge(x.direction)),
+              ]),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(priceLabel(x), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, fontFeatures: [FontFeature.tabularFigures()])),
+                  const SizedBox(height: 2),
+                  Text(x.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, height: 1.3)),
+                  const Spacer(),
+                  Row(children: [
+                    Icon(LucideIcons.mapPin, size: 13, color: AppColors.muted),
+                    const SizedBox(width: 2),
+                    Expanded(child: Text(x.city, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: AppColors.muted))),
+                    Text(ago(x.createdAt), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  ]),
+                ]),
+              ),
+            ),
+          ]),
         ),
       ),
     );

@@ -132,7 +132,7 @@ def test_view_history_and_price_note():
     client.post("/login", data={"phone": phone})
     client.post("/login", data={"phone": phone, "code": "1234", "accept": "on"})
     page = client.get(f"/listing/{cheap['id']}").text
-    assert "Цена заметно ниже" in page and "недобросовестным" in page
+    assert "Цена заметно ниже" in page and "что с продавцом что-то не так" in page
     hist = client.get("/history").text
     assert cheap["id"] in hist
     client.post(f"/history/{cheap['id']}/remove")

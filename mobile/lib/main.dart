@@ -18,6 +18,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   CrashReport.install();
   await Api.instance.restore();
+  await Api.instance.loadListView();
   await loadLang();
   await loadThemeMode();
   LucideIcons.forceCompileTimeTreeShaking();
