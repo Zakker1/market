@@ -336,9 +336,11 @@ class SellerProfile {
         ratingsCount = j['ratings_count'] ?? 0,
         reviews = [for (final r in j['reviews']) SellerReview.fromJson(r)],
         active = [for (final x in j['active']) Listing.fromJson(x)],
-        replyTime = j['reply_time'];
+        replyTime = j['reply_time'],
+        seen = j['seen'];
   final String name, city;
-  final String? replyTime; // «Обычно отвечает в течение часа»; null while there are fewer than three dialogs
+  final String? replyTime;
+  final String? seen; // «Был в сети сегодня»: the day only // «Обычно отвечает в течение часа»; null while there are fewer than three dialogs
   final bool business;
   final DateTime? since;
   final String? level;
@@ -553,8 +555,8 @@ class Api {
 
   Future<int> unreadChats() async => (await _send('GET', '/chats/unread'))['unread'] as int;
 
-  Future<Conversation> startChat(String listingId) async =>
-      Conversation.fromJson(await _send('POST', '/chats', body: {'listing_id': listingId}));
+  Future<Conversation> startChat(String listingId, {String text = ''}) async =>
+      Conversation.fromJson(await _send('POST', '/chats', body: {'listing_id': listingId, 'text': text}));
 
   /// The dialog and its messages after [after]; opening it marks the other side's messages read.
   Future<(Conversation, List<ChatMessage>)> chatThread(int id, {int after = 0}) async {

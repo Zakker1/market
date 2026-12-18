@@ -101,6 +101,31 @@ class ListingScreen extends StatelessWidget {
               Icon(LucideIcons.chevronRight, color: AppColors.muted),
             ])),
             ),
+            if (x.direction != 'buy' && x.ownerId != Api.instance.account.value?.id &&
+                (x.status == 'active' || x.status == 'reserved'))
+              _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('Быстрый вопрос'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final q in [
+                    'Здравствуйте! Ещё актуально?', 'Можно посмотреть сегодня?', 'Какой минимальный торг?',
+                    if (x.delivery) 'Отправите в другой город?',
+                  ])
+                    ActionChip(label: Text(tr(q)), onPressed: () => openChatAbout(context, x, text: tr(q))),
+                ]),
+                const SizedBox(height: 14),
+                Text(tr('Как купить безопасно'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                for (final t in [
+                  'Точный адрес не показывается: продавец сообщит его в чате, когда договоритесь о встрече.',
+                  'Не вносите предоплату и не переводите деньги до встречи.',
+                  'Встречайтесь в людном месте и проверяйте товар до оплаты.',
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('• ${tr(t)}', style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.35)),
+                  ),
+              ])),
             _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tr('Характеристики'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
@@ -201,14 +226,18 @@ class _ReplyTime extends StatelessWidget {
   Widget build(BuildContext context) => FutureBuilder(
         future: Api.instance.seller(ownerId),
         builder: (context, snap) {
-          final t = snap.data?.replyTime;
-          if (t == null) return const SizedBox.shrink();
+          final t = snap.data?.replyTime, seen = snap.data?.seen;
+          if (t == null && seen == null) return const SizedBox.shrink();
           return Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: Row(children: [
-              Icon(LucideIcons.clock, size: 13, color: AppColors.green),
-              const SizedBox(width: 4),
-              Flexible(child: Text(tr(t), style: TextStyle(color: AppColors.green, fontSize: 13))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (t != null)
+                Row(children: [
+                  Icon(LucideIcons.clock, size: 13, color: AppColors.green),
+                  const SizedBox(width: 4),
+                  Flexible(child: Text(tr(t), style: TextStyle(color: AppColors.green, fontSize: 13))),
+                ]),
+              if (seen != null) Text(tr(seen), style: TextStyle(color: AppColors.muted, fontSize: 12)),
             ]),
           );
         },
