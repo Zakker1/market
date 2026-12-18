@@ -21,7 +21,7 @@
     document.body.appendChild(d);setTimeout(function(){d.remove()},2200);}
   window.__demoToast=toast;
   addEventListener("submit",function(e){
-    var f=e.target, a=f.getAttribute("action")||"";
+    var f=e.target, a=f.getAttribute("action")||location.pathname.split("/").pop();
     if(f.hasAttribute("data-chat-form")) {
       e.preventDefault(); e.stopImmediatePropagation();
       var area=f.querySelector("textarea,input[name=text]"); var txt=area&&area.value.trim(); if(!txt) return;
