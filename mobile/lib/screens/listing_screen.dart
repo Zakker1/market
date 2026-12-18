@@ -95,6 +95,7 @@ class ListingScreen extends StatelessWidget {
                   Text(x.sellerName, style: const TextStyle(fontWeight: FontWeight.w700)),
                   Text(x.sellerType == 'business' ? tr('Бизнес-продавец') : tr('Частное лицо'),
                       style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                  if (x.ownerId != null) _ReplyTime(ownerId: x.ownerId!),
                 ]),
               ),
               Icon(LucideIcons.chevronRight, color: AppColors.muted),
@@ -144,6 +145,15 @@ class ListingScreen extends StatelessWidget {
               Expanded(child: CompareButton(listing: x)),
             ]),
             const SizedBox(height: 8),
+            if (x.direction == 'sale' && x.price > 0 && x.ownerId != Api.instance.account.value?.id &&
+                (x.status == 'active' || x.status == 'reserved')) ...[
+              OutlinedButton.icon(
+                onPressed: () => showOfferSheet(context, x),
+                icon: const Icon(LucideIcons.tag, size: 18),
+                label: Text(tr('Предложить цену')),
+              ),
+              const SizedBox(height: 8),
+            ],
             FilledButton.icon(
               onPressed: x.ownerId != null && x.ownerId == Api.instance.account.value?.id
                   ? null
@@ -181,6 +191,95 @@ class ListingScreen extends StatelessWidget {
       );
 }
 
+
+/// «Обычно отвечает в течение часа»: shown once the seller has answered at least three dialogs.
+class _ReplyTime extends StatelessWidget {
+  const _ReplyTime({required this.ownerId});
+  final String ownerId;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+        future: Api.instance.seller(ownerId),
+        builder: (context, snap) {
+          final t = snap.data?.replyTime;
+          if (t == null) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Row(children: [
+              Icon(LucideIcons.clock, size: 13, color: AppColors.green),
+              const SizedBox(width: 4),
+              Flexible(child: Text(tr(t), style: TextStyle(color: AppColors.green, fontSize: 13))),
+            ]),
+          );
+        },
+      );
+}
+
+/// «Предложить цену»: the buyer's price goes to the seller as a chat message.
+Future<void> showOfferSheet(BuildContext context, Listing x) async {
+  if (Api.instance.account.value == null) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Войдите, чтобы написать'))));
+    return;
+  }
+  final price = TextEditingController();
+  final note = TextEditingController();
+  final base = x.price.toDouble();
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheet) => Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(sheet).viewInsets.bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr('Предложить цену'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        Text(trf('В объявлении {price}', {'price': money(x.price)}), style: TextStyle(color: AppColors.muted)),
+        const SizedBox(height: 12),
+        TextField(
+          controller: price,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: tr('Ваша цена, ₸')),
+        ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          for (final k in const [5, 10, 15])
+            ActionChip(
+              label: Text('−$k%'),
+              onPressed: () => price.text = ((base * (100 - k) / 100 / 100).round() * 100).toString(),
+            ),
+        ]),
+        const SizedBox(height: 8),
+        TextField(controller: note, maxLength: 500, decoration: InputDecoration(labelText: tr('Комментарий (необязательно)'))),
+        FilledButton(
+          onPressed: () async {
+            final value = int.tryParse(price.text.replaceAll(RegExp(r'\D'), ''));
+            final messenger = ScaffoldMessenger.of(context);
+            if (value == null) {
+              messenger.showSnackBar(SnackBar(content: Text(tr('Укажите цену'))));
+              return;
+            }
+            try {
+              final conv = await Api.instance.makeOffer(x.id, value, note.text.trim());
+              if (sheet.mounted) Navigator.pop(sheet);
+              if (context.mounted) {
+                await Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(id: conv.id)));
+              }
+            } on ApiException catch (e) {
+              messenger.showSnackBar(SnackBar(content: Text(e.message)));
+            }
+          },
+          child: Text(tr('Отправить продавцу')),
+        ),
+        const SizedBox(height: 6),
+        Text(tr('Предложение придёт продавцу в чат. Он может согласиться, предложить свою цену или отказаться.'),
+            style: TextStyle(color: AppColors.muted, fontSize: 12)),
+      ]),
+    ),
+  );
+  price.dispose();
+  note.dispose();
+}
 
 /// Report a listing to moderators: pick a reason, add an optional comment.
 Future<void> showReportSheet(BuildContext context, Listing x) async {

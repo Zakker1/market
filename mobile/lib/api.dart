@@ -335,8 +335,10 @@ class SellerProfile {
         rating = (j['rating'] as num?)?.toDouble(),
         ratingsCount = j['ratings_count'] ?? 0,
         reviews = [for (final r in j['reviews']) SellerReview.fromJson(r)],
-        active = [for (final x in j['active']) Listing.fromJson(x)];
+        active = [for (final x in j['active']) Listing.fromJson(x)],
+        replyTime = j['reply_time'];
   final String name, city;
+  final String? replyTime; // «Обычно отвечает в течение часа»; null while there are fewer than three dialogs
   final bool business;
   final DateTime? since;
   final String? level;
@@ -378,6 +380,17 @@ class Api {
 
   String? _token;
   final ValueNotifier<Account?> account = ValueNotifier(null);
+
+  /// Catalogue as a grid or a list; kept on the device.
+  final ValueNotifier<bool> listView = ValueNotifier(false);
+
+  Future<void> loadListView() async =>
+      listView.value = (await SharedPreferences.getInstance()).getBool('list_view') ?? false;
+
+  Future<void> setListView(bool on) async {
+    listView.value = on;
+    await (await SharedPreferences.getInstance()).setBool('list_view', on);
+  }
   List<Category>? _categories;
   List<String>? _cities;
 
@@ -551,6 +564,10 @@ class Api {
       [for (final m in data['messages']) ChatMessage.fromJson(m)],
     );
   }
+
+  /// «Предложить цену»: the offer goes to the seller as a chat message; the dialog is returned.
+  Future<Conversation> makeOffer(String listingId, int price, String text) async => Conversation.fromJson(
+      await _send('POST', '/chats/offer', body: {'listing_id': listingId, 'price': price, 'text': text}));
 
   Future<ChatMessage> sendMessage(int id, String text) async =>
       ChatMessage.fromJson(await _send('POST', '/chats/$id/messages', body: {'text': text}));

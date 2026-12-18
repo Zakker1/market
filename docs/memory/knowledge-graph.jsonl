@@ -113,3 +113,5 @@
 {"type": "relation", "from": "Предложить цену", "to": "Sauda", "relationType": "applies_to"}
 {"type": "relation", "from": "Время ответа продавца", "to": "Sauda", "relationType": "applies_to"}
 {"type": "relation", "from": "Сохранить поиск и вид выдачи", "to": "Sauda", "relationType": "applies_to"}
+{"type": "entity", "name": "Проблема: белый экран Flutter web в облачной сессии", "entityType": "problem", "observations": ["CanvasKit по умолчанию с www.gstatic.com, хост закрыт прокси", "Решение: flutter build web --no-web-resources-cdn"]}
+{"type": "relation", "from": "Проблема: белый экран Flutter web в облачной сессии", "to": "Sauda", "relationType": "applies_to"}

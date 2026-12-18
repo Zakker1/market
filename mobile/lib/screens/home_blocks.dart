@@ -134,14 +134,12 @@ class FreshFeed extends StatelessWidget {
     if (items.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      sliver: SliverMainAxisGroup(slivers: [
-        SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(bottom: 12), child: FreshCard(listing: items.first, lead: true))),
-        SliverGrid(
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 240, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: 262),
-          delegate: SliverChildBuilderDelegate((context, i) => FreshCard(listing: items[i + 1], index: i + 1), childCount: items.length - 1),
-        ),
-      ]),
+      // 18.12.2026: all cards the same size, as on the website; the big lead card pushed the rest a screen down
+      sliver: SliverGrid(
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 240, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: 262),
+        delegate: SliverChildBuilderDelegate((context, i) => FreshCard(listing: items[i], index: i), childCount: items.length),
+      ),
     );
   }
 }

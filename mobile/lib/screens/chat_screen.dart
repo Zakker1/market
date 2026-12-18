@@ -241,7 +241,9 @@ class _Bubble extends StatelessWidget {
         decoration: BoxDecoration(
           color: m.mine ? AppColors.strong : AppColors.card,
           borderRadius: BorderRadius.circular(16),
-          border: m.warning ? Border.all(color: AppColors.amber, width: 2) : null,
+          border: m.warning
+              ? Border.all(color: AppColors.amber, width: 2)
+              : m.body.startsWith('Предлагаю цену: ') ? Border.all(color: AppColors.sun, width: 2) : null,
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(m.body, style: TextStyle(color: m.mine ? AppColors.onStrong : AppColors.text)),
