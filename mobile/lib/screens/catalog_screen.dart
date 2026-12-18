@@ -168,6 +168,36 @@ class CatalogScreenState extends State<CatalogScreen> {
                       const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
                     else if (sp != null)
                       for (final a in sp.attributes) ..._attr(a, setSheet),
+                    if (sp != null && sp.stay) ...[
+                      _head(tr('Посуточно: свободно')),
+                      OutlinedButton.icon(
+                        icon: const Icon(LucideIcons.calendarDays, size: 18),
+                        label: Text(_f.checkIn == null || _f.checkOut == null
+                            ? tr('Выбрать даты заезда и выезда')
+                            : '${_day(_f.checkIn!)} – ${_day(_f.checkOut!)}'),
+                        onPressed: () async {
+                          final now = DateTime.now();
+                          final r = await showDateRangePicker(
+                            context: context,
+                            firstDate: DateTime(now.year, now.month, now.day),
+                            lastDate: now.add(const Duration(days: 365)),
+                            initialDateRange: _f.checkIn != null && _f.checkOut != null
+                                ? DateTimeRange(start: _f.checkIn!, end: _f.checkOut!)
+                                : null,
+                          );
+                          if (r != null && r.end.isAfter(r.start)) {
+                            setSheet(() {
+                              _f.checkIn = r.start;
+                              _f.checkOut = r.end;
+                            });
+                          }
+                        },
+                      ),
+                      if (_f.checkIn != null)
+                        TextButton(
+                            onPressed: () => setSheet(() => _f.checkIn = _f.checkOut = null),
+                            child: Text(tr('Любые даты'))),
+                    ],
                     _head(tr('Состояние')),
                     _choices({null: tr('Любое'), 'new': tr('Новое'), 'used': tr('Б/у')}, _f.condition,
                         (v) => setSheet(() => _f.condition = v)),
@@ -267,6 +297,8 @@ class CatalogScreenState extends State<CatalogScreen> {
     ]);
   }
 
+  String _day(DateTime d) => '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}';
+
   /// A characteristic of the category: options as chips (any of), a from–to range, or free text.
   List<Widget> _attr(FilterAttr a, StateSetter setSheet) {
     if (a.type == 'range') {
@@ -274,6 +306,42 @@ class CatalogScreenState extends State<CatalogScreen> {
       return [
         _head(a.label),
         _range(r.$1, r.$2, (lo, hi) => _f.ranges[a.name] = (lo, hi), key: '$_category-${a.name}'),
+      ];
+    }
+    if (a.type == 'text' && a.dependsOn != null) {
+      // «Модель» after «Марка»: the chosen makes' models as chips, typing any other model stays possible
+      final makes = _f.attrs[a.dependsOn] ?? const <String>{};
+      final models = {for (final m in makes) ...?a.suggest[m]}.toList();
+      final picked = _f.attrs[a.name] ?? {};
+      return [
+        _head(a.label),
+        if (models.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(tr('Сначала выберите марку или введите модель'),
+                style: TextStyle(color: AppColors.muted, fontSize: 13)),
+          )
+        else
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final m in models)
+              FilterChip(
+                label: Text(m),
+                selected: picked.contains(m),
+                labelStyle: TextStyle(
+                    fontWeight: FontWeight.w700, color: picked.contains(m) ? AppColors.onStrong : AppColors.text),
+                onSelected: (on) => setSheet(() {
+                  final set = _f.attrs.putIfAbsent(a.name, () => <String>{});
+                  on ? set.add(m) : set.remove(m);
+                }),
+              ),
+          ]),
+        const SizedBox(height: 8),
+        TextFormField(
+          key: ValueKey('$_category-${a.name}'),
+          initialValue: _f.texts[a.name] ?? '',
+          decoration: InputDecoration(isDense: true, hintText: tr('Другая модель')),
+          onChanged: (v) => _f.texts[a.name] = v,
+        ),
       ];
     }
     if (a.type == 'text') {

@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'chat_screen.dart';
 import 'compare_screen.dart';
+import 'realty_widgets.dart';
 import 'favorites_screen.dart';
 import 'orders_screen.dart';
 import 'seller_screen.dart';
@@ -158,6 +159,8 @@ class _ListingView extends StatelessWidget {
               for (final e in x.attributes.entries) _spec(e.key, e.value),
               if (x.exchangeFor != null) _spec(tr('Хочу взамен'), x.exchangeFor!),
             ])),
+            if (hasMortgage(x)) _card(MortgageCard(listing: x)),
+            if (isDailyRental(x)) _card(StayCard(listing: x)),
             _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tr('Описание'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),

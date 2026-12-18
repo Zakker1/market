@@ -11,10 +11,10 @@ from decimal import Decimal
 
 from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
 
-from ..core import geo, i18n, photohash, query, repo, search_index
+from ..core import geo, i18n, photohash, query, realty, repo, search_index
 from ..core.db import utcnow
 from ..core.models import Condition, Direction, Listing, SellerType
-from ..core.taxonomy import NUMERIC
+from ..core.taxonomy import DEAL, DEAL_DAILY, NUMERIC, SUGGEST
 from . import ranking
 
 router = APIRouter(prefix="/search", tags=["search"])
@@ -53,6 +53,18 @@ def parse_ranges(raw: list[str]) -> dict[str, tuple[float | None, float | None]]
     return out
 
 
+def parse_stay(check_in: str | None, check_out: str | None):
+    """Both dates of a daily stay, or None when either is missing; wrong dates are a 422 with the reason."""
+    a, b = realty.parse_day(check_in), realty.parse_day(check_out)
+    if not (a and b):
+        return None
+    try:
+        realty.check_stay(a, b)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    return a, b
+
+
 def number(text: str | None) -> float | None:
     """The first number in a free-text value: «120 000 км» → 120000, «65,5» → 65.5; none → None."""
     m = _NUM.search(text or "")
@@ -66,7 +78,7 @@ def number(text: str | None) -> float | None:
 
 def _attr_ok(x: Listing, want: dict[str, list[str]], options: dict[str, list[str]]) -> bool:
     for name, values in want.items():
-        have = str(x.attributes.get(name, "")).casefold()
+        have = str(x.attributes.get(name, "") or (realty.deal(x) if name == DEAL else "")).casefold()
         if name in options:  # a list of options: exact value, any of the chosen
             if have not in {v.casefold() for v in values}:
                 return False
@@ -102,6 +114,7 @@ def search_listings(
     posted: str | None = None,
     ranges: dict[str, tuple[float | None, float | None]] | None = None,
     exact: bool = False,
+    stay: tuple | None = None,
 ) -> list[Listing]:
     """`q` is read as a person writes it (core/query.py): filler words are dropped, and a city, price or condition
     named in the text filters like the fields do, unless a field already says otherwise. `exact` matches every word."""
@@ -129,6 +142,10 @@ def search_listings(
         items = [x for x in items if _attr_ok(x, want, options)]
     if ranges:
         items = [x for x in items if _range_ok(x, ranges)]
+    if stay:  # daily rentals free for every night from check-in to check-out
+        items = [x for x in items if realty.is_daily(x)]
+        taken = realty.taken_between([x.id for x in items], *stay)
+        items = [x for x in items if x.id not in taken]
     text = u.query if u is not None else (q or "").strip()
     if u is not None and not text and not (u.city or u.price_min or u.price_max or u.condition):
         text = q.strip()  # only filler words («срочно продам»): match them as typed rather than show everything
@@ -172,6 +189,8 @@ def api_search(
     posted: str | None = Query(None, description="Опубликовано за последние 1, 3, 7 или 30 дней"),
     near: str | None = Query(None, description="Для sort=near: «широта,долгота», округляется до 0,01°"),
     exact: bool = Query(False, description="Искать все слова запроса как есть, без разбора"),
+    check_in: str | None = Query(None, max_length=10, description="Посуточно: дата заезда, ГГГГ-ММ-ДД"),
+    check_out: str | None = Query(None, max_length=10, description="Посуточно: дата выезда; свободны все ночи"),
     limit: int = Query(100, ge=1, le=200),
     offset: int = Query(0, ge=0),
     response: Response = None,
@@ -183,7 +202,8 @@ def api_search(
     point = geo.parse(near) or geo.point(city or "")
     items = search_listings(q, direction, category, city, price_min, price_max, condition, sort, parse_attrs(attr),
                             near=point, seller_type=seller_type, with_photo=with_photo, delivery=delivery,
-                            district=district, posted=posted, ranges=parse_ranges(range_), exact=exact)
+                            district=district, posted=posted, ranges=parse_ranges(range_), exact=exact,
+                            stay=parse_stay(check_in, check_out))
     if response is not None:
         response.headers["X-Total-Count"] = str(len(items))
     return items[offset:offset + limit]
@@ -207,7 +227,11 @@ def filter_spec(category: str | None, city: str | None = None, lang: str = "ru")
         elif n in NUMERIC:
             attrs.append({"name": n, "label": t(n), "type": "range", "options": []})
         else:
-            attrs.append({"name": n, "label": t(n), "type": "text", "options": []})
+            item = {"name": n, "label": t(n), "type": "text", "options": []}
+            if n in SUGGEST and SUGGEST[n][0] in names:  # «Модель» after «Марка»: suggestions per make
+                parent, values = SUGGEST[n]
+                item["depends_on"], item["suggest"] = parent, values
+            attrs.append(item)
     pair = lambda d: [{"value": k, "label": t(v)} for k, v in d.items()]
     return {
         "attributes": attrs,
@@ -216,6 +240,9 @@ def filter_spec(category: str | None, city: str | None = None, lang: str = "ru")
         "posted": pair(POSTED),
         "conditions": pair({"new": "Новое", "used": "Б/у"}),
         "seller_types": pair({"private": "Частное лицо", "business": "Магазин или компания"}),
+        # dates of stay are offered where a daily rental can be listed
+        "stay": bool(category) and any(DEAL_DAILY in (c.options.get(DEAL) or []) for c in repo.categories()
+                                       if c.slug in repo.child_slugs(category)),
     }
 
 

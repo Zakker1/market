@@ -83,7 +83,7 @@ def migrate() -> None:
     if "listings" in tables and "alembic_version" not in tables:
         # A database made by the old create_all start-up: record it as the last schema create_all knew.
         command.stamp(cfg, "dd6527367012")
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "heads")  # "heads": two branches merged with their own migrations still start
 
 
 def init_db(with_demo: bool = True) -> None:

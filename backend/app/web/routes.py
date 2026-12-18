@@ -34,7 +34,7 @@ from ..modules import payments as pay
 from ..modules import reputation as rep
 from ..modules import tasks as tk
 from ..modules.listings import ListingIn, attach_photo, create_listing, read_limited
-from ..modules.search import POSTED, SORTS, filter_spec, parse_attrs, parse_ranges, search_listings
+from ..modules.search import POSTED, SORTS, filter_spec, parse_attrs, parse_ranges, parse_stay, search_listings
 
 router = APIRouter(include_in_schema=False)
 log = logging.getLogger("sauda.web")
@@ -91,6 +91,20 @@ templates.env.add_extension("jinja2.ext.i18n")
 templates.env.install_gettext_callables(i18n.gettext, i18n.ngettext, newstyle=True)
 templates.env.filters["t"] = i18n.gettext  # for labels that come from data: categories, statuses
 templates.env.filters["money"] = money
+
+
+def price_unit(x) -> str:
+    """«за сутки» / «в месяц» after the price of a rental (core/realty.py); empty for a sale."""
+    from ..core import realty
+
+    unit = realty.price_unit(x)
+    return i18n.gettext(unit) if unit else ""
+
+
+templates.env.globals["price_unit"] = price_unit
+templates.env.globals["suggest_for"] = lambda f, picked: list(dict.fromkeys(
+    v for p in picked for v in (f.get("suggest") or {}).get(p, [])))
+templates.env.globals["car_models"] = __import__("app.core.taxonomy", fromlist=["CAR_MODELS"]).CAR_MODELS
 
 
 _REASON_PARTS = (
@@ -334,7 +348,8 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
             attr: list[str] = Query(default_factory=list, max_length=30),
             range_: list[str] = Query(default_factory=list, alias="range", max_length=10),
             seller_type: str = "", with_photo: str = "", delivery: str = "", district: str = "", posted: str = "",
-            group: str = "", nogroup: str = "", exact: str = "", page: int = Query(1, ge=1, le=1000)):
+            group: str = "", nogroup: str = "", exact: str = "", page: int = Query(1, ge=1, le=1000),
+            check_in: str = Query("", max_length=10), check_out: str = Query("", max_length=10)):
     # The filter form sends free-text characteristics as `t.Модель` and number ranges as `rmin.Год`/`rmax.Год`;
     # links and the API use the canonical `attr=Модель:…` and `range=Год:2015-2020`.
     attr, range_ = list(attr), list(range_)
@@ -360,10 +375,18 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
     user = user_of(request)
     here = geo.parse(request.cookies.get("near"))  # rounded in the browser, kept only in its cookie
     near = here or geo.point(city or (user.city if user else "") or "")
+    stay, stay_error = None, ""
+    if spec.get("stay"):
+        try:
+            stay = parse_stay(check_in, check_out)
+        except HTTPException as exc:
+            stay_error = str(exc.detail)
+    if not stay:
+        check_in = check_out = ""
     items = search_listings(q or None, d, category or None, city or None, _dec(price_min), _dec(price_max),
                             c, sort, chosen, near=near, seller_type=st, with_photo=bool(with_photo),
                             delivery=bool(delivery), district=district or None, posted=posted or None, ranges=spans,
-                            exact=bool(exact))
+                            exact=bool(exact), stay=stay)
     read = query.understand(q) if q.strip() and not exact else None  # «поняли так» chips above the results
     if read is not None:  # a field the person set wins over the text, so the chips show what was applied
         read.city = None if city else read.city
@@ -376,7 +399,7 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
     filters = dict(q=q, direction=direction, category=category, city=city, price_min=price_min,
                    price_max=price_max, condition=condition, sort=sort, seller_type=st.value if st else "",
                    with_photo="1" if with_photo else "", delivery="1" if delivery else "", district=district,
-                   posted=posted)
+                   posted=posted, check_in=check_in, check_out=check_out)
     raw_ranges = {k: v for k, v in ((r.rpartition(":")[0].strip(), r.rpartition(":")[2]) for r in range_) if k in spans}
     ranges_in = {k: tuple(p.strip() for p in (v.partition("-")[0], v.partition("-")[2])) for k, v in raw_ranges.items()}
     path = repo.category_path(category)
@@ -413,7 +436,7 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
                   located=bool(here), understood=understood, partial=partial,
                   path=path, subcategories=[x for x in repo.categories() if section and x.parent == section.slug],
                   attr_filters=spec["attributes"], chosen=chosen, ranges_in=ranges_in, spec=spec,
-                  active=_active_filters(filters, chosen, ranges_in, spec),
+                  active=_active_filters(filters, chosen, ranges_in, spec), stay_error=stay_error,
                   view="list" if request.cookies.get("view") == "list" else "grid")
 
 
@@ -466,6 +489,10 @@ def _active_filters(filters: dict, chosen: dict, ranges_in: dict, spec: dict) ->
         out.append((filters["district"], url("district")))
     if filters.get("posted"):
         out.append((pick("posted", filters["posted"]), url("posted")))
+    if filters.get("check_in"):
+        day = lambda v: ".".join(reversed(v.split("-")))[:5]
+        out.append((f"{i18n.gettext('Свободно')}: {day(filters['check_in'])}–{day(filters['check_out'])}",
+                    url("check_in", "check_out")))
     if filters.get("with_photo"):
         out.append((i18n.gettext("С фото"), url("with_photo")))
     if filters.get("delivery"):
@@ -540,7 +567,51 @@ def listing_page(request: Request, listing_id: str):
                   order=ords.current_for(listing.id, user) if user else None,
                   can_buy=ords.can_buy(listing),
                   close_plan=(close_plan := pay.closing_plan(listing) if is_owner else None),
-                  close_price=pay.price_of(close_plan) if close_plan else 0)
+                  close_price=pay.price_of(close_plan) if close_plan else 0, realty=_realty_view(listing))
+
+
+def _realty_view(listing) -> dict | None:
+    """Mortgage calculator for real estate on sale, the calendar for daily rentals (core/realty.py)."""
+    from ..core import realty
+
+    if realty.mortgage_ok(listing):
+        return {"kind": "mortgage", "presets": realty.MORTGAGE_PRESETS}
+    if realty.is_daily(listing):
+        return {"kind": "daily", "busy": [d.isoformat() for d in realty.busy_days(listing.id)],
+                "beds": ch.realty_beds(listing), "max_nights": realty.MAX_NIGHTS}
+    return None
+
+
+@router.post("/listing/{listing_id}/booking")
+def listing_booking(request: Request, listing_id: str, check_in: str = Form(""), check_out: str = Form(""),
+                    guests: str = Form("1"), text: str = Form("")):
+    from ..core import realty
+
+    user = _need_user(request, f"/listing/{listing_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        conv = ch.booking(listing_id, user, realty.parse_day(check_in), realty.parse_day(check_out),
+                          int(guests) if guests.strip().isdigit() else 0, text[:500])
+    except HTTPException as exc:
+        return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}#stay", status_code=303)
+    return RedirectResponse(f"/chats/{conv.id}#end", status_code=303)
+
+
+@router.post("/listing/{listing_id}/calendar")
+def listing_calendar(request: Request, listing_id: str, days: str = Form("")):
+    """The owner's calendar: the taken nights as a comma-separated list of dates."""
+    from ..core import realty
+
+    user = _need_user(request, f"/listing/{listing_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    x = lst.owned(listing_id, user)
+    if not realty.is_daily(x):
+        return RedirectResponse(f"/listing/{listing_id}", status_code=303)
+    picked = [d for d in (realty.parse_day(v) for v in days.split(",")[: realty.CALENDAR_DAYS]) if d]
+    realty.set_busy(x.id, picked)
+    return RedirectResponse(f"/listing/{listing_id}?done=calendar#stay", status_code=303)
 
 
 def _compare_candidates(listing) -> list:

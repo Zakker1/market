@@ -330,6 +330,44 @@
         "title": "Body_upload_video_api_v1_listings__listing_id__video_post",
         "type": "object"
       },
+      "BookingIn": {
+        "properties": {
+          "check_in": {
+            "format": "date",
+            "title": "Check In",
+            "type": "string"
+          },
+          "check_out": {
+            "format": "date",
+            "title": "Check Out",
+            "type": "string"
+          },
+          "guests": {
+            "default": 1,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Guests",
+            "type": "integer"
+          },
+          "listing_id": {
+            "title": "Listing Id",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "listing_id",
+          "check_in",
+          "check_out"
+        ],
+        "title": "BookingIn",
+        "type": "object"
+      },
       "BulkResult": {
         "properties": {
           "errors": {
@@ -402,6 +440,21 @@
         "title": "BusinessIn",
         "type": "object"
       },
+      "BusyIn": {
+        "properties": {
+          "days": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "maxItems": 365,
+            "title": "Days",
+            "type": "array"
+          }
+        },
+        "title": "BusyIn",
+        "type": "object"
+      },
       "BuyIn": {
         "properties": {
           "listing_id": {
@@ -437,6 +490,42 @@
           "listing_id"
         ],
         "title": "BuyIn",
+        "type": "object"
+      },
+      "Calendar": {
+        "properties": {
+          "beds": {
+            "default": 0,
+            "title": "Beds",
+            "type": "integer"
+          },
+          "busy": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Busy",
+            "type": "array"
+          },
+          "daily": {
+            "title": "Daily",
+            "type": "boolean"
+          },
+          "max_nights": {
+            "default": 60,
+            "title": "Max Nights",
+            "type": "integer"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "daily",
+          "price"
+        ],
+        "title": "Calendar",
         "type": "object"
       },
       "Category": {
@@ -5813,6 +5902,60 @@
         ]
       }
     },
+    "/api/v1/chats/booking": {
+      "post": {
+        "description": "«Хочу снять»: dates of a daily rental go to the owner in the chat.",
+        "operationId": "make_booking_api_v1_chats_booking_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Booking",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
     "/api/v1/chats/offer": {
       "post": {
         "operationId": "make_offer_api_v1_chats_offer_post",
@@ -7392,6 +7535,122 @@
         ]
       }
     },
+    "/api/v1/listings/realty/mortgage": {
+      "get": {
+        "description": "Monthly payment (annuity), overpayment and the income a bank will likely ask for; presets for the form.",
+        "operationId": "mortgage_api_v1_listings_realty_mortgage_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "price",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 1000000000000.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Price"
+            }
+          },
+          {
+            "in": "query",
+            "name": "down",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "default": "0",
+              "title": "Down"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rate",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 60.0,
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Rate"
+            }
+          },
+          {
+            "in": "query",
+            "name": "years",
+            "required": true,
+            "schema": {
+              "maximum": 35,
+              "minimum": 1,
+              "title": "Years",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mortgage",
+        "tags": [
+          "listings"
+        ]
+      }
+    },
+    "/api/v1/listings/realty/presets": {
+      "get": {
+        "operationId": "mortgage_presets_api_v1_listings_realty_presets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Mortgage Presets",
+        "tags": [
+          "listings"
+        ]
+      }
+    },
     "/api/v1/listings/{listing_id}": {
       "get": {
         "operationId": "get_listing_api_v1_listings__listing_id__get",
@@ -7561,6 +7820,110 @@
           }
         },
         "summary": "Post Appeal",
+        "tags": [
+          "listings"
+        ]
+      }
+    },
+    "/api/v1/listings/{listing_id}/calendar": {
+      "get": {
+        "description": "Daily rental: nights taken from today on (a year ahead); anyone can see them, no names.",
+        "operationId": "calendar_api_v1_listings__listing_id__calendar_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "title": "Listing Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Calendar"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Calendar",
+        "tags": [
+          "listings"
+        ]
+      },
+      "put": {
+        "description": "The owner marks taken nights; the list replaces what was marked from today on.",
+        "operationId": "set_calendar_api_v1_listings__listing_id__calendar_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "title": "Listing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Calendar"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Calendar",
         "tags": [
           "listings"
         ]
@@ -11042,6 +11405,44 @@
               "description": "Искать все слова запроса как есть, без разбора",
               "title": "Exact",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Посуточно: дата заезда, ГГГГ-ММ-ДД",
+            "in": "query",
+            "name": "check_in",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 10,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Посуточно: дата заезда, ГГГГ-ММ-ДД",
+              "title": "Check In"
+            }
+          },
+          {
+            "description": "Посуточно: дата выезда; свободны все ночи",
+            "in": "query",
+            "name": "check_out",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 10,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Посуточно: дата выезда; свободны все ночи",
+              "title": "Check Out"
             }
           },
           {

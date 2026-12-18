@@ -262,6 +262,22 @@ class _PostScreenState extends State<PostScreen> {
                           decoration: InputDecoration(labelText: a.label, counterText: ''),
                           onChanged: (v) => _attrs[a.name] = v,
                         ),
+                      // «Модель» after «Марка»: the make's popular models in one tap, any other can be typed
+                      if (a.dependsOn != null && (a.suggest[_attrs[a.dependsOn]] ?? const []).isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Wrap(spacing: 6, runSpacing: 6, children: [
+                            for (final m in a.suggest[_attrs[a.dependsOn]]!)
+                              ChoiceChip(
+                                label: Text(m),
+                                selected: _attrs[a.name] == m,
+                                onSelected: (_) => setState(() {
+                                  _attrs[a.name] = m;
+                                  _fill++;
+                                }),
+                              ),
+                          ]),
+                        ),
                     ],
                   ]);
                 },
