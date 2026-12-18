@@ -8,7 +8,7 @@ Rules come from the concept (3.2-3.5, 4) and ТЗ ADV-003..ADV-005:
 """
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, UploadFile
@@ -16,7 +16,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from ..core import describe as describe_mod
-from ..core import geo, legal, media, photohash, repo
+from ..core import geo, legal, media, photohash, realty, repo
 from ..core.config import settings
 from ..core.models import (
     Account,
@@ -574,6 +574,60 @@ async def upload_video(listing_id: str, file: UploadFile = File(...), account: A
 @router.delete("/{listing_id}/video", response_model=Listing)
 def delete_video(listing_id: str, account: Account = Depends(current_account)):
     return detach_video(owned(listing_id, account), account.id)
+
+
+# ---------- real estate: mortgage, daily rental calendar (core/realty.py) ----------
+
+class Calendar(BaseModel):
+    daily: bool
+    price: Decimal
+    busy: list[date] = Field(default_factory=list)
+    max_nights: int = realty.MAX_NIGHTS
+    beds: int = 0
+
+
+class BusyIn(BaseModel):
+    days: list[date] = Field(default_factory=list, max_length=realty.CALENDAR_DAYS)
+
+
+def _calendar(x: Listing) -> Calendar:
+    from .chat import realty_beds
+    return Calendar(daily=realty.is_daily(x), price=x.price, busy=realty.busy_days(x.id) if realty.is_daily(x) else [],
+                    beds=realty_beds(x))
+
+
+@router.get("/realty/mortgage")
+def mortgage(price: Decimal = Query(..., gt=0, le=Decimal("1e12")), down: Decimal = Query(Decimal(0), ge=0),
+             rate: Decimal = Query(..., ge=0, le=60), years: int = Query(..., ge=1, le=35)):
+    """Monthly payment (annuity), overpayment and the income a bank will likely ask for; presets for the form."""
+    try:
+        return {**realty.payment(price, down, rate, years), "presets": realty.MORTGAGE_PRESETS}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
+@router.get("/realty/presets")
+def mortgage_presets():
+    return realty.MORTGAGE_PRESETS
+
+
+@router.get("/{listing_id}/calendar", response_model=Calendar)
+def calendar(listing_id: str):
+    """Daily rental: nights taken from today on (a year ahead); anyone can see them, no names."""
+    x = repo.listing_by_id(listing_id)
+    if x is None:
+        raise HTTPException(404, "Listing not found")
+    return _calendar(x)
+
+
+@router.put("/{listing_id}/calendar", response_model=Calendar)
+def set_calendar(listing_id: str, body: BusyIn, account: Account = Depends(current_account)):
+    """The owner marks taken nights; the list replaces what was marked from today on."""
+    x = owned(listing_id, account)
+    if not realty.is_daily(x):
+        raise HTTPException(409, "Календарь есть только у посуточной аренды")
+    realty.set_busy(x.id, body.days)
+    return _calendar(x)
 
 
 # ---------- «Описание по фото» ----------

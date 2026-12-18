@@ -125,3 +125,11 @@
 {"type": "relation", "from": "Решение: лента «Для вас» без оплаты", "to": "Sauda", "relationType": "applies_to"}
 {"type": "relation", "from": "Решение: видео и водяной знак", "to": "Sauda", "relationType": "applies_to"}
 {"type": "relation", "from": "Проблема: однотонные картинки совпадают по dHash", "to": "Sauda", "relationType": "applies_to"}
+{"type": "entity", "name": "Решение: недвижимость и авто глубже", "entityType": "decision", "observations": ["ADR-0013: Тип сделки (Продажа/Аренда помесячно/Посуточно), без поля = продажа", "Ипотека: аннуитет, пресеты 7-20-25, Наурыз, рыночная (core/realty.py)", "Посуточно: rental_busy, хозяин отмечает ночи, гость шлёт запрос в чат, без оплаты", "Модели по марке: taxonomy.CAR_MODELS, /search/filters отдаёт depends_on и suggest"]}
+{"type": "entity", "name": "Проблема: % в строке перевода Jinja", "entityType": "problem", "observations": ["newstyle gettext форматирует строку через %, одиночный % даёт ValueError incomplete format. Решение: % вне _()"]}
+{"type": "entity", "name": "Проблема: цены аренды сравнивались с продажей", "entityType": "problem", "observations": ["BOT-007 и модерация брали медиану категории; посуточная аренда выглядела слишком дешёвой. Решение: сравнивать только тот же realty.deal"]}
+{"type": "entity", "name": "Проблема: одинаковый id миграции в PR 12 и PR 13", "entityType": "problem", "observations": ["c9d0e1f2a3b4 есть и в listing_video, и в orders. При слиянии переименовать одну; repo.migrate() поднимает до heads"]}
+{"type": "relation", "from": "Решение: недвижимость и авто глубже", "to": "Sauda", "relationType": "applies_to"}
+{"type": "relation", "from": "Проблема: % в строке перевода Jinja", "to": "Sauda", "relationType": "applies_to"}
+{"type": "relation", "from": "Проблема: цены аренды сравнивались с продажей", "to": "Sauda", "relationType": "applies_to"}
+{"type": "relation", "from": "Проблема: одинаковый id миграции в PR 12 и PR 13", "to": "Sauda", "relationType": "applies_to"}
