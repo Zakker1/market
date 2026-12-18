@@ -25,7 +25,7 @@ def _listing_status(token: str, lid: str) -> str:
 def _last_code(phone: str) -> str:
     for args in reversed(channels.sms.sent):
         if args[0] == phone and "код получения" in args[1]:
-            return re.search(r"(\d{6})", args[1]).group(1)
+            return re.search(r"»: (\d{6})", args[1]).group(1)
     raise AssertionError("no code sent")
 
 
@@ -136,7 +136,7 @@ def test_dispute_holds_the_money():
     client.post(f"{API}/orders/{order['id']}/ship", json={}, headers=_h(seller))
     out = client.post(f"{API}/orders/{order['id']}/dispute", json={"text": "Пришёл не тот товар"},
                       headers=_h(buyer)).json()
-    assert out["status"] == "disputed" and out["actions"] == []
+    assert out["status"] == "disputed" and out["actions"] == ["withdraw"]
 
 
 def test_web_pages_buy_qr_and_order():

@@ -944,6 +944,32 @@
         "title": "Decision",
         "type": "object"
       },
+      "DecisionIn": {
+        "properties": {
+          "decision": {
+            "pattern": "^(refund|release|partial)$",
+            "title": "Decision",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Note",
+            "type": "string"
+          },
+          "refund_amount": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Refund Amount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "DecisionIn",
+        "type": "object"
+      },
       "DeviceIn": {
         "properties": {
           "platform": {
@@ -976,8 +1002,14 @@
       },
       "DisputeIn": {
         "properties": {
+          "reason": {
+            "default": "other",
+            "pattern": "^(not_received|not_as_described|damaged|incomplete|other)$",
+            "title": "Reason",
+            "type": "string"
+          },
           "text": {
-            "maxLength": 300,
+            "maxLength": 1000,
             "minLength": 3,
             "title": "Text",
             "type": "string"
@@ -987,6 +1019,134 @@
           "text"
         ],
         "title": "DisputeIn",
+        "type": "object"
+      },
+      "DisputeOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "integer"
+          },
+          "buyer_id": {
+            "title": "Buyer Id",
+            "type": "string"
+          },
+          "can_decide": {
+            "default": false,
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "can_withdraw": {
+            "default": false,
+            "title": "Can Withdraw",
+            "type": "boolean"
+          },
+          "can_write": {
+            "default": false,
+            "title": "Can Write",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decision": {
+            "default": "",
+            "title": "Decision",
+            "type": "string"
+          },
+          "decision_name": {
+            "default": "",
+            "title": "Decision Name",
+            "type": "string"
+          },
+          "decision_note": {
+            "default": "",
+            "title": "Decision Note",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "order_id": {
+            "title": "Order Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "reason_name": {
+            "title": "Reason Name",
+            "type": "string"
+          },
+          "refund_amount": {
+            "default": 0,
+            "title": "Refund Amount",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "seller_id": {
+            "title": "Seller Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "status_name": {
+            "title": "Status Name",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order_id",
+          "title",
+          "amount",
+          "reason",
+          "reason_name",
+          "text",
+          "status",
+          "status_name",
+          "created_at",
+          "role",
+          "buyer_id",
+          "seller_id"
+        ],
+        "title": "DisputeOut",
         "type": "object"
       },
       "EditIn": {
@@ -1002,6 +1162,23 @@
           "text"
         ],
         "title": "EditIn",
+        "type": "object"
+      },
+      "EgovStubIn": {
+        "properties": {
+          "iin": {
+            "default": "",
+            "maxLength": 20,
+            "title": "Iin",
+            "type": "string"
+          },
+          "ok": {
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "title": "EgovStubIn",
         "type": "object"
       },
       "EmailConfirm": {
@@ -2016,6 +2193,30 @@
         "title": "MessageIn",
         "type": "object"
       },
+      "MessageOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "text",
+          "at"
+        ],
+        "title": "MessageOut",
+        "type": "object"
+      },
       "ModerationCase": {
         "description": "A moderation case: an automatic check that needs a person, a user report or an appeal.",
         "properties": {
@@ -2265,6 +2466,11 @@
             "title": "Buyer Phone",
             "type": "string"
           },
+          "can_review": {
+            "default": false,
+            "title": "Can Review",
+            "type": "boolean"
+          },
           "checkout_url": {
             "default": "",
             "title": "Checkout Url",
@@ -2286,6 +2492,17 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "dispute_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispute Id"
           },
           "id": {
             "title": "Id",
@@ -2330,6 +2547,17 @@
               }
             ],
             "title": "Payment Id"
+          },
+          "review_rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Rating"
           },
           "role": {
             "title": "Role",
@@ -2383,6 +2611,27 @@
           "created_at"
         ],
         "title": "OrderOut",
+        "type": "object"
+      },
+      "OrderReviewIn": {
+        "properties": {
+          "rating": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Rating",
+            "type": "integer"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rating"
+        ],
+        "title": "OrderReviewIn",
         "type": "object"
       },
       "ParseIn": {
@@ -2828,6 +3077,11 @@
             },
             "title": "Sold",
             "type": "array"
+          },
+          "verified_seller": {
+            "default": false,
+            "title": "Verified Seller",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3024,6 +3278,11 @@
           "author_name": {
             "title": "Author Name",
             "type": "string"
+          },
+          "by_code": {
+            "default": true,
+            "title": "By Code",
+            "type": "boolean"
           },
           "created_at": {
             "format": "date-time",
@@ -3701,6 +3960,21 @@
           "answer"
         ],
         "title": "TestAnswerIn",
+        "type": "object"
+      },
+      "TextIn": {
+        "properties": {
+          "text": {
+            "maxLength": 1000,
+            "minLength": 2,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TextIn",
         "type": "object"
       },
       "Thread": {
@@ -4693,6 +4967,125 @@
         "summary": "Put Attributes",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/disputes": {
+      "get": {
+        "operationId": "api_queue_api_v1_admin_disputes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "all",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "All",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DisputeOut"
+                  },
+                  "title": "Response Api Queue Api V1 Admin Disputes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Queue",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/api/v1/admin/disputes/{order_id}/decision": {
+      "post": {
+        "operationId": "api_decide_api_v1_admin_disputes__order_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Decide",
+        "tags": [
+          "disputes"
         ]
       }
     },
@@ -6848,6 +7241,69 @@
         ]
       }
     },
+    "/api/v1/identity/{check_id}/egov-stub": {
+      "post": {
+        "description": "Development only: the app's stand-in for eGov Mobile, like the test cashier for payments.",
+        "operationId": "post_egov_stub_api_v1_identity__check_id__egov_stub_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EgovStubIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Egov Stub",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
     "/api/v1/listings": {
       "post": {
         "operationId": "post_listing_api_v1_listings_post",
@@ -8917,6 +9373,56 @@
       }
     },
     "/api/v1/orders/{order_id}/dispute": {
+      "get": {
+        "operationId": "api_get_api_v1_orders__order_id__dispute_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Get",
+        "tags": [
+          "disputes"
+        ]
+      },
       "post": {
         "operationId": "api_dispute_api_v1_orders__order_id__dispute_post",
         "parameters": [
@@ -8975,6 +9481,120 @@
         "summary": "Api Dispute",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/dispute/messages": {
+      "post": {
+        "operationId": "api_write_api_v1_orders__order_id__dispute_messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Write",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/dispute/withdraw": {
+      "post": {
+        "operationId": "api_withdraw_api_v1_orders__order_id__dispute_withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Withdraw",
+        "tags": [
+          "disputes"
         ]
       }
     },
@@ -9139,6 +9759,69 @@
           }
         },
         "summary": "Api Resend",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/review": {
+      "put": {
+        "description": "A review of the seller: only after the buyer entered the receipt code for this order.",
+        "operationId": "api_review_api_v1_orders__order_id__review_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Review",
         "tags": [
           "orders"
         ]

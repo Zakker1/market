@@ -27,6 +27,11 @@ class SellerScreen extends StatelessWidget {
                 '${p.since != null ? ' · с ${p.since!.year}' : ''}', style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
+              if (p.verifiedSeller)
+                Chip(
+                  avatar: Icon(LucideIcons.shieldCheck, size: 18, color: AppColors.green),
+                  label: Text(tr('Проверенный продавец')),
+                ),
               if (p.level != null) Chip(avatar: const Icon(LucideIcons.badgeCheck, size: 18), label: Text(p.level!)),
               if (p.sales != null) Chip(label: Text('${tr('Продаж:')} ${p.sales}')),
               Chip(
@@ -52,7 +57,8 @@ class SellerScreen extends StatelessWidget {
                   contentPadding: EdgeInsets.zero,
                   title: Text('${'★' * r.rating}${'☆' * (5 - r.rating)}  ${r.author}',
                       style: TextStyle(color: AppColors.amber)),
-                  subtitle: Text(r.text + (r.reply.isEmpty ? '' : '\n${tr('Ответ продавца:')} ${r.reply}')),
+                  subtitle: Text('${r.text}${r.text.isEmpty ? '' : '\n'}✓ ${tr('получено по коду')}'
+                      '${r.reply.isEmpty ? '' : '\n${tr('Ответ продавца:')} ${r.reply}'}'),
                 ),
             ],
           ]);

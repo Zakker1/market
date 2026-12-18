@@ -1,8 +1,10 @@
 """Public seller profile, levels, confirmed deals, reviews and listing statistics (concept 6, ТЗ PROF, USER-003).
 
 - Level depends only on the number of listings marked sold, never on ratings or complaints.
-- A buyer confirms a purchase from the dialog about the listing; that confirmation gives one review.
-  The seller cannot confirm for the buyer, and the buyer must have written about the listing first.
+- A review is allowed only after a safe-deal order the buyer closed with the receipt code (DealRow.by_code).
+  A purchase confirmed from the chat still counts as a confirmed sale, but gives no review: anyone can say
+  «I bought it», only the code proves the item reached the buyer.
+- «Проверенный продавец»: phone confirmed by SMS and identity confirmed through eGov. Free, never sold.
 - The average rating and the reviews are published once the seller has three ratings.
 - The seller may post one editable reply to a negative review (rating up to 3: the documents leave the
   criterion open, this is the working choice).
@@ -58,6 +60,7 @@ class ReviewOut(BaseModel):
     created_at: datetime
     reply: str = ""
     replied_at: datetime | None = None
+    by_code: bool = True  # every published review comes from an order closed with the receipt code
 
 
 class PublicProfile(BaseModel):
@@ -67,6 +70,7 @@ class PublicProfile(BaseModel):
     seller_type: str
     business_verified: bool = False  # ID-003: a staff member checked the documents
     identity_verified: bool = False  # ID-001: only the fact, never the data
+    verified_seller: bool = False  # «Проверенный продавец»: phone by SMS + identity via eGov; free
     since: datetime | None = None  # hidden by the person's choice
     level: str | None = None
     sales: int | None = None       # hidden by the person's choice
@@ -132,7 +136,7 @@ def _reviews(s, seller_id: str) -> list[ReviewOut]:
                      .join(DealRow, DealRow.id == ReviewRow.deal_id)
                      .join(AccountRow, AccountRow.id == ReviewRow.author_id)
                      .join(ListingRow, ListingRow.id == DealRow.listing_id, isouter=True)
-                     .where(ReviewRow.seller_id == seller_id, ReviewRow.hidden.is_(False))
+                     .where(ReviewRow.seller_id == seller_id, ReviewRow.hidden.is_(False), DealRow.by_code.is_(True))
                      .order_by(ReviewRow.created_at.desc()).limit(100)).all()
     return [ReviewOut(id=r.id, rating=r.rating, text=r.text, author_name=(name or "Покупатель")[:1] + "…",
                       listing_title=title or "", created_at=r.created_at, reply=r.reply, replied_at=r.replied_at)
@@ -147,9 +151,11 @@ def profile(account_id: str) -> PublicProfile:
     with SessionLocal() as s:
         reviews = _reviews(s, acc.id)
     listings = [x for x in repo.listings_of(acc.id)]
+    identity_ok = identity.verified_at(acc.id) is not None
     out = PublicProfile(
         id=acc.id, name=acc.name or "Пользователь", city=acc.city, seller_type=acc.seller_type.value,
-        business_verified=acc.business_verified, identity_verified=identity.verified_at(acc.id) is not None,
+        business_verified=acc.business_verified, identity_verified=identity_ok,
+        verified_seller=identity_ok and bool(acc.phone),
         since=None if acc.hide_since else acc.created_at, level=level_for(sold_count),
         sales=None if acc.hide_sales else sold_count, confirmed_sales=confirmed, ratings_count=len(reviews),
         active=[x for x in listings if x.status in (ListingStatus.active, ListingStatus.reserved)][:40],
@@ -189,10 +195,16 @@ def confirm_purchase(listing_id: str, buyer: Account) -> int:
     return deal_id
 
 
+def verified_seller(account_id: str) -> bool:
+    acc = repo.account_by_id(account_id)
+    return bool(acc and acc.phone and identity.verified_at(account_id))
+
+
 def deal_for(listing_id: str, buyer_id: str) -> tuple[int | None, bool]:
-    """The buyer's deal on this listing and whether it already has a review."""
+    """The buyer's code-confirmed deal on this listing (the right to a review) and whether it has a review."""
     with SessionLocal() as s:
-        deal = s.scalar(select(DealRow).where(DealRow.listing_id == listing_id, DealRow.buyer_id == buyer_id))
+        deal = s.scalar(select(DealRow).where(DealRow.listing_id == listing_id, DealRow.buyer_id == buyer_id,
+                                              DealRow.by_code.is_(True)))
         if deal is None:
             return None, False
         has = s.scalar(select(ReviewRow.id).where(ReviewRow.deal_id == deal.id)) is not None
@@ -207,8 +219,8 @@ class ReviewIn(BaseModel):
 def write_review(listing_id: str, author: Account, body: ReviewIn) -> int:
     with SessionLocal.begin() as s:
         deal = s.scalar(select(DealRow).where(DealRow.listing_id == listing_id, DealRow.buyer_id == author.id))
-        if deal is None:
-            raise HTTPException(403, "Отзыв можно оставить после подтверждённой покупки")
+        if deal is None or not deal.by_code:
+            raise HTTPException(403, "Отзыв можно оставить после покупки через Sauda, когда вы ввели код получения")
         row = s.scalar(select(ReviewRow).where(ReviewRow.deal_id == deal.id))
         if row is None:
             row = ReviewRow(deal_id=deal.id, seller_id=deal.seller_id, author_id=author.id, rating=body.rating,

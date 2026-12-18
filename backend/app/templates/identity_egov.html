@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon with context %}
+{% block title %}{{ _("Подтверждение через eGov") }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="wrap wrap--narrow">
+  <section class="panel form egov">
+    <h1>{{ icon("shield") }} {{ _("Подтверждение через eGov Mobile") }}</h1>
+    <p class="notice small">{{ _("Тестовая страница, есть только в разработке. После договора с eGov здесь будет QR для приложения eGov Mobile, а ИИН придёт из подписанного сертификата.") }}</p>
+    <div class="egov__qr" aria-hidden="true">{{ qr|safe }}</div>
+    <p class="muted small">{{ _("Мы сохраним только дату и результат проверки. ИИН, ФИО и адрес не храним и не показываем.") }}</p>
+    <form method="post" action="/identity/egov/{{ check.id }}" class="form">
+      <label class="field"><span>{{ _("ИИН (тест: так его вернёт eGov)") }}</span><input name="iin" inputmode="numeric" pattern="[0-9]{12}" maxlength="12" autocomplete="off" required></label>
+      <button class="btn btn--accent btn--block" name="ok" value="1">{{ icon("check") }} {{ _("Подписать в eGov Mobile") }}</button>
+      <button class="btn btn--ghost-dark btn--block" name="ok" value="0" formnovalidate>{{ _("Отказаться") }}</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

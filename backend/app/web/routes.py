@@ -449,8 +449,7 @@ def listing_page(request: Request, listing_id: str):
         if translate.configured() else None
     seller = rep.profile(listing.owner_id) if listing.owner_id else None
     deal_id, reviewed = rep.deal_for(listing.id, user.id) if user and not is_owner else (None, False)
-    can_confirm = bool(user and not is_owner and not deal_id and listing.status.value in ("reserved", "sold")
-                       and ch.has_dialog(listing.id, user.id))
+    can_confirm = False  # a chat confirmation no longer gives a review: only the receipt code does
     return render(request, "listing.html", listing=listing, similar=similar, is_owner=is_owner, price_note=price_note, market=market,
                   translate_to=translate_to,
                   history=repo.events_of(listing.id)[-12:][::-1] if is_owner else [],
@@ -518,8 +517,34 @@ def moderation_page(request: Request):
     if not can(user, Perm.moderate):
         raise HTTPException(404)
     items = [(c, repo.listing_by_id(c.listing_id)) for c in repo.cases(status="open")]
+    from ..modules import disputes
+
     return render(request, "moderation.html", items=[(c, x) for c, x in items if x], kinds=CASE_KINDS,
-                  appeals=trust.appeals(), business=trust.business_requests())
+                  appeals=trust.appeals(), business=trust.business_requests(), disputes=disputes.queue(user))
+
+
+@router.post("/moderation/dispute/{order_id}")
+def dispute_resolve(request: Request, order_id: str, decision: str = Form(...), refund_amount: int = Form(0),
+                    note: str = Form(""), text: str = Form("")):
+    """A moderator writes in a dispute or decides it: refund, release or partial."""
+    from ..modules import disputes
+
+    user = user_of(request)
+    if not can(user, Perm.moderate):
+        raise HTTPException(404)
+    try:
+        if decision == "message":
+            disputes.write(user, order_id, text)
+        elif decision in ("refund", "release", "partial"):
+            disputes.decide(user, order_id, disputes.DecisionIn(decision=decision, refund_amount=max(refund_amount, 0),
+                                                                note=note[:1000]))
+        else:
+            raise HTTPException(404)
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise
+        return RedirectResponse(f"/moderation?err={quote(str(exc.detail))}#disputes", status_code=303)
+    return RedirectResponse("/moderation?done=1#disputes", status_code=303)
 
 
 @router.post("/moderation/{kind}/{item_id}")
@@ -1631,6 +1656,37 @@ def identity_test_submit(request: Request, check_id: str, ok: str = Form("0")):
     return RedirectResponse("/profile#identity", status_code=303)
 
 
+@router.get("/identity/egov/{check_id}", response_class=HTMLResponse)
+def identity_egov_page(request: Request, check_id: str):
+    """Development stand-in for eGov Mobile: the real provider shows its own QR and returns the signed IIN."""
+    from ..core import egov
+    from ..modules import identity
+    from ..modules.orders import qr_svg
+
+    user = _need_user(request, "/profile")
+    if isinstance(user, RedirectResponse):
+        return user
+    mine = {c.id: c for c in identity.checks(user.id)}
+    if not isinstance(egov.provider(), egov.StubProvider) or check_id not in mine or mine[check_id].method != "egov":
+        raise HTTPException(404)
+    return render(request, "identity_egov.html", check=mine[check_id],
+                  qr=qr_svg(f"{settings.public_url.rstrip('/')}/identity/egov/{check_id}"))
+
+
+@router.post("/identity/egov/{check_id}")
+def identity_egov_submit(request: Request, check_id: str, iin: str = Form(""), ok: str = Form("0")):
+    from ..core import egov
+    from ..modules import identity
+
+    user = _need_user(request, "/profile")
+    if isinstance(user, RedirectResponse):
+        return user
+    if not isinstance(egov.provider(), egov.StubProvider) or check_id not in {c.id for c in identity.checks(user.id)}:
+        raise HTTPException(404)
+    identity.egov_result(check_id, iin[:20], ok == "1", "provider:egov-stub")
+    return RedirectResponse("/profile#identity", status_code=303)
+
+
 @router.get("/pay/test/{payment_id}", response_class=HTMLResponse)
 def test_checkout(request: Request, payment_id: str):
     """Development stand-in for a provider's payment page."""
@@ -1754,13 +1810,17 @@ def order_page(request: Request, order_id: str):
     user = _need_user(request, f"/order/{order_id}")
     if isinstance(user, RedirectResponse):
         return user
+    from ..modules import disputes
+
     order = ords.get(order_id, user)
-    return render(request, "order.html", order=order, listing=repo.listing_by_id(order.listing_id))
+    dispute = disputes.get(order_id, user) if order.dispute_id else None
+    return render(request, "order.html", order=order, listing=repo.listing_by_id(order.listing_id), dispute=dispute,
+                  reasons=disputes.REASONS, seller_verified=rep.verified_seller(order.seller_id))
 
 
 @router.post("/order/{order_id}/{action}")
 def order_action(request: Request, order_id: str, action: str, code: str = Form(""), tracking: str = Form(""),
-                 text: str = Form("")):
+                 text: str = Form(""), reason: str = Form("other"), rating: int = Form(0)):
     user = _need_user(request, f"/order/{order_id}")
     if isinstance(user, RedirectResponse):
         return user
@@ -1780,7 +1840,20 @@ def order_action(request: Request, order_id: str, action: str, code: str = Form(
         elif action == "dispute":
             if len(text.strip()) < 3:
                 raise HTTPException(422, "Опишите проблему в паре слов")
-            ords.dispute(user, order_id, text)
+            ords.dispute(user, order_id, text, reason)
+        elif action == "dispute-message":
+            from ..modules import disputes
+
+            disputes.write(user, order_id, text)
+            return RedirectResponse(f"{here}#dispute", status_code=303)
+        elif action == "withdraw":
+            from ..modules import disputes
+
+            disputes.withdraw(user, order_id)
+        elif action == "review":
+            if not 1 <= rating <= 5:
+                raise HTTPException(422, "Поставьте оценку от 1 до 5")
+            ords.api_review(order_id, ords.OrderReviewIn(rating=rating, text=text[:1000]), user)
         else:
             raise HTTPException(404)
     except HTTPException as exc:

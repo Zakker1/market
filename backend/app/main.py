@@ -22,6 +22,7 @@ from .modules import (
     catalog,
     chat,
     compare,
+    disputes,
     favorites,
     feedback,
     identity,
@@ -91,7 +92,7 @@ if settings.environment == "development":
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 for module in (auth, profile, catalog, listings, search, bot, moderation, admin, chat, notifications, favorites, payments,
-               reputation, tasks, compare, feedback, account, trust, shops, identity, orders):
+               reputation, tasks, compare, feedback, account, trust, shops, identity, orders, disputes):
     app.include_router(module.router, prefix=settings.api_prefix)
 
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")

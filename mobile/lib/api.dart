@@ -330,8 +330,13 @@ class Order {
         paidAt = _date(j['paid_at']),
         shippedAt = _date(j['shipped_at']),
         completedAt = _date(j['completed_at']),
-        actions = [for (final a in (j['actions'] as List? ?? [])) a as String];
+        actions = [for (final a in (j['actions'] as List? ?? [])) a as String],
+        canReview = j['can_review'] ?? false,
+        reviewRating = j['review_rating'],
+        disputeId = j['dispute_id'];
   final String id, listingId, title, method, mode, status, statusName, role, buyerPhone, tracking, note;
+  final bool canReview; // the buyer closed the order with the receipt code
+  final int? reviewRating, disputeId;
   final String? paymentId;
   final int amount;
   final DateTime createdAt;
@@ -339,6 +344,45 @@ class Order {
   final List<String> actions;
   bool get remote => mode == 'remote';
   bool get isSeller => role == 'seller';
+}
+
+class DisputeMessage {
+  DisputeMessage.fromJson(Map<String, dynamic> j)
+      : role = j['role'],
+        text = j['text'] ?? '',
+        at = DateTime.parse(j['at']);
+  final String role, text; // role: buyer | seller | moderator
+  final DateTime at;
+}
+
+/// «Проблема с заказом»: the money stays frozen until a moderator decides.
+class Dispute {
+  Dispute.fromJson(Map<String, dynamic> j)
+      : reasonName = j['reason_name'] ?? '',
+        status = j['status'],
+        statusName = j['status_name'] ?? '',
+        decision = j['decision'] ?? '',
+        decisionName = j['decision_name'] ?? '',
+        decisionNote = j['decision_note'] ?? '',
+        refundAmount = j['refund_amount'] ?? 0,
+        role = j['role'] ?? 'buyer',
+        canWrite = j['can_write'] ?? false,
+        canWithdraw = j['can_withdraw'] ?? false,
+        messages = [for (final m in (j['messages'] as List? ?? [])) DisputeMessage.fromJson(m)];
+  final String reasonName, status, statusName, decision, decisionName, decisionNote, role;
+  final int refundAmount;
+  final bool canWrite, canWithdraw;
+  final List<DisputeMessage> messages;
+  bool get live => status == 'open' || status == 'answered';
+}
+
+class IdentityCheck {
+  IdentityCheck.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        method = j['method'],
+        status = j['status'],
+        note = j['note'] ?? '';
+  final String id, method, status, note;
 }
 
 class SellerReview {
@@ -358,6 +402,7 @@ class SellerProfile {
       : name = j['name'],
         city = j['city'],
         business = j['seller_type'] == 'business',
+        verifiedSeller = j['verified_seller'] ?? false,
         since = _date(j['since']),
         level = j['level'],
         sales = j['sales'],
@@ -372,6 +417,7 @@ class SellerProfile {
   final String? replyTime;
   final String? seen; // «Был в сети сегодня»: the day only // «Обычно отвечает в течение часа»; null while there are fewer than three dialogs
   final bool business;
+  final bool verifiedSeller; // «Проверенный продавец»: phone by SMS + identity via eGov, free
   final DateTime? since;
   final String? level;
   final int? sales;
@@ -690,6 +736,27 @@ class Api {
   Future<SellerProfile> seller(String id) async => SellerProfile.fromJson(await _send('GET', '/users/$id'));
 
   Future<void> confirmDeal(String listingId) async => _send('POST', '/listings/$listingId/deal');
+
+  Future<Order> orderReview(String orderId, int rating, String text) async =>
+      Order.fromJson(await _send('PUT', '/orders/$orderId/review', body: {'rating': rating, 'text': text}));
+
+  Future<Dispute> dispute(String orderId) async => Dispute.fromJson(await _send('GET', '/orders/$orderId/dispute'));
+
+  Future<Dispute> disputeMessage(String orderId, String text) async =>
+      Dispute.fromJson(await _send('POST', '/orders/$orderId/dispute/messages', body: {'text': text}));
+
+  Future<Dispute> disputeWithdraw(String orderId) async =>
+      Dispute.fromJson(await _send('POST', '/orders/$orderId/dispute/withdraw', body: {}));
+
+  Future<List<IdentityCheck>> identityChecks() async =>
+      [for (final j in await _send('GET', '/identity')) IdentityCheck.fromJson(j)];
+
+  Future<IdentityCheck> startIdentity(String method) async =>
+      IdentityCheck.fromJson(await _send('POST', '/identity', body: {'method': method}));
+
+  /// Development stand-in for eGov Mobile (the real one returns the IIN from a signed certificate).
+  Future<IdentityCheck> egovStub(String checkId, String iin, bool ok) async =>
+      IdentityCheck.fromJson(await _send('POST', '/identity/$checkId/egov-stub', body: {'iin': iin, 'ok': ok}));
 
   Future<void> review(String listingId, int rating, String text) async =>
       _send('PUT', '/listings/$listingId/review', body: {'rating': rating, 'text': text});
