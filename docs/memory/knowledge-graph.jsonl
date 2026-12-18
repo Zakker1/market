@@ -119,3 +119,9 @@
 {"type": "entity", "name": "Проблема: высокий TBT главной в headless Playwright", "entityType": "problem", "observations": ["Headless Chromium рисует WebGL программно (SwiftShader), TBT ~1.7 с завышен", "3D уже в лёгком режиме на телефоне; в облаке executable_path=/opt/pw-browsers/chromium"]}
 {"type": "relation", "from": "Решение: зоны нажатия 44 px на телефоне", "to": "Sauda", "relationType": "applies_to"}
 {"type": "relation", "from": "Проблема: высокий TBT главной в headless Playwright", "to": "Sauda", "relationType": "applies_to"}
+{"type": "entity", "name": "Решение: лента «Для вас» без оплаты", "entityType": "decision", "observations": ["18.12.2026: modules/feed.py, только просмотры и избранное человека (гость: id с устройства), порядок по свежести, причина у карточки, ADR-0012"]}
+{"type": "entity", "name": "Решение: видео и водяной знак", "entityType": "decision", "observations": ["18.12.2026: видео до 60 с, ffmpeg -> H.264 MP4 без метаданных с водяным знаком; без ffmpeg затираются ©xyz/loci; фото: знак Sauda на полном размере, миниатюры чистые"]}
+{"type": "entity", "name": "Проблема: однотонные картинки совпадают по dHash", "entityType": "problem", "observations": ["Тест describe-photo падал в общем прогоне: однотонные PNG из других тестов имеют тот же dHash. Решение: картинка с узором"]}
+{"type": "relation", "from": "Решение: лента «Для вас» без оплаты", "to": "Sauda", "relationType": "applies_to"}
+{"type": "relation", "from": "Решение: видео и водяной знак", "to": "Sauda", "relationType": "applies_to"}
+{"type": "relation", "from": "Проблема: однотонные картинки совпадают по dHash", "to": "Sauda", "relationType": "applies_to"}

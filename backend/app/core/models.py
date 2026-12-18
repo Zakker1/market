@@ -98,6 +98,7 @@ class Listing(BaseModel):
     attributes: dict[str, str] = Field(default_factory=dict)
     hue: int = 210  # colour of the placeholder picture when there are no photos
     photos: list[Photo] = Field(default_factory=list)
+    video_url: str | None = None  # one short clip (MP4 or WebM), shown after the photos
     items: list[ListingItem] = Field(default_factory=list)  # ADV-008: positions of a multi-listing
     created_at: datetime
     price_history: list[PricePoint] = Field(default_factory=list)

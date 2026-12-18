@@ -1,5 +1,6 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
 
 import '../i18n.dart';
 import '../api.dart';
@@ -10,8 +11,28 @@ import 'compare_screen.dart';
 import 'favorites_screen.dart';
 import 'seller_screen.dart';
 
-class ListingScreen extends StatelessWidget {
+class ListingScreen extends StatefulWidget {
   const ListingScreen({super.key, required this.listing});
+  final Listing listing;
+
+  @override
+  State<ListingScreen> createState() => _ListingScreenState();
+}
+
+class _ListingScreenState extends State<ListingScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // «Для вас» learns only from what the person opens: the server history when signed in, the phone otherwise
+    Api.instance.opened(widget.listing.id);
+  }
+
+  @override
+  Widget build(BuildContext context) => _ListingView(listing: widget.listing);
+}
+
+class _ListingView extends StatelessWidget {
+  const _ListingView({required this.listing});
   final Listing listing;
 
   @override
@@ -76,6 +97,7 @@ class ListingScreen extends StatelessWidget {
                 child: Text(statusText, style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700, fontSize: 13)),
               ),
             ])),
+            if (x.videoUrl != null) _card(_VideoBox(url: x.videoUrl!, poster: x.photos.firstOrNull?.url)),
             InkWell(
               borderRadius: BorderRadius.circular(12),
               onTap: x.ownerId == null
@@ -353,4 +375,95 @@ Future<void> showReportSheet(BuildContext context, Listing x) async {
     ),
   );
   text.dispose();
+}
+
+
+/// The seller's clip: nothing is downloaded until the person taps play (mobile data).
+class _VideoBox extends StatefulWidget {
+  const _VideoBox({required this.url, this.poster});
+  final String url;
+  final String? poster;
+
+  @override
+  State<_VideoBox> createState() => _VideoBoxState();
+}
+
+class _VideoBoxState extends State<_VideoBox> {
+  VideoPlayerController? _c;
+  bool _failed = false;
+
+  Future<void> _start() async {
+    final c = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    setState(() => _c = c);
+    try {
+      await c.initialize();
+      await c.play();
+      c.addListener(() {
+        if (mounted) setState(() {});
+      });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _c?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _c;
+    final ready = c != null && c.value.isInitialized;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(LucideIcons.play, size: 18, color: AppColors.accent),
+        const SizedBox(width: 6),
+        Text(tr('Видео от продавца'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      ]),
+      const SizedBox(height: 10),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: _failed
+            ? Padding(padding: const EdgeInsets.all(16), child: Text(tr('Видео не открылось. Попробуйте позже.')))
+            : ready
+                ? GestureDetector(
+                    onTap: () => setState(() => c.value.isPlaying ? c.pause() : c.play()),
+                    child: AspectRatio(
+                      aspectRatio: c.value.aspectRatio,
+                      child: Stack(alignment: Alignment.bottomCenter, children: [
+                        VideoPlayer(c),
+                        if (!c.value.isPlaying)
+                          const Center(child: Icon(LucideIcons.play, size: 56, color: Colors.white)),
+                        VideoProgressIndicator(c, allowScrubbing: true),
+                      ]),
+                    ),
+                  )
+                : Semantics(
+                    button: true,
+                    label: tr('Смотреть видео'),
+                    child: InkWell(
+                      onTap: c == null ? _start : null,
+                      child: AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: Stack(fit: StackFit.expand, children: [
+                          if (widget.poster != null)
+                            Image.network(widget.poster!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox())
+                          else
+                            Container(color: Colors.black),
+                          Container(color: Colors.black26),
+                          Center(
+                            child: c == null
+                                ? const Icon(LucideIcons.play, size: 64, color: Colors.white)
+                                : const CircularProgressIndicator(color: Colors.white),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  ),
+      ),
+    ]);
+  }
 }

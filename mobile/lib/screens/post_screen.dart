@@ -34,6 +34,9 @@ class _PostScreenState extends State<PostScreen> {
       : Api.instance.filterSpec(category: _category, city: _city);
   final _photos = <(String, Uint8List)>[];
   static const _maxPhotos = 10;
+  (String, Uint8List)? _video;
+  int _fill = 0; // bumps after «Заполнить по фото», so the fields show the new values
+  String? _draftNote;
   late final Future<(List<Category>, List<String>)> _refs =
       Future.wait([Api.instance.categories(), Api.instance.cities()]).then((r) => (r[0] as List<Category>, r[1] as List<String>));
 
@@ -58,6 +61,44 @@ class _PostScreenState extends State<PostScreen> {
       picked.add((f.name, await f.readAsBytes()));
     }
     if (mounted) setState(() => _photos.addAll(picked));
+  }
+
+  /// «Заполнить по фото»: a draft from the first photo; only empty fields are filled, the seller checks it all.
+  Future<void> _describe() async {
+    if (_photos.isEmpty) return;
+    setState(() {
+      _busy = true;
+      _draftNote = tr('Смотрим на фото…');
+    });
+    try {
+      final d = await Api.instance.describePhoto(_photos.first.$2, _photos.first.$1);
+      setState(() {
+        if (_title.text.trim().isEmpty) _title.text = d.title;
+        if (_desc.text.trim().isEmpty) _desc.text = d.description;
+        if (_category == null && d.category != null && Api.instance.categoryBySlug(d.category!) != null) {
+          _category = d.category;
+          _refreshSpec();
+        }
+        d.attributes.forEach((k, v) => _attrs.putIfAbsent(k, () => v));
+        _fill++;
+        _draftNote = [
+          d.source == 'ai' ? tr('Черновик составлен по фото автоматически.') : tr('Черновик по похожим объявлениям и цвету на фото.'),
+          if (d.priceHint != null) '${tr('Похожие продаются примерно за')} ${money(d.priceHint!)}.',
+          tr('Проверьте и поправьте: заполнены только пустые поля.'),
+        ].join(' ');
+      });
+    } catch (e) {
+      if (mounted) setState(() => _draftNote = e is ApiException ? e.message : tr('Не получилось. Заполните поля вручную.'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _pickVideo() async {
+    final f = await ImagePicker().pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 60));
+    if (f == null) return;
+    final bytes = await f.readAsBytes();
+    if (mounted) setState(() => _video = (f.name, bytes));
   }
 
   Future<void> _submit() async {
@@ -87,10 +128,20 @@ class _PostScreenState extends State<PostScreen> {
           failed++;
         }
       }
+      var videoFailed = false;
+      if (_video != null) {
+        try {
+          result = await Api.instance.uploadVideo(listing.id, _video!.$2, _video!.$1);
+        } on ApiException {
+          videoFailed = true;
+        }
+      }
       if (!mounted) return;
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(failed == 0 ? tr('Объявление опубликовано') : trf('Опубликовано, но {n} фото не подошли', {'n': failed}))));
+          content: Text(videoFailed
+              ? tr('Опубликовано, но видео не подошло: до минуты, MP4, MOV или WebM')
+              : failed == 0 ? tr('Объявление опубликовано') : trf('Опубликовано, но {n} фото не подошли', {'n': failed}))));
       openListing(context, result);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -139,6 +190,7 @@ class _PostScreenState extends State<PostScreen> {
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
+                key: ValueKey('cat-$_fill'),
                 initialValue: _category,
                 decoration: InputDecoration(labelText: tr('Категория')),
                 isExpanded: true,
@@ -191,8 +243,8 @@ class _PostScreenState extends State<PostScreen> {
                       const SizedBox(height: 12),
                       if (a.type == 'select')
                         DropdownButtonFormField<String?>(
-                          key: ValueKey('attr-$_category-${a.name}'),
-                          initialValue: _attrs[a.name],
+                          key: ValueKey('attr-$_category-${a.name}-$_fill'),
+                          initialValue: a.options.any((o) => o.value == _attrs[a.name]) ? _attrs[a.name] : null,
                           isExpanded: true,
                           decoration: InputDecoration(labelText: a.label),
                           items: [
@@ -203,7 +255,7 @@ class _PostScreenState extends State<PostScreen> {
                         )
                       else
                         TextFormField(
-                          key: ValueKey('attr-$_category-${a.name}'),
+                          key: ValueKey('attr-$_category-${a.name}-$_fill'),
                           initialValue: _attrs[a.name],
                           maxLength: 80,
                           keyboardType: a.type == 'range' ? TextInputType.number : TextInputType.text,
@@ -310,6 +362,31 @@ class _PostScreenState extends State<PostScreen> {
                     ],
                   ]),
                 ),
+              ),
+              if (_photos.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _describe,
+                  icon: const Icon(LucideIcons.sparkles),
+                  label: Text(tr('Заполнить по фото')),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(_draftNote ?? tr('Подскажем заголовок, категорию и описание по первому фото. Проверьте и поправьте перед публикацией.'),
+                      style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                ),
+              ],
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(LucideIcons.video, color: AppColors.accent),
+                title: Text(_video == null ? tr('Добавить видео') : _video!.$1, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(tr('Необязательно, до минуты: MP4, MOV или WebM')),
+                trailing: _video == null
+                    ? null
+                    : IconButton(tooltip: tr('Удалить видео'), icon: const Icon(LucideIcons.x),
+                        onPressed: () => setState(() => _video = null)),
+                onTap: _busy ? null : _pickVideo,
               ),
               const SizedBox(height: 20),
               FilledButton(

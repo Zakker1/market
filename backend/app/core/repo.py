@@ -184,11 +184,12 @@ def _to_model(r: ListingRow) -> Listing:
         photos=[Photo(id=p.id, url=media.storage.url(p.key), thumb_url=media.storage.url(p.thumb_key))
                 for p in r.photos],
         items=[ListingItem(id=i.id, title=i.title, price=i.price, status=i.status) for i in r.items],
+        video_url=media.storage.url(r.video_key) if r.video_key else None,
     )
 
 
 def _to_row(x: Listing) -> ListingRow:
-    data = x.model_dump(exclude={"price_history", "photos", "items"})
+    data = x.model_dump(exclude={"price_history", "photos", "items", "video_url"})
     data = {k: (v.value if hasattr(v, "value") else v) for k, v in data.items()}
     row = ListingRow(**data)
     row.items = [ListingItemRow(title=i.title, price=i.price, status=i.status.value, position=n)
@@ -367,6 +368,16 @@ def add_photo(listing_id: str, key: str, thumb_key: str, actor_id: str | None = 
         s.add(ListingEventRow(listing_id=listing_id, actor_id=actor_id, kind="photo_added", data={"key": key}))
         s.flush()
         return _to_model(r)
+
+
+def set_video(listing_id: str, key: str | None, actor_id: str | None = None) -> str | None:
+    """Put a new video key (None removes it); returns the old key, so the caller can delete the file."""
+    with SessionLocal.begin() as s:
+        r = s.get(ListingRow, listing_id)
+        old, r.video_key = r.video_key, key
+        s.add(ListingEventRow(listing_id=listing_id, actor_id=actor_id,
+                              kind="video_added" if key else "video_removed", data={}))
+        return old
 
 
 def set_items(listing_id: str, items: list, actor_id: str | None) -> Listing:

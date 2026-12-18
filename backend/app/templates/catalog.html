@@ -2,7 +2,8 @@
 {% from "partials/card.html" import icon, listing_card with context %}
 {% from "partials/forms.html" import category_options with context %}
 {% from "partials/category_art.html" import cat_art %}
-{% block title %}{{ current_category.name|t if current_category else _("Каталог") }} · {{ app_name }}{% endblock %}
+{% block title %}{{ seo_title }} · {{ app_name }}{% endblock %}
+{% block description %}{{ seo_description }}{% endblock %}
 {% macro attr_hidden() %}{% for name, vs in chosen.items() %}{% for v in vs %}<input type="hidden" name="attr" value="{{ name }}:{{ v }}">{% endfor %}{% endfor %}{% for name, (lo, hi) in ranges_in.items() %}<input type="hidden" name="range" value="{{ name }}:{{ lo }}-{{ hi }}">{% endfor %}{% endmacro %}
 {% block content %}
 <div class="pagehead">

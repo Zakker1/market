@@ -21,12 +21,23 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late Future<(List<Listing>, List<Listing>, List<Category>, List<Listing>)> _data = _load();
+  List<FeedItem> _forYou = const [];
+  List<Listing> _recent = const [];
 
   Future<(List<Listing>, List<Listing>, List<Category>, List<Listing>)> _load() async {
     final cats = await Api.instance.categories();
     final fresh = await Api.instance.search(direction: 'sale');
     final wants = await Api.instance.search(direction: 'buy');
     final swaps = await Api.instance.search(direction: 'exchange');
+    // «Для вас» from the person's own views and hearts; no history yet: the block is not shown
+    try {
+      final (items, recent, personal) = await Api.instance.forYou(limit: 8);
+      _forYou = personal ? items : const [];
+      _recent = recent;
+    } catch (_) {
+      _forYou = const [];
+      _recent = const [];
+    }
     // fresh listings only by freshness (no VIP or promotion), all the same size
     return (fresh.take(8).toList(), wants.take(3).toList(), cats, swaps.take(1).toList());
   }
@@ -48,6 +59,24 @@ class _HomeScreenState extends State<HomeScreen> {
               const SliverToBoxAdapter(child: SizedBox(height: 14)),
               SliverToBoxAdapter(child: _Categories(snap.data!.$3.where((c) => c.parent == null).toList())),
               // 18.12.2026: listings right after the categories, the explanation blocks below them
+              if (_forYou.isNotEmpty || _recent.isNotEmpty) ...[
+                _title(tr('Для вас')),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                    child: Text(tr('По вашим просмотрам и избранному. Платного продвижения нет.'),
+                        style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor)),
+                  ),
+                ),
+                if (_recent.isNotEmpty) ...[
+                  _sub(tr('Вы недавно смотрели')),
+                  SliverToBoxAdapter(child: RecentRow(items: _recent)),
+                ],
+                if (_forYou.isNotEmpty) ...[
+                  _sub(tr('Может понравиться')),
+                  ForYouFeed(items: _forYou),
+                ],
+              ],
               _title(tr('Свежие объявления'), action: () => Shell.openCatalog(context, direction: 'sale')),
               FreshFeed(items: snap.data!.$1),
               _title(tr('Покупатели ищут'), action: () => Shell.openCatalog(context, direction: 'buy')),
@@ -72,6 +101,13 @@ class _HomeScreenState extends State<HomeScreen> {
   /// A live example for a direction card: the newest one with a price and a real title.
   static Listing? _example(List<Listing> items) =>
       items.where((x) => x.price > 0 && x.title.length > 6).firstOrNull ?? items.firstOrNull;
+
+  Widget _sub(String text) => SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        ),
+      );
 
   Widget _title(String text, {VoidCallback? action}) => SliverToBoxAdapter(
         child: Padding(

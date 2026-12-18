@@ -144,6 +144,84 @@ class FreshFeed extends StatelessWidget {
   }
 }
 
+/// «Для вас»: from the person's own views and hearts; every card says why it is here. No paid promotion.
+class ForYouFeed extends StatelessWidget {
+  const ForYouFeed({super.key, required this.items});
+  final List<FeedItem> items;
+
+  static String why(FeedItem f) {
+    if (f.reason == 'fresh' || f.category == null) return tr('свежие объявления');
+    final c = Api.instance.categoryBySlug(f.category!);
+    final name = c == null ? f.category! : (appLang.value == 'kk' ? c.nameKk : c.name);
+    final base = '${tr(f.reason == 'fav' ? 'похоже на ваше избранное' : 'вы смотрели')} «$name»';
+    return f.samePrice ? '$base, ${tr('в той же цене')}' : base;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      sliver: SliverGrid(
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 240, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: 300),
+        delegate: SliverChildBuilderDelegate(
+          (context, i) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(height: 262, child: FreshCard(listing: items[i].listing, index: i)),
+            const SizedBox(height: 6),
+            Text(why(items[i]), maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, height: 1.25, color: Theme.of(context).hintColor)),
+          ]),
+          childCount: items.length,
+        ),
+      ),
+    );
+  }
+}
+
+/// «Вы недавно смотрели»: a row of small cards, scrolled sideways.
+class RecentRow extends StatelessWidget {
+  const RecentRow({super.key, required this.items});
+  final List<Listing> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 168,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, i) {
+          final x = items[i];
+          return Semantics(
+            button: true,
+            label: '${x.title}, ${money(x.price)}',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => openListing(context, x),
+              child: SizedBox(
+                width: 140,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: SizedBox(height: 100, width: 140, child: ListingThumb(listing: x, iconSize: 32)),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(money(x.price), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(x.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+                ]),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 class FreshCard extends StatefulWidget {
   const FreshCard({super.key, required this.listing, this.lead = false, this.index = 0});
   final Listing listing;
