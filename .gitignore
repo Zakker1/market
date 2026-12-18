@@ -15,3 +15,8 @@ dist/
 # uploaded photos in local development
 backend/media/
 backend/secrets/
+
+# production secrets written by deploy/deploy.sh
+deploy/monitoring/metrics_token
+deploy/monitoring/telegram_token
+deploy/monitoring/alertmanager.yml

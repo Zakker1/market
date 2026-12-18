@@ -1,12 +1,13 @@
 """Database engine, session factory and ORM tables (SQLAlchemy 2)."""
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Date,
     DateTime,
     ForeignKey,
     Integer,
@@ -447,6 +448,14 @@ class FavoriteRow(Base):
     price_at_add: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     watch: Mapped[bool] = mapped_column(default=False, server_default=false())
     target_price: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+
+
+class RentalBusyRow(Base):
+    """A night a daily rental is taken: the owner marks it, or a booking the owner agreed to in chat (core/realty.py)."""
+
+    __tablename__ = "rental_busy"
+    listing_id: Mapped[str] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True, index=True)
 
 
 class PaymentRow(Base):

@@ -147,9 +147,18 @@ class FilterAttr {
       : name = j['name'],
         label = j['label'],
         type = j['type'],
-        options = [for (final o in j['options'] as List) FilterOption.fromJson(o)];
+        options = [for (final o in j['options'] as List) FilterOption.fromJson(o)],
+        dependsOn = j['depends_on'] as String?,
+        suggest = {
+          for (final e in ((j['suggest'] as Map?) ?? const {}).entries)
+            e.key as String: List<String>.from(e.value as List)
+        };
   final String name, label, type;
   final List<FilterOption> options;
+
+  /// «Модель» after «Марка»: suggested values per value of [dependsOn] (free text stays allowed).
+  final String? dependsOn;
+  final Map<String, List<String>> suggest;
 }
 
 /// What the catalogue can be filtered by for a category and city (GET /search/filters).
@@ -160,15 +169,60 @@ class FilterSpec {
         sorts = _opts(j['sorts']),
         posted = _opts(j['posted']),
         conditions = _opts(j['conditions']),
-        sellerTypes = _opts(j['seller_types']);
+        sellerTypes = _opts(j['seller_types']),
+        stay = j['stay'] == true;
   static List<FilterOption> _opts(dynamic l) => [for (final o in (l as List? ?? const [])) FilterOption.fromJson(o)];
   final List<FilterAttr> attributes;
   final List<FilterOption> districts, sorts, posted, conditions, sellerTypes;
+
+  /// Daily rentals can be listed here: the panel offers check-in and check-out dates.
+  final bool stay;
+}
+
+String isoDay(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+class RentalCalendar {
+  RentalCalendar.fromJson(Map<String, dynamic> j)
+      : daily = j['daily'] == true,
+        price = double.tryParse('${j['price']}') ?? 0,
+        busy = {for (final d in (j['busy'] as List? ?? const [])) '$d'},
+        maxNights = j['max_nights'] as int? ?? 60,
+        beds = j['beds'] as int? ?? 0;
+  final bool daily;
+  final double price;
+  final Set<String> busy;
+  final int maxNights, beds;
+}
+
+class MortgagePreset {
+  MortgagePreset.fromJson(Map<String, dynamic> j)
+      : name = j['name'],
+        note = j['note'] ?? '',
+        rate = (j['rate'] as num).toDouble(),
+        down = (j['down'] as num).toDouble(),
+        years = j['years'] as int;
+  final String name, note;
+  final double rate, down;
+  final int years;
+}
+
+/// Monthly annuity payment; the same formula as core/realty.py.
+double mortgageMonthly(double loan, double rate, int years) {
+  final n = years * 12, r = rate / 1200;
+  if (n <= 0) return 0;
+  if (r == 0) return loan / n;
+  var p = 1.0;
+  for (var i = 0; i < n; i++) {
+    p *= 1 + r;
+  }
+  return loan * r / (1 - 1 / p);
 }
 
 /// Everything chosen in the filter panel besides the text, category and direction.
 class SearchFilters {
   String? city, district, condition, sellerType, posted, priceMin, priceMax;
+  DateTime? checkIn, checkOut; // daily rental: free for every night between
   bool withPhoto = false, delivery = false;
   final attrs = <String, Set<String>>{}; // select: any of the values
   final ranges = <String, (String, String)>{}; // from, to
@@ -178,12 +232,13 @@ class SearchFilters {
     attrs.clear();
     ranges.clear();
     texts.clear();
+    checkIn = checkOut = null;
   }
 
   /// How many filters are on: shown as a badge on the filter button.
   int get count => [city, district, condition, sellerType, posted].where((x) => x != null).length +
       ((priceMin ?? '').isNotEmpty || (priceMax ?? '').isNotEmpty ? 1 : 0) +
-      (withPhoto ? 1 : 0) + (delivery ? 1 : 0) +
+      (withPhoto ? 1 : 0) + (delivery ? 1 : 0) + (checkIn != null && checkOut != null ? 1 : 0) +
       attrs.values.where((v) => v.isNotEmpty).length +
       ranges.values.where((r) => r.$1.isNotEmpty || r.$2.isNotEmpty).length +
       texts.values.where((t) => t.trim().isNotEmpty).length;
@@ -198,6 +253,8 @@ class SearchFilters {
         if ((priceMax ?? '').isNotEmpty) 'price_max': priceMax!.replaceAll(' ', ''),
         if (withPhoto) 'with_photo': 'true',
         if (delivery) 'delivery': 'true',
+        if (checkIn != null && checkOut != null) 'check_in': isoDay(checkIn!),
+        if (checkIn != null && checkOut != null) 'check_out': isoDay(checkOut!),
         'attr': [
           for (final e in attrs.entries) for (final v in e.value) '${e.key}:$v',
           for (final e in texts.entries) if (e.value.trim().isNotEmpty) '${e.key}:${e.value.trim()}',
@@ -672,6 +729,27 @@ class Api {
       [for (final m in data['messages']) ChatMessage.fromJson(m)],
     );
   }
+
+  /// «Хочу снять посуточно»: dates, nights and total go to the owner in the chat; the dialog is returned.
+  Future<Conversation> booking(String listingId, DateTime checkIn, DateTime checkOut, int guests,
+          {String text = ''}) async =>
+      Conversation.fromJson(await _send('POST', '/chats/booking', body: {
+        'listing_id': listingId, 'check_in': isoDay(checkIn), 'check_out': isoDay(checkOut), 'guests': guests,
+        'text': text,
+      }));
+
+  /// Daily rental calendar: taken nights from today on, price per night, beds.
+  Future<RentalCalendar> calendar(String listingId) async =>
+      RentalCalendar.fromJson(await _send('GET', '/listings/$listingId/calendar'));
+
+  Future<RentalCalendar> setCalendar(String listingId, Set<String> days) async => RentalCalendar.fromJson(
+      await _send('PUT', '/listings/$listingId/calendar', body: {'days': (days.toList()..sort())}));
+
+  List<MortgagePreset>? _presets;
+
+  /// Mortgage programmes for the calculator (the numbers are a starting point, people can change them).
+  Future<List<MortgagePreset>> mortgagePresets() async => _presets ??=
+      [for (final j in await _send('GET', '/listings/realty/presets') as List) MortgagePreset.fromJson(j)];
 
   /// «Предложить цену»: the offer goes to the seller as a chat message; the dialog is returned.
   Future<Conversation> makeOffer(String listingId, int price, String text) async => Conversation.fromJson(

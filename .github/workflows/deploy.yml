@@ -1,0 +1,46 @@
+# Deploy to the production server over SSH: runs deploy/deploy.sh there (pull, build, start, health check).
+# Run by hand: Actions → Deploy → Run workflow (optionally a commit or tag; empty = latest master).
+# Secrets: DEPLOY_HOST (IP or name), DEPLOY_SSH_KEY (private key of user "sauda", made only for deploys),
+#          DEPLOY_KNOWN_HOSTS (output of `ssh-keyscan <host>`, protects against a fake server).
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit or tag (empty = origin/master)"
+        type: string
+        default: ""
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production   # add required reviewers in Settings → Environments if wanted
+    timeout-minutes: 20
+    steps:
+      - name: SSH key
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          test -n "$KEY" && test -n "$KNOWN" || { echo "Set secrets DEPLOY_SSH_KEY and DEPLOY_KNOWN_HOSTS"; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+      - name: Deploy
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          REF: ${{ inputs.ref }}
+        run: |
+          case "$REF" in *[!A-Za-z0-9._/-]*) echo "Bad ref"; exit 1;; esac
+          ssh -i ~/.ssh/id_deploy -o BatchMode=yes sauda@"$HOST" "cd market && git fetch -q origin && git checkout -q --detach origin/master && sh deploy/deploy.sh $REF"
+      - name: Remove key
+        if: ${{ always() }}
+        run: rm -f ~/.ssh/id_deploy

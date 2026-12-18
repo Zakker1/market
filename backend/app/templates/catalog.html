@@ -24,7 +24,7 @@
         <option value="">{{ _("Весь Казахстан") }}</option>
         {% for c in cities %}<option value="{{ c }}" {% if filters.city == c %}selected{% endif %}>{{ c|t }}</option>{% endfor %}
       </select>
-      {% for k in ("q", "category", "direction", "price_min", "price_max", "condition", "sort", "seller_type", "with_photo", "delivery", "posted") %}{% if filters.get(k) %}<input type="hidden" name="{{ k }}" value="{{ filters[k] }}">{% endif %}{% endfor %}
+      {% for k in ("q", "category", "direction", "price_min", "price_max", "condition", "sort", "seller_type", "with_photo", "delivery", "posted", "check_in", "check_out") %}{% if filters.get(k) %}<input type="hidden" name="{{ k }}" value="{{ filters[k] }}">{% endif %}{% endfor %}
       {{ attr_hidden() }}
       <noscript><button class="btn btn--soft">{{ _("Показать") }}</button></noscript>
     </form>
@@ -72,10 +72,35 @@
         {% set r = ranges_in.get(f.name, ("", "")) %}
         <div class="range"><input name="rmin.{{ f.name }}" inputmode="numeric" placeholder="{{ _("от") }}" value="{{ r[0] }}" aria-label="{{ f.label }}, {{ _("от") }}"><input name="rmax.{{ f.name }}" inputmode="numeric" placeholder="{{ _("до") }}" value="{{ r[1] }}" aria-label="{{ f.label }}, {{ _("до") }}"></div>
       </div>
+      {% elif f.suggest %}
+      {% set makes = chosen.get(f.depends_on, []) %}
+      {% set picked = chosen.get(f.name, []) %}
+      {% set opts = suggest_for(f, makes) %}
+      {% if opts %}
+      <fieldset class="field facet"><legend>{{ f.label }}</legend>
+        <div class="facet__list">
+        {% for o in opts %}
+          {% if loop.index == 7 %}<details class="facet__more"{% if picked|select("in", opts[6:])|list %} open{% endif %}><summary>{{ _("Показать все") }} ({{ opts|length }})</summary>{% endif %}
+          <label class="check"><input type="checkbox" name="attr" value="{{ f.name }}:{{ o }}" {% if o in picked %}checked{% endif %}> {{ o }}</label>
+          {% if loop.last and loop.index >= 7 %}</details>{% endif %}
+        {% endfor %}
+        </div>
+      </fieldset>
+      {% else %}
+      <label class="field"><span>{{ f.label }}</span><input name="t.{{ f.name }}" value="{{ picked[0] if picked else "" }}" maxlength="80" list="cat-models" placeholder="{{ _("Сначала выберите марку или введите модель") }}"></label>
+      <datalist id="cat-models" data-model-list></datalist>
+      <script type="application/json" id="model-map">{{ car_models|tojson }}</script>
+      {% endif %}
       {% else %}
       <label class="field"><span>{{ f.label }}</span><input name="t.{{ f.name }}" value="{{ chosen.get(f.name, [""])[0] }}" maxlength="80"></label>
       {% endif %}
       {% endfor %}
+      {% if spec.stay %}
+      <fieldset class="field" id="stay-filter"><legend>{{ _("Посуточно: свободно") }}</legend>
+        <div class="range"><input type="date" name="check_in" value="{{ filters.check_in }}" aria-label="{{ _("Заезд") }}"><input type="date" name="check_out" value="{{ filters.check_out }}" aria-label="{{ _("Выезд") }}"></div>
+        {% if stay_error %}<p class="small err">{{ stay_error }}</p>{% else %}<p class="muted small">{{ _("Покажем только посуточные квартиры и дома, свободные на все ночи.") }}</p>{% endif %}
+      </fieldset>
+      {% endif %}
       <label class="field"><span>{{ _("Город") }}</span>
         <select name="city">
           <option value="">{{ _("Весь Казахстан") }}</option>

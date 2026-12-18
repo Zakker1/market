@@ -13,7 +13,7 @@
     <span class="fc__when{% if is_new(item.created_at) %} is-new{% endif %}">{% if is_new(item.created_at) %}{{ _("только что") }}{% else %}{{ item.created_at|ago }}{% endif %}</span>
   </span>
   <span class="fc__body">
-    <span class="fc__price">{{ item.price|money }}{% if dropped %} <s>{{ hist[0].price|money }}</s>{% endif %}</span>
+    <span class="fc__price">{{ item.price|money }}{% set u = price_unit(item) %}{% if u and item.price > 0 %} <small class="card__unit">{{ u }}</small>{% endif %}{% if dropped %} <s>{{ hist[0].price|money }}</s>{% endif %}</span>
     {% if dropped %}<span class="fc__drop">{{ icon("trend") }}{{ _("цена снизилась") }}</span>{% endif %}
     <span class="fc__title">{{ item.title }}</span>
     <span class="fc__meta">

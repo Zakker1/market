@@ -1,0 +1,73 @@
+# Error monitoring and alerts, on the same server as the site (data stays in Kazakhstan). Started together with
+# the main file:
+#   docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.monitoring.yml --env-file deploy/.env up -d
+# GlitchTip: Sentry-compatible error tracker (https://ERRORS_DOMAIN). Prometheus reads /metrics of the app and
+# Alertmanager sends alerts to Telegram. Needs about 1 GB of memory more.
+services:
+  glitchtip-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: glitchtip
+      POSTGRES_USER: glitchtip
+      POSTGRES_PASSWORD: ${GLITCHTIP_DB_PASSWORD:?set GLITCHTIP_DB_PASSWORD}
+    volumes:
+      - glitchtip-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U glitchtip -d glitchtip"]
+      interval: 10s
+      retries: 10
+    restart: unless-stopped
+
+  glitchtip:   # web + background worker in one process; no Valkey needed at this size
+    image: glitchtip/glitchtip:${GLITCHTIP_VERSION:-latest}   # pin a tested version, e.g. 7.0.1, before launch
+    command: ./bin/run-all-in-one.sh
+    environment:
+      DATABASE_URL: postgres://glitchtip:${GLITCHTIP_DB_PASSWORD}@glitchtip-db:5432/glitchtip
+      VALKEY_URL: ""
+      SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?set GLITCHTIP_SECRET_KEY}
+      GLITCHTIP_DOMAIN: https://${ERRORS_DOMAIN:?set ERRORS_DOMAIN}
+      DEFAULT_FROM_EMAIL: ${GLITCHTIP_FROM_EMAIL:-errors@localhost}
+      EMAIL_URL: ${GLITCHTIP_EMAIL_URL:-consolemail://}
+      ENABLE_USER_REGISTRATION: "false"        # the first account is made from the command line, see LAUNCH.md
+      ENABLE_ORGANIZATION_CREATION: "false"
+      GLITCHTIP_MAX_EVENT_LIFE_DAYS: "30"
+      TRUSTED_PROXIES: private
+    depends_on:
+      glitchtip-db:
+        condition: service_healthy
+    volumes:
+      - glitchtip-uploads:/code/uploads
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=30d"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./monitoring/metrics_token:/etc/prometheus/metrics_token:ro
+      - prometheus:/prometheus
+    restart: unless-stopped   # no published port; look at it through an SSH tunnel (LAUNCH.md)
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
+    volumes:
+      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./monitoring/telegram_token:/etc/alertmanager/telegram_token:ro
+    restart: unless-stopped
+
+  node-exporter:   # disk, memory and CPU of the server
+    image: prom/node-exporter:v1.9.1
+    command: ["--path.rootfs=/host", "--collector.textfile.directory=/backups/metrics"]
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+      - backups:/backups:ro   # backup.sh writes sauda_backup_last_success_seconds there
+    restart: unless-stopped
+
+volumes:
+  backups:   # the same volume as in docker-compose.prod.yml
+  glitchtip-db:
+  glitchtip-uploads:
+  prometheus:

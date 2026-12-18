@@ -1,0 +1,15 @@
+# Copy to alertmanager.yml (ignored by git) and put your team chat id. The bot token goes into the file
+# telegram_token next to it (deploy.sh writes it from ALERT_TELEGRAM_TOKEN in deploy/.env).
+# Chat id: add the bot to the team chat, send any message, open https://api.telegram.org/bot<TOKEN>/getUpdates.
+route:
+  receiver: team
+  group_by: [alertname]
+  group_wait: 30s
+  repeat_interval: 4h
+receivers:
+  - name: team
+    telegram_configs:
+      - bot_token_file: /etc/alertmanager/telegram_token
+        chat_id: -1000000000000
+        parse_mode: HTML
+        send_resolved: true

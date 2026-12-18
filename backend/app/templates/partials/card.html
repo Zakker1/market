@@ -22,7 +22,7 @@
   <button class="card__fav{% if fav_ids and item.id in fav_ids %} is-on{% endif %}" type="button" aria-label="{{ _("В избранное") }}" aria-pressed="{{ 'true' if fav_ids and item.id in fav_ids else 'false' }}" data-fav="{{ item.id }}">{{ icon("heart") }}</button>
   <div class="card__body">
     <div class="card__price">
-      {% if item.direction.value == "exchange" %}{{ _("Обмен") }}{% elif item.direction.value == "buy" %}{{ _("до") }} {{ item.price|money }}{% else %}{{ item.price|money }}{% endif %}
+      {% if item.direction.value == "exchange" %}{{ _("Обмен") }}{% elif item.direction.value == "buy" %}{{ _("до") }} {{ item.price|money }}{% else %}{{ item.price|money }}{% set u = price_unit(item) %}{% if u and item.price > 0 %} <small class="card__unit">{{ u }}</small>{% endif %}{% endif %}
       {% if item.price_history|length > 1 and item.price_history[-1].price < item.price_history[0].price %}<span class="drop">{{ _("↓ цена снижена") }}</span>{% endif %}
     </div>
     <div class="card__title">{{ item.title }}</div>

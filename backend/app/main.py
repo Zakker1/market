@@ -12,7 +12,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from .core import media, observability, repo
+from .core import errors, media, observability, prodcheck, repo
 from .core.config import settings
 from .modules import (
     account,
@@ -21,6 +21,7 @@ from .modules import (
     bot,
     catalog,
     chat,
+    client_errors,
     compare,
     disputes,
     favorites,
@@ -44,6 +45,7 @@ from .web import routes as web
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    prodcheck.check()  # a production server with development settings stops here, before it opens to people
     # Tables are created by Alembic in production; create_all keeps a fresh dev checkout working.
     repo.init_db(with_demo=settings.seed_demo_data)
     if settings.media_backend == "s3":
@@ -80,6 +82,8 @@ API_TAGS = [
     {"name": "system", "description": "Служебные проверки: health (жив), health/ready (БД доступна)."},
 ]
 
+errors.init()  # before the app is built, so the FastAPI integration wraps it
+
 app = FastAPI(title=f"{settings.app_name} API", version="1.0.0", lifespan=lifespan, openapi_tags=API_TAGS,
               description="Внутренний API маркетплейса (версия в пути: /api/v1). Правила ошибок, пагинации и "
                           "идемпотентности описаны в docs/api/README.md.")
@@ -93,7 +97,8 @@ if settings.environment == "development":
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 for module in (auth, profile, catalog, listings, search, bot, moderation, admin, chat, notifications, favorites, payments,
-               reputation, tasks, compare, feedback, account, trust, shops, identity, feed, orders, disputes):
+               reputation, tasks, compare, feedback, account, trust, shops, identity, feed, orders, client_errors,
+               disputes):
     app.include_router(module.router, prefix=settings.api_prefix)
 
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")

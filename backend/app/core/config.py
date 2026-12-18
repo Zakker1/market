@@ -114,5 +114,13 @@ class Settings(BaseSettings):
     payment_provider: str = "test"       # test = built-in checkout page for development only
     payment_webhook_secret: str = "dev-webhook-secret"  # HMAC key of provider callbacks; set a real one
 
+    # Launch prep (ADR-0013). Error monitoring: DSN of GlitchTip (our server in KZ) or Sentry; empty = off.
+    sentry_dsn: str = ""
+    sentry_traces_rate: float = 0.0  # share of requests traced for performance; 0 keeps only errors
+    release: str = ""  # image version, set by the deploy (git commit); errors are grouped by it
+    # One phone number for App Store / Google Play reviewers: the code is fixed and nothing is sent.
+    review_phone: str = ""  # +77XXXXXXXXX, an unused number
+    review_code: str = ""   # six random digits, written only in the store consoles
+
 
 settings = Settings()
