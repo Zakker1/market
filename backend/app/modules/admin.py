@@ -97,7 +97,7 @@ def set_attributes(slug: str, raw: dict[str, list[str] | None] | None, actor: Ac
 def set_tariff(plan: str, price: int, actor: Account) -> dict:
     from . import payments
 
-    if plan not in payments.PLANS:
+    if plan not in payments.PLANS or plan == "order":  # goods carry their own price
         raise HTTPException(404, "Нет такого тарифа")
     if plan == "day" and price == 0 and payments.settings.paywall_enabled:
         # with the paywall on, the 24-hour pass is the way in: at 0 it would vanish and nobody could pay
@@ -113,7 +113,7 @@ def tariffs() -> list[dict]:
 
     custom = repo.tariff_prices()
     return [{"plan": p, "name": name, "price": payments.price_of(p), "default": payments.default_price(p),
-             "custom": p in custom} for p, (name, _) in payments.PLANS.items()]
+             "custom": p in custom} for p, (name, _) in payments.PLANS.items() if p != "order"]
 
 
 class ArchiveIn(BaseModel):

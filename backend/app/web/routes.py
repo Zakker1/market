@@ -29,6 +29,7 @@ from ..modules import favorites as fav_mod
 from ..modules import feed as feed_mod
 from ..modules import listings as lst
 from ..modules import moderation as mod
+from ..modules import orders as ords
 from ..modules import payments as pay
 from ..modules import reputation as rep
 from ..modules import tasks as tk
@@ -536,6 +537,8 @@ def listing_page(request: Request, listing_id: str):
                   fav_count=repo.favorites_count(listing.id) if is_owner else 0,
                   stats=rep.stats(listing.id) if is_owner else None, seller=seller, deal_id=deal_id,
                   reviewed=reviewed, can_confirm=can_confirm, cmp_candidates=_compare_candidates(listing),
+                  order=ords.current_for(listing.id, user) if user else None,
+                  can_buy=ords.can_buy(listing),
                   close_plan=(close_plan := pay.closing_plan(listing) if is_owner else None),
                   close_price=pay.price_of(close_plan) if close_plan else 0)
 
@@ -993,6 +996,12 @@ FAQ = [
 @router.get("/help", response_class=HTMLResponse)
 def help_page(request: Request):
     return render(request, "help.html", faq=FAQ, legal_docs=legal.DOCS)
+
+
+@router.get("/account-deletion", response_class=HTMLResponse)
+def account_deletion(request: Request):
+    """Public how-to for deleting an account: the URL Google Play asks for in the Data safety form."""
+    return render(request, "account_deletion.html")
 
 
 @router.get("/legal/{doc}", response_class=HTMLResponse)
@@ -1766,6 +1775,10 @@ def test_checkout_answer(request: Request, payment_id: str, answer: str = Form(.
         raise HTTPException(404)
     pay.payment_of(payment_id, user.id)  # 404 for someone else's payment
     out = pay.confirm(payment_id, answer == "pay", f"test-{payment_id[:8]}", source="test-page")
+    if out.kind == "order" and out.order_id:
+        if out.status == "paid":
+            return RedirectResponse(f"/order/{out.order_id}?done=paid", status_code=303)
+        return RedirectResponse(f"/order/{out.order_id}?err={quote('Оплата не прошла')}", status_code=303)
     if out.kind == "close" and out.listing_id:
         if out.status == "paid":
             return RedirectResponse(f"/listing/{out.listing_id}?done=archive", status_code=303)
@@ -1773,6 +1786,136 @@ def test_checkout_answer(request: Request, payment_id: str, answer: str = Form(.
     return RedirectResponse(f"/access?{'done' if out.status == 'paid' else 'err'}="
                             f"{quote('Оплата прошла' if out.status == 'paid' else 'Оплата не прошла')}",
                             status_code=303)
+
+
+# ---------- safe deal: «Купить», QR, SMS invoice, order page ----------
+
+def _order_err(where: str, exc: HTTPException) -> RedirectResponse:
+    sep = "&" if "?" in where else "?"
+    return RedirectResponse(f"{where}{sep}err={quote(str(exc.detail))}", status_code=303)
+
+
+@router.post("/listing/{listing_id}/buy")
+def listing_buy(request: Request, listing_id: str, remote: str = Form("")):
+    """One tap: the order is created and the checkout opens at once."""
+    user = _need_user(request, f"/listing/{listing_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        out = ords.buy(user, listing_id, "button", remote={"1": True, "0": False}.get(remote))
+    except HTTPException as exc:
+        return _order_err(f"/listing/{listing_id}", exc)
+    return RedirectResponse(out.checkout_url or f"/order/{out.id}", status_code=303)
+
+
+@router.get("/buy/{listing_id}", response_class=HTMLResponse)
+def qr_landing(request: Request, listing_id: str, qr: str = ""):
+    """What the buyer's camera opens from the seller's QR: the item and one «Оплатить» button."""
+    listing = lst.visible_listing(listing_id, user_of(request))
+    valid = len(qr) == 16 and ords.hmac.compare_digest(qr, ords.qr_token(listing))
+    return render(request, "buy_qr.html", listing=listing, qr=qr, valid=valid,
+                  available=listing.status.value == "active")
+
+
+@router.post("/buy/{listing_id}")
+def qr_pay(request: Request, listing_id: str, qr: str = Form("")):
+    back = f"/buy/{listing_id}?qr={quote(qr)}"
+    user = _need_user(request, back)
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        out = ords.buy(user, listing_id, "qr", qr[:32])
+    except HTTPException as exc:
+        return _order_err(back, exc)
+    return RedirectResponse(out.checkout_url or f"/order/{out.id}", status_code=303)
+
+
+@router.get("/listing/{listing_id}/qr", response_class=HTMLResponse)
+def seller_qr(request: Request, listing_id: str):
+    user = _need_user(request, f"/listing/{listing_id}/qr")
+    if isinstance(user, RedirectResponse):
+        return user
+    listing = lst.owned(listing_id, user)
+    url = ords.qr_url(listing)
+    return render(request, "seller_qr.html", listing=listing, svg=ords.qr_svg(url), url=url,
+                  since=datetime.now(UTC).isoformat())
+
+
+@router.get("/listing/{listing_id}/qr/poll")
+def seller_qr_poll(request: Request, listing_id: str, since: str):
+    user = user_of(request)
+    if not user:
+        raise HTTPException(401)
+    lst.owned(listing_id, user)
+    try:
+        when = datetime.fromisoformat(since)
+    except ValueError:
+        raise HTTPException(422) from None
+    paid = ords.latest_paid(listing_id, user, when)
+    return JSONResponse({"paid": bool(paid), "order": paid.id if paid else None})
+
+
+@router.post("/listing/{listing_id}/invoice")
+def listing_invoice(request: Request, listing_id: str, phone: str = Form(...), remote: str = Form("")):
+    user = _need_user(request, f"/listing/{listing_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    try:
+        out = ords.invoice(user, listing_id, phone, remote == "1")
+    except HTTPException as exc:
+        return _order_err(f"/listing/{listing_id}", exc)
+    return RedirectResponse(f"/order/{out.id}?done=invoice", status_code=303)
+
+
+@router.get("/orders", response_class=HTMLResponse)
+def orders_page(request: Request):
+    user = _need_user(request, "/orders")
+    if isinstance(user, RedirectResponse):
+        return user
+    mine = ords.mine(user)
+    return render(request, "orders.html", buying=[o for o in mine if o.role == "buyer"],
+                  selling=[o for o in mine if o.role == "seller"])
+
+
+@router.get("/order/{order_id}", response_class=HTMLResponse)
+def order_page(request: Request, order_id: str):
+    user = _need_user(request, f"/order/{order_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    order = ords.get(order_id, user)
+    return render(request, "order.html", order=order, listing=repo.listing_by_id(order.listing_id))
+
+
+@router.post("/order/{order_id}/{action}")
+def order_action(request: Request, order_id: str, action: str, code: str = Form(""), tracking: str = Form(""),
+                 text: str = Form("")):
+    user = _need_user(request, f"/order/{order_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    here = f"/order/{order_id}"
+    try:
+        if action == "pay":
+            out = ords._checkout(order_id, user)
+            return RedirectResponse(out.checkout_url or here, status_code=303)
+        if action == "ship":
+            ords.ship(user, order_id, tracking)
+        elif action == "receive":
+            ords.receive(user, order_id, code)
+        elif action == "resend":
+            ords.resend(user, order_id)
+        elif action == "cancel":
+            ords.cancel(user, order_id)
+        elif action == "dispute":
+            if len(text.strip()) < 3:
+                raise HTTPException(422, "Опишите проблему в паре слов")
+            ords.dispute(user, order_id, text)
+        else:
+            raise HTTPException(404)
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise
+        return _order_err(here, exc)
+    return RedirectResponse(f"{here}?done={action}", status_code=303)
 
 
 # ---------- public profile, deals, reviews ----------

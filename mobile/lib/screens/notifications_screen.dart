@@ -6,6 +6,7 @@ import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'chat_screen.dart';
+import 'orders_screen.dart';
 
 const _icons = {
   'chat': LucideIcons.messageCircle,
@@ -13,6 +14,7 @@ const _icons = {
   'listing': LucideIcons.tag,
   'price': LucideIcons.heart,
   'search': LucideIcons.search,
+  'order': LucideIcons.package,
 };
 
 /// The notification list; opening it marks everything read. The gear opens channel settings.
@@ -36,6 +38,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final chat = RegExp(r'^/chats/(\d+)$').firstMatch(n.link);
     if (chat != null) {
       Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(id: int.parse(chat.group(1)!))));
+      return;
+    }
+    final order = RegExp(r'^/order/(\w+)$').firstMatch(n.link);
+    if (order != null) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => OrderScreen(id: order.group(1)!)));
       return;
     }
     final listing = RegExp(r'^/listing/(\w+)$').firstMatch(n.link);

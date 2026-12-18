@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon with context %}
+{% block title %}{{ _("Покупки и продажи") }} · {{ app_name }}{% endblock %}
+{% block body_class %}page-order{% endblock %}
+{% macro rows(list, empty) %}
+  {% if list %}<ul class="orderlist">
+  {% for o in list %}<li><a href="/order/{{ o.id }}"><span class="orderlist__t"><b>{{ o.title }}</b><small>{{ o.created_at|local }} · {{ {"qr": _("по QR"), "sms": _("счёт по SMS"), "button": _("кнопка «Купить»")}[o.method] }}</small></span>
+    <span class="orderlist__s"><b>{{ o.amount|money }}</b><span class="ostatus ostatus--{{ o.status }}">{{ o.status_name|t }}</span></span></a></li>{% endfor %}
+  </ul>{% else %}<p class="muted">{{ empty }}</p>{% endif %}
+{% endmacro %}
+{% block content %}
+<div class="wrap wrap--narrow">
+  <h1>{{ _("Покупки и продажи") }}</h1>
+  <section class="panel"><h2>{{ _("Покупаю") }}</h2>{{ rows(buying, _("Покупок пока нет. Нажмите «Купить» в объявлении или отсканируйте QR продавца.")) }}</section>
+  <section class="panel"><h2>{{ _("Продаю") }}</h2>{{ rows(selling, _("Продаж через Sauda пока нет. В своём объявлении можно показать QR или выставить счёт по SMS.")) }}</section>
+</div>
+{% endblock %}

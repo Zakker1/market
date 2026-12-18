@@ -6,14 +6,15 @@
   <section class="panel paytest">
     <span class="pill">Тестовая касса, деньги не списываются</span>
     <h1>{{ payment.name }}</h1>
-    <p class="access__price">{{ payment.amount }} ₸</p>
+    {% if payment.order_id %}<p class="muted">Так будет выглядеть оплата в Kaspi: одно подтверждение.</p>{% endif %}
+    <p class="access__price">{{ payment.amount|money }}</p>
     {% if payment.status == "pending" %}
     <form method="post" class="paytest__actions">
       <button class="btn btn--accent btn--lg" name="answer" value="pay">Оплатить</button>
       <button class="btn btn--soft btn--lg" name="answer" value="fail">Отказ банка</button>
     </form>
     {% else %}
-    <p class="muted">Платёж уже обработан. <a href="/access">Вернуться</a></p>
+    <p class="muted">Платёж уже обработан. <a href="{{ '/order/' ~ payment.order_id if payment.order_id else '/access' }}">Вернуться</a></p>
     {% endif %}
   </section>
 </div>
