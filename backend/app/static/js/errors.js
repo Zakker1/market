@@ -1,4 +1,4 @@
-// Sends uncaught script errors of the website to /api/v1/client-errors (ADR-0013). No personal data: only the
+// Sends uncaught script errors of the website to /api/v1/client-errors (ADR-0014). No personal data: only the
 // message, the stack and the page path without parameters. At most 5 reports per page, duplicates skipped.
 (function () {
   var sent = 0, seen = {};
