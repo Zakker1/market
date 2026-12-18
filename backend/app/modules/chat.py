@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -74,6 +75,34 @@ def start(listing_id: str, account: Account, text: str = "") -> Conversation:
         send(conv.id, account, text)
         conv = repo.conversation_for(conv.id, account.id)
     return conv
+
+
+OFFER_MIN_SHARE = Decimal("0.3")  # an offer below 30% of the price is refused: it reads as a joke and annoys sellers
+OFFER = re.compile(r"^Предлагаю цену: ")  # the chat page draws such messages as an offer card
+
+
+def money(value: Decimal) -> str:
+    return f"{int(value):,}".replace(",", "\u00a0") + "\u00a0₸"
+
+
+def offer(listing_id: str, account: Account, price: Decimal, note: str = "") -> Conversation:
+    """«Предложить цену»: a chat message with the buyer's price; the seller answers in the same dialog.
+
+    Only for sale listings with a price. The seller decides; nothing changes in the listing by itself.
+    """
+    listing = repo.listing_by_id(listing_id)
+    if not listing or listing.status not in OPEN:
+        raise HTTPException(404, "Объявление недоступно для переписки")
+    if listing.direction.value != "sale" or not listing.price or listing.price <= 0:
+        raise HTTPException(409, "Предложить цену можно только в объявлении о продаже с ценой")
+    if price <= 0 or price >= listing.price:
+        raise HTTPException(422, "Предложите цену ниже указанной в объявлении")
+    if price < (listing.price * OFFER_MIN_SHARE).quantize(Decimal(1)):
+        raise HTTPException(422, f"Слишком низкая цена: не меньше {money(listing.price * OFFER_MIN_SHARE)}")
+    text = f"Предлагаю цену: {money(price)} (в объявлении {money(listing.price)})."
+    if note.strip():
+        text += "\n" + note.strip()[:500]
+    return start(listing_id, account, text)
 
 
 def send(conversation_id: int, account: Account, text: str) -> ChatMessage:
@@ -172,6 +201,17 @@ def unread(account: Account = Depends(current_account)):
 @router.post("", response_model=Conversation, status_code=201)
 def start_chat(body: StartIn, account: Account = Depends(current_account)):
     return start(body.listing_id, account, body.text)
+
+
+class OfferIn(BaseModel):
+    listing_id: str
+    price: Decimal = Field(gt=0, le=Decimal("1e12"))
+    text: str = Field(default="", max_length=500)
+
+
+@router.post("/offer", response_model=Conversation, status_code=201)
+def make_offer(body: OfferIn, account: Account = Depends(current_account)):
+    return offer(body.listing_id, account, body.price, body.text)
 
 
 @router.get("/{conversation_id}", response_model=Thread)

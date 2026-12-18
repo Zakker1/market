@@ -67,7 +67,7 @@
     <div class="chat__safety small">{{ icon("shield") }} {{ _("Не переводите предоплату и не переходите по ссылкам на оплату. Sauda не принимает деньги за товары.") }}</div>
     <div class="chat__msgs" data-chat="{{ current.id }}" data-after="{{ messages[-1].id if messages else 0 }}" aria-live="polite">
       {% for m in messages %}
-      <div class="msg{% if m.mine %} msg--mine{% endif %}{% if m.warning %} msg--warn{% endif %}{% if m.deleted %} msg--deleted{% endif %}" id="m{{ m.id }}">
+      <div class="msg{% if m.mine %} msg--mine{% endif %}{% if m.warning %} msg--warn{% endif %}{% if m.deleted %} msg--deleted{% elif m.body.startswith("Предлагаю цену: ") %} msg--offer{% endif %}" id="m{{ m.id }}">
         <p>{{ _("Сообщение удалено") if m.deleted else m.body }}</p>
         {% if m.warning and not m.deleted %}<span class="msg__warn">{{ (m.warning_text or "Похоже на просьбу о предоплате. Будьте осторожны.")|t }}</span>{% endif %}
         <time>{{ m.created_at|local("%H:%M") }}{% if m.edited and not m.deleted %} · {{ _("изменено") }}{% endif %}{% if m.mine and not m.deleted %} · {{ _("отправлено") }}{% endif %}</time>

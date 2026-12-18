@@ -107,35 +107,54 @@
   <div class="ornament-band" aria-hidden="true"></div>
 </section>
 
-
-<section class="stats">
-  <div class="wrap stats__in">
-    <div class="stat reveal"><b data-count="{{ stats.listings }}">0</b><span>{{ _("объявлений в демо") }}</span></div>
-    <div class="stat reveal"><b data-count="{{ stats.cities }}">0</b><span>{{ _("городов на старте") }}</span></div>
-    <div class="stat reveal"><b data-count="{{ stats.categories }}">0</b><span>{{ _("категорий") }}</span></div>
-    <div class="stat reveal"><b>0&nbsp;₸</b><span>{{ _("за платное продвижение: его нет") }}</span></div>
+<section class="catstrip" aria-label="{{ _("Категории") }}">
+  <div class="wrap catstrip__in">
+    <nav class="catstrip__row" data-catstrip>
+      {% for c in top_categories %}
+      <a class="catchip" href="/catalog?category={{ c.slug }}" style="--i:{{ loop.index0 }}">
+        <span class="catchip__art">{{ cat_art(c.slug) }}</span>
+        <span class="catchip__name">{{ c.name|t }}</span>
+      </a>
+      {% endfor %}
+      <a class="catchip catchip--all" href="/catalog"><span class="catchip__art catchip__art--ic">{{ icon("grid") }}</span><span class="catchip__name">{{ _("Весь каталог") }}</span></a>
+    </nav>
   </div>
 </section>
 
-<section class="section">
+<section class="section section--fresh">
   <div class="wrap">
     <div class="section__head reveal">
-      <h2>{{ _("Категории") }}</h2>
-      <a class="link" href="/catalog">{{ _("Весь каталог") }} {{ icon("arrow") }}</a>
+      <h2>{{ _("Свежие объявления") }}</h2>
+      <a class="link" href="/catalog?direction=sale">{{ _("Все объявления") }} {{ icon("arrow") }}</a>
     </div>
-    <div class="cats">
-      {% for c in top_categories %}
-      <a class="cat reveal" href="/catalog?category={{ c.slug }}" style="--i:{{ loop.index0 }}">
-        <span class="cat__art">{{ cat_art(c.slug) }}</span>
-        <span class="cat__name">{{ c.name|t }}</span>
-        <span class="cat__kk">{{ c.name_kk }}</span>
+    <div class="feed">
+      {% for item in fresh %}{{ fresh_card(item, False, loop.index0) }}{% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="section section--tint">
+  <div class="wrap">
+    <div class="section__head reveal">
+      <h2>{{ _("Покупатели ищут") }}</h2>
+      <a class="link" href="/catalog?direction=buy">{{ _("Все запросы") }} {{ icon("arrow") }}</a>
+    </div>
+    <div class="wants">
+      {% for r in requests %}
+      <a class="want reveal" href="/listing/{{ r.id }}" style="--i:{{ loop.index0 }}">
+        <span class="want__ic">{{ icon("bag") }}</span>
+        <div><b>{{ r.title }}</b><span>{{ r.city|t }} {{ _("· бюджет до") }} {{ r.price|money }}{% if r.quantity > 1 %} · {{ r.quantity }} {{ _("шт.") }}{% endif %}</span></div>
+        <span class="want__go">{{ _("Предложить") }} {{ icon("arrow") }}</span>
       </a>
       {% endfor %}
     </div>
   </div>
 </section>
 
-<section class="section section--tint">
+
+
+
+<section class="section">
   <div class="wrap">
     <div class="section__head reveal"><h2>{{ _("Три направления на одной площадке") }}</h2></div>
     <div class="dirs2">
@@ -195,35 +214,7 @@
   </div>
 </section>
 
-<section class="section">
-  <div class="wrap">
-    <div class="section__head reveal">
-      <h2>{{ _("Свежие объявления") }}</h2>
-      <a class="link" href="/catalog?direction=sale">{{ _("Все объявления") }} {{ icon("arrow") }}</a>
-    </div>
-    <div class="feed">
-      {% for item in fresh %}{{ fresh_card(item, loop.first, loop.index0) }}{% endfor %}
-    </div>
-  </div>
-</section>
 
-<section class="section section--tint">
-  <div class="wrap">
-    <div class="section__head reveal">
-      <h2>{{ _("Покупатели ищут") }}</h2>
-      <a class="link" href="/catalog?direction=buy">{{ _("Все запросы") }} {{ icon("arrow") }}</a>
-    </div>
-    <div class="wants">
-      {% for r in requests %}
-      <a class="want reveal" href="/listing/{{ r.id }}" style="--i:{{ loop.index0 }}">
-        <span class="want__ic">{{ icon("bag") }}</span>
-        <div><b>{{ r.title }}</b><span>{{ r.city|t }} {{ _("· бюджет до") }} {{ r.price|money }}{% if r.quantity > 1 %} · {{ r.quantity }} {{ _("шт.") }}{% endif %}</span></div>
-        <span class="want__go">{{ _("Предложить") }} {{ icon("arrow") }}</span>
-      </a>
-      {% endfor %}
-    </div>
-  </div>
-</section>
 
 <section class="section">
   <div class="wrap">

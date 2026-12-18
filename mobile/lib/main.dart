@@ -16,6 +16,7 @@ import 'widgets.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Api.instance.restore();
+  await Api.instance.loadListView();
   await loadLang();
   await loadThemeMode();
   LucideIcons.forceCompileTimeTreeShaking();

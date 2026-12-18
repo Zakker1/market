@@ -890,4 +890,53 @@
     retry.addEventListener("click", (e) => { e.preventDefault(); location.reload(); });
     addEventListener("online", () => location.reload());
   }
+  /* Catalogue: grid or list; the cookie lets the server render the same view next time (no flash) */
+  const viewGrid = $("[data-view-grid]");
+  $$("[data-view]").forEach((b) => b.addEventListener("click", () => {
+    const list = b.dataset.view === "list";
+    if (viewGrid) viewGrid.classList.toggle("is-list", list);
+    $$("[data-view]").forEach((x) => { const on = x === b; x.classList.toggle("is-on", on); x.setAttribute("aria-pressed", String(on)); });
+    document.cookie = "view=" + (list ? "list" : "grid") + "; path=/; max-age=31536000; samesite=lax";
+  }));
+
+  /* «Предложить цену»: quick amounts fill the field */
+  $$("[data-offer]").forEach((b) => b.addEventListener("click", () => {
+    const input = b.closest("form").querySelector('input[name="price"]');
+    input.value = b.dataset.offer; input.focus();
+  }));
+  /* Catalogue «Показать ещё»: the next cards are fetched and added under the ones already shown */
+  const more = $("[data-more]");
+  if (more && viewGrid) {
+    more.addEventListener("click", async (e) => {
+      e.preventDefault();
+      more.setAttribute("aria-busy", "true");
+      try {
+        const r = await fetch(more.href, { headers: { "x-requested-with": "fetch" } });
+        if (!r.ok) throw new Error(String(r.status));
+        const tpl = document.createElement("template");
+        tpl.innerHTML = await r.text();
+        const next = tpl.content.querySelector("[data-more-next]");
+        if (next) next.remove();
+        const start = viewGrid.children.length;
+        viewGrid.append(tpl.content);
+        [...viewGrid.children].slice(start).forEach((c, i) => {
+          c.style.setProperty("--i", i % 8);
+          if (c.classList.contains("reveal")) io.observe(c);
+          const fav = c.querySelector("[data-fav]");
+          if (fav && !signedIn && loadGuestFavs().includes(fav.dataset.fav)) setFav(fav, true, tr("В избранном"), tr("В избранное"));
+        });
+        if (next) {
+          const u = new URL(more.href, location.href);
+          u.searchParams.set("page", next.dataset.moreNext);
+          more.href = u.toString();
+        } else {
+          more.parentElement.remove();
+        }
+      } catch (err) {
+        location.href = more.href; // fall back to the plain link
+      } finally {
+        more.removeAttribute("aria-busy");
+      }
+    });
+  }
 })();
