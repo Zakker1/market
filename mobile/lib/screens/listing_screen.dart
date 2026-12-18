@@ -301,10 +301,18 @@ class _ReplyTime extends StatelessWidget {
         future: Api.instance.seller(ownerId),
         builder: (context, snap) {
           final t = snap.data?.replyTime, seen = snap.data?.seen;
-          if (t == null && seen == null) return const SizedBox.shrink();
+          final verified = snap.data?.verifiedSeller ?? false;
+          if (t == null && seen == null && !verified) return const SizedBox.shrink();
           return Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (verified)
+                Row(children: [
+                  Icon(LucideIcons.shieldCheck, size: 13, color: AppColors.green),
+                  const SizedBox(width: 4),
+                  Flexible(child: Text(tr('Проверенный продавец'),
+                      style: TextStyle(color: AppColors.green, fontSize: 13, fontWeight: FontWeight.w600))),
+                ]),
               if (t != null)
                 Row(children: [
                   Icon(LucideIcons.clock, size: 13, color: AppColors.green),

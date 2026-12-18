@@ -821,6 +821,23 @@ def test_levels_by_sales():
         "Эксперт продаж", "Мастер продаж"]
 
 
+def _bought_with_code(seller: str, buyer: str, buyer_phone: str) -> str:
+    """A safe-deal order sent by delivery and closed by the buyer with the receipt code."""
+    import re
+
+    from app.core import channels
+
+    lid = _post(seller, delivery=True, price=9000)["id"]
+    order = client.post(f"{API}/orders", json={"listing_id": lid}, headers=_auth(buyer)).json()
+    client.post(f"{API}/payments/{order['payment_id']}/test-answer", json={"answer": "pay"}, headers=_auth(buyer))
+    assert client.post(f"{API}/orders/{order['id']}/ship", json={}, headers=_auth(seller)).status_code == 200
+    sms = next(a[1] for a in reversed(channels.sms.sent) if a[0] == buyer_phone and "код получения" in a[1])
+    code = re.search(r"»: (\d{6})", sms).group(1)
+    done = client.post(f"{API}/orders/{order['id']}/receive", json={"code": code}, headers=_auth(buyer)).json()
+    assert done["status"] == "completed" and done["can_review"]
+    return order["id"]
+
+
 def test_deal_review_rating_after_three_and_reply():
     seller = login_as("+77010000080")
     seller_id = client.get(f"{API}/profile/me", headers=_auth(seller)).json()["id"]
@@ -840,13 +857,18 @@ def test_deal_review_rating_after_three_and_reply():
         client.post(f"{API}/chats", json={"listing_id": listing2["id"], "text": "Беру"}, headers=_auth(buyer))
         _status(seller, listing2["id"], "sold")
         assert client.post(f"{API}/listings/{listing2['id']}/deal", headers=_auth(buyer)).status_code == 201
-        assert client.put(f"{API}/listings/{listing2['id']}/review", json={"rating": rating, "text": f"Отзыв {i}"},
-                          headers=_auth(buyer)).status_code == 200
+        # a purchase confirmed from the chat counts as a sale, but only the receipt code gives a review
+        assert client.put(f"{API}/listings/{listing2['id']}/review", json={"rating": 5},
+                          headers=_auth(buyer)).status_code == 403
+        order = _bought_with_code(seller, buyer, f"+7701000008{i + 1}")
+        r = client.put(f"{API}/orders/{order}/review", json={"rating": rating, "text": f"Отзыв {i}"},
+                       headers=_auth(buyer))
+        assert r.status_code == 200 and r.json()["review_rating"] == rating
         p = client.get(f"{API}/users/{seller_id}").json()
         if i < 2:
             assert p["rating"] is None and p["reviews"] == []  # published from three ratings
-    assert p["rating"] == 3.7 and len(p["reviews"]) == 3 and p["confirmed_sales"] == 3
-    assert p["sales"] == 6 and p["level"] == "Активный продавец"
+    assert p["rating"] == 3.7 and len(p["reviews"]) == 3 and p["confirmed_sales"] == 6
+    assert p["sales"] == 9 and p["level"] == "Активный продавец"
     assert "phone" not in p
     bad = next(r for r in p["reviews"] if r["rating"] == 2)
     good = next(r for r in p["reviews"] if r["rating"] == 5)
