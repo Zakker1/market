@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'login_screen.dart';
 import 'access_screen.dart';
+import 'orders_screen.dart';
 import 'chat_screen.dart';
 import 'favorites_screen.dart';
 import 'notifications_screen.dart';
@@ -123,6 +124,12 @@ class _ProfileViewState extends State<_ProfileView> {
           onPressed: () => showFeedbackDialog(context),
           icon: const Icon(LucideIcons.messageSquareWarning),
           label: Text(tr('Обратная связь')),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OrdersScreen())),
+          icon: const Icon(LucideIcons.package),
+          label: Text(tr('Покупки и продажи')),
         ),
         const SizedBox(height: 8),
         FilledButton.tonalIcon(

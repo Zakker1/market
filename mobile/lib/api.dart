@@ -341,6 +341,36 @@ class Payment {
   final DateTime? periodEnd;
 }
 
+class Order {
+  Order.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        listingId = j['listing_id'],
+        title = j['title'] ?? '',
+        amount = j['amount'] ?? 0,
+        method = j['method'] ?? 'button',
+        mode = j['mode'] ?? 'meet',
+        status = j['status'] ?? 'awaiting',
+        statusName = j['status_name'] ?? '',
+        role = j['role'] ?? 'buyer',
+        buyerPhone = j['buyer_phone'] ?? '',
+        tracking = j['tracking'] ?? '',
+        note = j['note'] ?? '',
+        paymentId = j['payment_id'],
+        createdAt = DateTime.parse(j['created_at']),
+        paidAt = _date(j['paid_at']),
+        shippedAt = _date(j['shipped_at']),
+        completedAt = _date(j['completed_at']),
+        actions = [for (final a in (j['actions'] as List? ?? [])) a as String];
+  final String id, listingId, title, method, mode, status, statusName, role, buyerPhone, tracking, note;
+  final String? paymentId;
+  final int amount;
+  final DateTime createdAt;
+  final DateTime? paidAt, shippedAt, completedAt;
+  final List<String> actions;
+  bool get remote => mode == 'remote';
+  bool get isSeller => role == 'seller';
+}
+
 class SellerReview {
   SellerReview.fromJson(Map<String, dynamic> j)
       : rating = j['rating'],
@@ -659,6 +689,26 @@ class Api {
   Future<(String?, int)> closing(String listingId) async {
     final data = await _send('GET', '/payments/closing/$listingId');
     return (data['plan'] as String?, data['price'] as int);
+  }
+
+  // ---------- safe deal ----------
+  Future<Order> buy(String listingId, {String method = 'button', String qr = ''}) async => Order.fromJson(
+      await _send('POST', '/orders', body: {'listing_id': listingId, 'method': method, 'qr': qr}));
+
+  Future<Order> invoice(String listingId, String phone, bool remote) async => Order.fromJson(await _send(
+      'POST', '/orders/invoice', body: {'listing_id': listingId, 'phone': phone, 'remote': remote}));
+
+  Future<List<Order>> orders() async => [for (final j in await _send('GET', '/orders')) Order.fromJson(j)];
+
+  Future<Order> order(String id) async => Order.fromJson(await _send('GET', '/orders/$id'));
+
+  Future<Order> orderAction(String id, String action, [Map<String, dynamic> body = const {}]) async =>
+      Order.fromJson(await _send('POST', '/orders/$id/$action', body: body));
+
+  /// The seller's QR for a listing and the order paid since [since] (polled by the QR screen).
+  Future<(String url, Order? paid)> sellerQr(String listingId, DateTime since) async {
+    final j = await _send('GET', '/orders/qr/$listingId', query: {'since': since.toUtc().toIso8601String()});
+    return (j['url'] as String, j['paid'] == null ? null : Order.fromJson(j['paid']));
   }
 
   Future<Payment> testPaymentAnswer(String id, bool pay) async =>

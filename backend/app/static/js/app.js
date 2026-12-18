@@ -1004,3 +1004,33 @@
     });
   }
 })();
+
+// Safe deal: the seller's QR screen waits for the payment and shows «Оплачено» without a reload.
+(() => {
+  const box = document.querySelector("[data-qr-poll]");
+  if (!box) return;
+  const wait = box.querySelector("[data-qr-wait]"), ok = box.querySelector("[data-qr-ok]");
+  let stopped = false;
+  const tick = async () => {
+    if (stopped) return;
+    try {
+      const r = await fetch(box.dataset.qrPoll, { credentials: "same-origin" });
+      if (r.ok) {
+        const data = await r.json();
+        if (data.paid) {
+          stopped = true;
+          if (wait) wait.hidden = true;
+          if (ok) {
+            ok.hidden = false;
+            const link = ok.querySelector("[data-qr-order]");
+            if (link && data.order) link.href = `/order/${encodeURIComponent(data.order)}`;
+          }
+          if (navigator.vibrate) navigator.vibrate(200);
+          return;
+        }
+      }
+    } catch (_) { /* offline for a moment: try again */ }
+    setTimeout(tick, document.hidden ? 8000 : 2500);
+  };
+  setTimeout(tick, 2500);
+})();
