@@ -25,6 +25,8 @@ _pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="notify")
 KINDS: dict[str, tuple[str, dict[str, bool]]] = {
     "chat": ("Новые сообщения", {"push": True, "telegram": True, "sms": False, "email": False}),
     "moderation": ("Решения модерации", {"push": True, "telegram": True, "sms": False, "email": True}),
+    "order": ("Покупки и продажи: оплата, отправка, получение", {"push": True, "telegram": True, "sms": False,
+                                                                 "email": True}),
     "listing": ("Резерв и срок объявлений", {"push": True, "telegram": True, "sms": False, "email": False}),
     "price": ("Цены в избранном", {"push": True, "telegram": True, "sms": False, "email": False}),
     "search": ("Новые совпадения по поиску", {"push": True, "telegram": True, "sms": False, "email": False}),

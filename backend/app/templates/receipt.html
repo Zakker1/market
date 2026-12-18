@@ -18,7 +18,8 @@
       <div><dt>{{ _("Способ") }}</dt><dd>{{ r.provider_label|t }}{% if r.payment.provider_ref %}<br><span class="muted small">{{ _("Номер у провайдера") }}: {{ r.payment.provider_ref }}</span>{% endif %}</dd></div>
       <div class="receipt__sum"><dt>{{ _("Сумма") }}</dt><dd>{{ r.payment.amount|money if r.payment.amount else "0 ₸" }}</dd></div>
     </dl>
-    <p class="muted small">{{ _("Оплата за цифровую услугу площадки. Деньги за товары площадка не принимает. Фискальный чек присылает платёжный провайдер, если он обязателен по закону.") }}</p>
+    {% if r.payment.kind == "order" %}<p class="muted small">{{ _("Оплата товара через безопасную сделку: деньги переводятся продавцу после подтверждения получения. Фискальный чек присылает платёжный провайдер, если он обязателен по закону.") }}</p>
+    {% else %}<p class="muted small">{{ _("Оплата за цифровую услугу площадки. Фискальный чек присылает платёжный провайдер, если он обязателен по закону.") }}</p>{% endif %}
     {% if not r.operator_bin %}<p class="small receipt__note">{{ _("Реквизиты оператора будут указаны после регистрации юридического лица.") }}</p>{% endif %}
     <div class="receipt__actions"><button class="btn btn--soft" type="button" data-print>{{ icon("check") }} {{ _("Распечатать или сохранить в PDF") }}</button><a class="btn btn--soft" href="/access">{{ _("К платежам") }}</a></div>
   </article>
