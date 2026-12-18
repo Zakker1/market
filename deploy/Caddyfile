@@ -1,7 +1,24 @@
-{$DOMAIN} {
+{
+	# Let's Encrypt writes here about certificate problems
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN}, www.{$DOMAIN} {
+	@www host www.{$DOMAIN}
+	redir @www https://{$DOMAIN}{uri} permanent
+
 	encode zstd gzip
 	# /metrics is read by Prometheus inside the network only
 	@metrics path /metrics
 	respond @metrics 404
+	request_body {
+		max_size 120MB
+	}
 	reverse_proxy app:8010
+}
+
+# GlitchTip (error monitoring) from docker-compose.monitoring.yml. Without it this name answers 502, harmless.
+{$ERRORS_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy glitchtip:8000
 }

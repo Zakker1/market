@@ -880,6 +880,12 @@ def help_page(request: Request):
     return render(request, "help.html", faq=FAQ, legal_docs=legal.DOCS)
 
 
+@router.get("/account-deletion", response_class=HTMLResponse)
+def account_deletion(request: Request):
+    """Public how-to for deleting an account: the URL Google Play asks for in the Data safety form."""
+    return render(request, "account_deletion.html")
+
+
 @router.get("/legal/{doc}", response_class=HTMLResponse)
 def legal_page(request: Request, doc: str):
     if doc not in legal.DOCS:

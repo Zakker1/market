@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'app_lock.dart';
+import 'crash_report.dart';
 import 'deep_link.dart';
 import 'i18n.dart';
 import 'screens/bot_screen.dart';
@@ -15,6 +16,7 @@ import 'widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  CrashReport.install();
   await Api.instance.restore();
   await loadLang();
   await loadThemeMode();

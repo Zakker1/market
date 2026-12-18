@@ -4,6 +4,31 @@
 Новые записи добавляются сверху. Граф знаний о проекте лежит в `docs/memory/knowledge-graph.jsonl`
 (MCP-сервер `memory`, см. `.mcp.json`).
 
+## 18.12.2026 — Подготовка к боевому запуску (ADR-0013)
+- Запрос: сервер, домен, резервные копии, мониторинг ошибок, публикация в Google Play и App Store. Сделано всё,
+  что можно без аккаунтов и оплаты; шаги владельца собраны в `docs/LAUNCH.md` (с ориентировочными ценами).
+- **Сервер**: `deploy/setup-server.sh` (Ubuntu 24.04: Docker, ufw, fail2ban, автообновления, swap, вход только по
+  ключу), `deploy/deploy.sh` (обновление, ожидание готовности, откат на коммит), workflow «Deploy» по SSH.
+  Caddy: www → основной домен, лимит тела 120 МБ, HTTP/3. Ротация логов Docker. Имя проекта compose `sauda`,
+  тома `sauda_*`.
+- **Найдено и исправлено**: боевой compose не выключал демо-данные (`SAUDA_SEED_DEMO_DATA` по умолчанию true),
+  демо-объявления попали бы к людям. Теперь false в compose, а `app/core/prodcheck.py` не даёт стартовать
+  с демо-данными, SQLite, адресом без https и тестовым ключом платежей.
+- **Копии**: дамп пишется во временный файл и переименовывается после проверки, контрольные суммы, метрика для
+  алерта «копии больше 26 часов», healthcheck контейнера; контейнер `offsite` (rclone) копирует на S3 в Казахстане;
+  `deploy/restore.sh` (список, проверка во временной базе, полное восстановление).
+- **Ошибки**: GlitchTip на своём сервере (`deploy/docker-compose.monitoring.yml`, совместим с Sentry), Prometheus,
+  Alertmanager в Telegram, node-exporter (диск, память). Backend: `sentry-sdk` 3, `app/core/errors.py` с маскировкой
+  телефонов, ИИН и токенов. Сайт (`static/js/errors.js`) и приложение (`lib/crash_report.dart`) шлют ошибки на
+  `POST /api/v1/client-errors` без ключа в клиенте.
+- **Магазины**: workflow «Android» (подписанный .aab, выгрузка в Play по выбору дорожки), тексты Play (ru, kk) и
+  App Store (ru, en) в `mobile/store/` с проверкой лимитов, анкеты Data safety и App Privacy, вход для проверяющих
+  (`SAUDA_REVIEW_PHONE/CODE`), публичная страница `/account-deletion` (ru, kk). iOS только для iPhone.
+- Проблема: glitchtip.com закрыт сетевыми правилами облака, установку взяли из репозитория на gitlab.com
+  (compose.yml и bin/run-all-in-one.sh: один процесс без Valkey, `VALKEY_URL=""`).
+- Проверено один раз в конце: pytest (все тесты), ruff, flutter analyze и test, `docker compose config`,
+  `caddy validate`, лимиты текстов магазинов. Казахские тексты вычитать носителю языка.
+
 ## 18.12.2026 — HTML-презентация «Sauda: что уже сделано»
 - Запрос: показать людям, что уже есть. Сделана презентация на 16 слайдов (артефакт Claude, открывается по ссылке
   с телефона): идея и принципы, 3D-главная, умный поиск, каталог, история цены, избранное гостя, безопасность,
