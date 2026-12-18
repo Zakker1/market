@@ -24,6 +24,7 @@ from .modules import (
     compare,
     disputes,
     favorites,
+    feed,
     feedback,
     identity,
     listings,
@@ -92,7 +93,7 @@ if settings.environment == "development":
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 for module in (auth, profile, catalog, listings, search, bot, moderation, admin, chat, notifications, favorites, payments,
-               reputation, tasks, compare, feedback, account, trust, shops, identity, orders, disputes):
+               reputation, tasks, compare, feedback, account, trust, shops, identity, feed, orders, disputes):
     app.include_router(module.router, prefix=settings.api_prefix)
 
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
@@ -113,7 +114,7 @@ SECURITY_HEADERS = {
 # Fonts are served from /static/fonts, so no third-party origin is allowed anywhere.
 # connect-src blob: lets the 3D loader decode the textures packed inside our own .glb files (it fetches a blob: URL).
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-       "font-src 'self'; img-src 'self' data: blob: {media}; "
+       "font-src 'self'; img-src 'self' data: blob: {media}; media-src 'self' blob: {media}; "
        "connect-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'")
 
 

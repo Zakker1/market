@@ -285,6 +285,21 @@
         "title": "Body_api_by_photo_api_v1_search_photo_post",
         "type": "object"
       },
+      "Body_describe_photo_api_v1_listings_describe_photo_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_describe_photo_api_v1_listings_describe_photo_post",
+        "type": "object"
+      },
       "Body_upload_photo_api_v1_listings__listing_id__photos_post": {
         "properties": {
           "file": {
@@ -298,6 +313,21 @@
           "file"
         ],
         "title": "Body_upload_photo_api_v1_listings__listing_id__photos_post",
+        "type": "object"
+      },
+      "Body_upload_video_api_v1_listings__listing_id__video_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_video_api_v1_listings__listing_id__video_post",
         "type": "object"
       },
       "BulkResult": {
@@ -1149,6 +1179,74 @@
         "title": "DisputeOut",
         "type": "object"
       },
+      "Draft": {
+        "properties": {
+          "attributes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Attributes",
+            "type": "object"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "price_hint": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Hint"
+          },
+          "similar": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Similar",
+            "type": "array"
+          },
+          "source": {
+            "default": "local",
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "title": "Draft",
+        "type": "object"
+      },
       "EditIn": {
         "properties": {
           "text": {
@@ -1307,6 +1405,81 @@
         "title": "FavoritesMergeIn",
         "type": "object"
       },
+      "Feed": {
+        "properties": {
+          "interests": {
+            "items": {
+              "$ref": "#/components/schemas/Interest"
+            },
+            "title": "Interests",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FeedItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "personal": {
+            "title": "Personal",
+            "type": "boolean"
+          },
+          "recent": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Listing"
+            },
+            "title": "Recent",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "interests",
+          "personal"
+        ],
+        "title": "Feed",
+        "type": "object"
+      },
+      "FeedItem": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "listing": {
+            "$ref": "#/components/schemas/Listing"
+          },
+          "reason": {
+            "default": "fresh",
+            "title": "Reason",
+            "type": "string"
+          },
+          "same_price": {
+            "default": false,
+            "title": "Same Price",
+            "type": "boolean"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "listing",
+          "why"
+        ],
+        "title": "FeedItem",
+        "type": "object"
+      },
       "FeedbackIn": {
         "properties": {
           "kind": {
@@ -1413,6 +1586,34 @@
           }
         },
         "title": "HideIn",
+        "type": "object"
+      },
+      "Interest": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "category",
+          "name",
+          "weight",
+          "source"
+        ],
+        "title": "Interest",
         "type": "object"
       },
       "InvoiceIn": {
@@ -1717,6 +1918,17 @@
               }
             ],
             "title": "Updated At"
+          },
+          "video_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Url"
           }
         },
         "required": [
@@ -6869,6 +7081,92 @@
         ]
       }
     },
+    "/api/v1/feed/for-you": {
+      "get": {
+        "description": "«Для вас»: по истории просмотров и избранному; платного продвижения нет.",
+        "operationId": "for_you_api_v1_feed_for_you_get",
+        "parameters": [
+          {
+            "description": "Гость: id избранного с устройства",
+            "in": "query",
+            "name": "seed",
+            "required": false,
+            "schema": {
+              "description": "Гость: id избранного с устройства",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 60,
+              "title": "Seed",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Гость: id недавно открытых объявлений с устройства, новые первыми",
+            "in": "query",
+            "name": "seen",
+            "required": false,
+            "schema": {
+              "description": "Гость: id недавно открытых объявлений с устройства, новые первыми",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 60,
+              "title": "Seen",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "For You",
+        "tags": [
+          "feed"
+        ]
+      }
+    },
     "/api/v1/feedback": {
       "get": {
         "operationId": "list_feedback_api_v1_feedback_get",
@@ -7406,6 +7704,60 @@
           }
         },
         "summary": "Bulk Status",
+        "tags": [
+          "listings"
+        ]
+      }
+    },
+    "/api/v1/listings/describe-photo": {
+      "post": {
+        "description": "Черновик заголовка, категории и описания по первому фото. Ничего не публикует.",
+        "operationId": "describe_photo_api_v1_listings_describe_photo_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_describe_photo_api_v1_listings_describe_photo_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Describe Photo",
         "tags": [
           "listings"
         ]
@@ -8576,6 +8928,119 @@
           }
         },
         "summary": "Get Translation",
+        "tags": [
+          "listings"
+        ]
+      }
+    },
+    "/api/v1/listings/{listing_id}/video": {
+      "delete": {
+        "operationId": "delete_video_api_v1_listings__listing_id__video_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "title": "Listing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Listing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Video",
+        "tags": [
+          "listings"
+        ]
+      },
+      "post": {
+        "description": "Видео до max_video_sec секунд (MP4, MOV или WebM); геометка из файла стирается.",
+        "operationId": "upload_video_api_v1_listings__listing_id__video_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "title": "Listing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_video_api_v1_listings__listing_id__video_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Listing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Video",
         "tags": [
           "listings"
         ]

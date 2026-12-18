@@ -129,3 +129,9 @@
 {"type": "relation", "from": "Решение: проверенный продавец, отзывы по коду, споры (ADR-0013)", "to": "Sauda", "relationType": "applies_to"}
 {"type": "relation", "from": "Проблема: регулярка кода получения ловила цифры заголовка", "to": "Sauda", "relationType": "applies_to"}
 {"type": "relation", "from": "Проблема: совпадение id миграций между ветками", "to": "Sauda", "relationType": "applies_to"}
+{"type": "entity", "name": "Решение: лента «Для вас» без оплаты", "entityType": "decision", "observations": ["18.12.2026: modules/feed.py, только просмотры и избранное человека (гость: id с устройства), порядок по свежести, причина у карточки, ADR-0012"]}
+{"type": "entity", "name": "Решение: видео и водяной знак", "entityType": "decision", "observations": ["18.12.2026: видео до 60 с, ffmpeg -> H.264 MP4 без метаданных с водяным знаком; без ffmpeg затираются ©xyz/loci; фото: знак Sauda на полном размере, миниатюры чистые"]}
+{"type": "entity", "name": "Проблема: однотонные картинки совпадают по dHash", "entityType": "problem", "observations": ["Тест describe-photo падал в общем прогоне: однотонные PNG из других тестов имеют тот же dHash. Решение: картинка с узором"]}
+{"type": "relation", "from": "Решение: лента «Для вас» без оплаты", "to": "Sauda", "relationType": "applies_to"}
+{"type": "relation", "from": "Решение: видео и водяной знак", "to": "Sauda", "relationType": "applies_to"}
+{"type": "relation", "from": "Проблема: однотонные картинки совпадают по dHash", "to": "Sauda", "relationType": "applies_to"}

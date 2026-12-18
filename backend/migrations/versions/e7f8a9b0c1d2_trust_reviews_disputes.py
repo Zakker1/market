@@ -1,7 +1,7 @@
 """verified seller (eGov), reviews by receipt code, order disputes
 
 Revision ID: e7f8a9b0c1d2
-Revises: d1e2f3a4b5c6
+Revises: f2a3b4c5d6e7
 Create Date: 2026-12-18 13:30:00
 
 """
@@ -14,7 +14,7 @@ import app.core.db
 
 
 revision: str = 'e7f8a9b0c1d2'
-down_revision: Union[str, Sequence[str], None] = 'd1e2f3a4b5c6'
+down_revision: Union[str, Sequence[str], None] = 'f2a3b4c5d6e7'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

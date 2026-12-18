@@ -210,6 +210,7 @@ class ListingRow(Base):
     # ADV-007: when the seller last confirmed the listing is still relevant; reminders sent so far (0, 30, 45, 60)
     confirmed_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     stale_stage: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    video_key: Mapped[str | None] = mapped_column(String(200), nullable=True)  # core/media.save_video
     price_history: Mapped[list[PriceHistoryRow]] = relationship(
         back_populates="listing", order_by="PriceHistoryRow.id", cascade="all, delete-orphan", lazy="selectin")
     photos: Mapped[list[PhotoRow]] = relationship(

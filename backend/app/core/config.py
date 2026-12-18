@@ -84,6 +84,14 @@ class Settings(BaseSettings):
     webrtc_turn_password: str = ""
     translate_url: str = ""  # LibreTranslate-compatible server with Kazakh, e.g. self-hosted in Kazakhstan
     translate_key: str = ""
+    # «Описание по фото»: an optional vision model reads the photo; without a key a local draft is made from
+    # similar listings and the picture's colour (core/describe.py). The key is the operator's, never the user's.
+    vision_api_key: str = ""
+    vision_model: str = "claude-opus-5-5"
+    max_video_mb: int = 50
+    max_video_sec: int = 60
+    watermark_text: str = "Sauda"  # put on every listing photo and video; empty turns it off
+    ffmpeg_path: str = "ffmpeg"  # video is converted to H.264 MP4 with the watermark when ffmpeg is installed
     pow_after: int = 3  # sign-in codes from one address in 15 minutes before a proof of work is asked (0: never)
     metrics_token: str = ""  # bearer token for /metrics; empty = only in development
     search_backend: str = "sql"  # sql | opensearch (ADR-0003)
