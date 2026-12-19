@@ -10,7 +10,7 @@
     <h1 class="rise" style="--d:1">{{ _("Опишите, что нужно, а бот найдёт") }}</h1>
     <a class="linkbtn rise" style="--d:2" href="/photo-search">{{ icon("camera") }} {{ _("Или найдите по фото") }}</a>
     <form class="botform rise" style="--d:2" action="/bot">
-      <textarea name="q" data-voice rows="2" placeholder="{{ _("Например: куплю 15 ноутбуков ThinkPad до 2,7 млн в Алматы") }}" aria-label="{{ _("Запрос") }}" required>{{ q }}</textarea>
+      <textarea name="q" data-voice data-enter-submit enterkeyhint="search" rows="2" placeholder="{{ _("Например: куплю 15 ноутбуков ThinkPad до 2,7 млн в Алматы") }}" aria-label="{{ _("Запрос") }}" required>{{ q }}</textarea>
       <button class="btn btn--accent btn--lg" type="submit">{{ icon("spark") }} {{ _("Найти") }}</button>
     </form>
     <div class="examples rise" style="--d:3">

@@ -424,4 +424,19 @@
   <p class="picker__empty" data-picker-empty {% if cmp_candidates %}hidden{% endif %}>{{ _("Похожих объявлений пока нет. Товар добавлен в сравнение, второй можно выбрать позже.") }}</p>
   <button class="btn btn--ghost-dark btn--block" type="button" data-picker-close>{{ _("Выбрать позже") }}</button>
 </dialog>
+{% if not is_owner and listing.status.value in ("active", "reserved") %}
+{# One-hand bar on phones: the main actions sit under the thumb, above the tab bar (hidden from 900px) #}
+<div class="thumbbar" aria-label="{{ _("Действия") }}">
+  <button class="thumbbar__ic{% if listing.id in fav_ids %} is-on{% endif %}" type="button" data-fav="{{ listing.id }}" aria-pressed="{{ 'true' if listing.id in fav_ids else 'false' }}" aria-label="{{ _("В избранное") }}">{{ icon("heart") }}</button>
+  <button class="thumbbar__ic" type="button" data-compare="{{ listing.id }}" aria-pressed="false" aria-label="{{ _("Сравнить") }}">{{ icon("layers") }}</button>
+  <form method="post" action="/listing/{{ listing.id }}/chat" class="thumbbar__main">
+    <button class="btn {{ 'btn--soft' if can_buy and not order else 'btn--accent' }} btn--block">{{ icon("chat") }} {{ _("Написать") }}</button>
+  </form>
+  {% if can_buy and not order %}
+  <form method="post" action="/listing/{{ listing.id }}/buy" class="thumbbar__main">
+    <button class="btn btn--accent btn--block">{{ icon("bag") }} {{ _("Купить") }}</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
 {% endblock %}

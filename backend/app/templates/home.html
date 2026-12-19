@@ -35,7 +35,7 @@
         <input type="hidden" name="direction" value="sale">
         <div class="hsearch__row">
           {{ icon("search") }}
-          <input name="q" data-voice placeholder="{{ _("iPhone 15 Pro, диван, шины R17…") }}" aria-label="{{ _("Что ищете") }}">
+          <input name="q" data-voice enterkeyhint="search" placeholder="{{ _("iPhone 15 Pro, диван, шины R17…") }}" aria-label="{{ _("Что ищете") }}">
           <select name="city" aria-label="{{ _("Город") }}">
             <option value="">{{ _("Весь Казахстан") }}</option>
             {% for c in cities %}<option value="{{ c }}">{{ c|t }}</option>{% endfor %}

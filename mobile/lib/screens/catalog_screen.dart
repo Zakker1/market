@@ -377,7 +377,9 @@ class CatalogScreenState extends State<CatalogScreen> {
   @override
   Widget build(BuildContext context) {
     final cat = _category == null ? null : Api.instance.categoryBySlug(_category!);
-    return SafeArea(
+    // One hand on a tall phone: the filters also sit at the bottom, under the thumb (the app bar icon stays)
+    return Stack(children: [
+      SafeArea(
       bottom: false,
       child: RefreshIndicator(
         onRefresh: () async => _reload(),
@@ -483,13 +485,27 @@ class CatalogScreenState extends State<CatalogScreen> {
                       ]),
                     ),
                   ),
-                  ListingGrid(items: items, list: list, padding: const EdgeInsets.fromLTRB(16, 6, 16, 32)),
+                  ListingGrid(items: items, list: list, padding: const EdgeInsets.fromLTRB(16, 6, 16, 104)),
                 ]),
               );
             },
           ),
         ]),
       ),
-    );
+    ),
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: 40,
+        child: Center(
+          child: FilledButton.icon(
+            onPressed: _openFilters,
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 48), shape: const StadiumBorder(), elevation: 4),
+            icon: const Icon(LucideIcons.slidersHorizontal, size: 18),
+            label: Text(_f.count > 0 ? '${tr('Фильтры')} · ${_f.count}' : tr('Фильтры')),
+          ),
+        ),
+      ),
+    ]);
   }
 }
