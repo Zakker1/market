@@ -19,10 +19,21 @@
   /* Live 3D background of the home hero: fetched only after the page has loaded and the browser is idle,
      never on a slow or metered connection or a very weak device (the CSS background stays there) */
   const hero3d = $("[data-hero3d]");
-  if (hero3d && !slowNet && !weak && window.WebGLRenderingContext) {
+  /* phones and narrow tablets keep the drawn background: there the scene is a faint ribbon that costs ~170 KB
+     and over a second of a busy main thread */
+  if (hero3d && !slowNet && !weak && window.WebGLRenderingContext && matchMedia("(min-width: 820px)").matches) {
     const go = () => import("/static/js/hero3d.js?v=18").catch(() => {});
     const idle = () => ("requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 600));
     if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true });
+  }
+
+  /* Listing on a phone: the floating action bar steps aside while the page's own «Написать продавцу» is in
+     clear view, so the same button is not shown twice on one screen */
+  const actBar = $(".thumbbar:not(.thumbbar--catalog)");
+  const ownCta = actBar && $$('form[action$="/chat"] button').find((b) => !actBar.contains(b));
+  if (ownCta && "IntersectionObserver" in window) {
+    new IntersectionObserver(([e]) => { actBar.classList.toggle("is-away", e.isIntersecting); actBar.inert = e.isIntersecting; },
+      { rootMargin: "0px 0px -170px 0px", threshold: 1 }).observe(ownCta);
   }
 
   /* Light or dark theme: the attribute switches at once, the cookie keeps the choice for the server-rendered pages */

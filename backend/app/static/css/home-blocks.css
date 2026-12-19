@@ -80,8 +80,13 @@
 .fc__mini { display: block; width: 30px; margin: -4px 0; }
 .fc__hist { max-height: 0; overflow: hidden; opacity: 0; color: var(--muted); font-size: 12px; transition: max-height .4s var(--ease), opacity .4s; }
 .fc:hover .fc__hist, .fc:focus-visible .fc__hist, .fc--lead .fc__hist { max-height: 40px; opacity: 1; }
+/* ten cards: 2 x 5 on phones, 3 x 3 on tablets (the tenth waits in the catalog), 5 x 2 on wide screens: no half-empty row */
+@media (min-width: 600px) and (max-width: 899px) {
+  .feed { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .feed > .fc:nth-child(10) { display: none; }
+}
+@media (min-width: 900px) { .feed { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; } }
 @media (min-width: 1000px) {
-  .feed { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
   .fc--lead { grid-row: span 2; }
   .fc--lead .fc__pic { aspect-ratio: auto; height: 100%; min-height: 300px; }
   .fc--lead { grid-template-rows: 1fr auto; }

@@ -193,3 +193,17 @@ def test_idempotency_key_reused_for_another_plan_fails_loudly(monkeypatch):
     assert again.json()["id"] == first.json()["id"]
     other = client.post(f"{API}/payments", json={"plan": "month", "idempotency_key": key}, headers=me)
     assert other.status_code == 422
+
+
+def test_pages_fetched_ahead_never_include_pages_that_change_state():
+    """Speculation Rules: only pages whose GET just reads are fetched before the click; never chats, notifications,
+    profile, logout or the language switch."""
+    assert client.get("/").headers["speculation-rules"] == '"/speculation-rules.json"'
+    assert "speculation-rules" not in client.get(f"{API}/health").headers
+    r = client.get("/speculation-rules.json")
+    assert r.headers["content-type"].startswith("application/speculationrules+json")
+    rules = r.json()["prefetch"]
+    allowed = {"/", "/catalog", "/bot", "/help", "/login", "/post", "/listing/*", "/catalog\\?*=*"}
+    for rule in rules:
+        assert set(rule["where"]["and"][0]["href_matches"]) <= allowed
+    assert rules[1]["eagerness"] == "conservative"  # a listing view is counted, so only once the press has begun

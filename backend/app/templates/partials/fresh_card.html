@@ -8,7 +8,7 @@
 {% set dropped = hist|length > 1 and hist[-1].price < hist[0].price %}
 <a class="fc{% if lead %} fc--lead{% endif %} reveal" href="/listing/{{ item.id }}" style="--i:{{ i }};--h:{{ item.hue }}">
   <span class="fc__pic{% if not item.photos %} fc__pic--art{% endif %}">
-    {% if item.photos %}<img src="{{ item.photos[0].url if lead else item.photos[0].thumb_url }}" alt="" loading="lazy" decoding="async">
+    {% if item.photos %}<img src="{{ item.photos[0].url if lead else item.photos[0].thumb_url }}" alt="" {% if i < 2 %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async">
     {% else %}<span class="fc__art">{{ cat_art(top) }}</span>{% endif %}
     <span class="fc__when{% if is_new(item.created_at) %} is-new{% endif %}">{% if is_new(item.created_at) %}{{ _("только что") }}{% else %}{{ item.created_at|ago }}{% endif %}</span>
   </span>

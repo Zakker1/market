@@ -143,6 +143,28 @@ async def same_origin_forms(request: Request, call_next):
     return await call_next(request)
 
 
+# Faster page changes in browsers that support Speculation Rules (others ignore the header): the next page is
+# fetched ahead of the click. Pages whose GET only reads are fetched on hover; a listing (its view is counted)
+# and a search (it is logged) only when the press has already begun, so nothing is counted that was not opened.
+# Chats, notifications, profile and the language switch (?hl=) are never fetched ahead.
+SPECULATION_RULES = {"prefetch": [
+    {"where": {"and": [{"href_matches": ["/", "/catalog", "/bot", "/help", "/login", "/post"]},
+                       {"not": {"href_matches": "/*\\?*=*"}},
+                       {"not": {"selector_matches": "[download], [target=_blank]"}}]},
+     "eagerness": "moderate"},
+    {"where": {"and": [{"href_matches": ["/listing/*", "/catalog\\?*=*"]},
+                       {"not": {"href_matches": "/*\\?*hl=*"}},
+                       {"not": {"selector_matches": "[download], [target=_blank]"}}]},
+     "eagerness": "conservative"},
+]}
+
+
+@app.get("/speculation-rules.json", include_in_schema=False)
+def speculation_rules():
+    return JSONResponse(SPECULATION_RULES, media_type="application/speculationrules+json",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
 def _cache_policy(path: str, query: str) -> str:
     """Browser cache for files. Versioned (?v=), fonts, vendor libraries and uploaded photos (unique names) never
     change under the same address, so the browser keeps them a year; anything else is rechecked after an hour."""
@@ -159,6 +181,8 @@ async def security_headers(request: Request, call_next):
     path = request.url.path
     if response.status_code == 200 and path.startswith(("/static/", "/media/")):
         response.headers.setdefault("Cache-Control", _cache_policy(path, request.url.query))
+    if response.headers.get("content-type", "").startswith("text/html"):
+        response.headers.setdefault("Speculation-Rules", '"/speculation-rules.json"')
     if not request.url.path.startswith(("/docs", "/redoc")):  # Swagger UI loads its scripts from a CDN
         media = (settings.s3_public_url or settings.s3_endpoint) if settings.media_backend == "s3" else ""
         response.headers.setdefault("Content-Security-Policy", CSP.format(media=media).replace("  ", " "))
