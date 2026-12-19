@@ -258,6 +258,13 @@ def create_for_order(account_id: str, order_id: str, amount: int) -> PaymentOut:
     with SessionLocal.begin() as s:
         waiting = s.scalar(select(PaymentRow).where(PaymentRow.target_id == order_id, PaymentRow.plan == "order",
                                                     PaymentRow.status.in_(["pending", "paid"])).limit(1))
+        if waiting is not None and waiting.status == "pending" and (waiting.amount != amount
+                                                                    or waiting.account_id != account_id):
+            # the order's sum changed (a new price) or another person pays it: the old checkout must not be
+            # payable any more, or the order would be closed with a sum that is not the order's
+            waiting.status = "failed"
+            _event(s, waiting.id, "failed", {"source": "replaced", "amount": waiting.amount, "new": amount})
+            waiting = None
         if waiting is not None:
             return _out(waiting, prov.checkout_url(waiting))
         row = PaymentRow(id=str(uuid.uuid4()), account_id=account_id, plan="order", amount=amount,
@@ -267,6 +274,16 @@ def create_for_order(account_id: str, order_id: str, amount: int) -> PaymentOut:
         _event(s, row.id, "created", {"plan": "order", "amount": amount, "order": order_id})
         s.flush()
         return _out(row, prov.checkout_url(row))
+
+
+def void_pending(order_id: str, reason: str) -> None:
+    """The order was cancelled before payment: its waiting checkout is closed, so it cannot be paid afterwards."""
+    with SessionLocal.begin() as s:
+        rows = s.scalars(select(PaymentRow).where(PaymentRow.target_id == order_id, PaymentRow.plan == "order",
+                                                  PaymentRow.status == "pending").with_for_update()).all()
+        for row in rows:
+            row.status = "failed"
+            _event(s, row.id, "failed", {"source": "order", "reason": reason})
 
 
 def refund(payment_id: str, reason: str, amount: int | None = None) -> None:
@@ -327,7 +344,7 @@ def confirm(payment_id: str, ok: bool, provider_ref: str = "", source: str = "we
     if out.kind == "order":
         from . import orders
 
-        orders.on_paid(out.order_id or "")
+        orders.on_paid(out.order_id or "", out.id, out.amount)
         return out
     title = "Оплата прошла, пакет включён" if out.kind == "pack" else "Оплата прошла, доступ включён"
     notify.notify(account_id, "listing", title,

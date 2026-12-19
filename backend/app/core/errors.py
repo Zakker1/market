@@ -68,7 +68,8 @@ def report_client(source: str, message: str, stack: str = "", context: dict | No
     """An error from the website or the mobile app (POST /api/v1/client-errors)."""
     tags = {"source": source}
     extra = _scrub({"stack": stack[:8000], **(context or {})})
-    log.warning("client error %s: %s", source, mask(message)[:300])
+    # anyone can post here: line breaks are flattened so a report cannot forge extra log lines
+    log.warning("client error %s: %s", source, " ".join(mask(message)[:300].split()))
     if not enabled:
         return
     import sentry_sdk

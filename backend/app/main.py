@@ -84,7 +84,12 @@ API_TAGS = [
 
 errors.init()  # before the app is built, so the FastAPI integration wraps it
 
+# Swagger UI, ReDoc and the schema are a map of every endpoint: open in development only. The contract for
+# clients lives in docs/api/openapi.json (scripts/export_openapi.py builds it without a running server).
+_DEV = settings.environment == "development"
 app = FastAPI(title=f"{settings.app_name} API", version="1.0.0", lifespan=lifespan, openapi_tags=API_TAGS,
+              docs_url="/docs" if _DEV else None, redoc_url="/redoc" if _DEV else None,
+              openapi_url="/openapi.json" if _DEV else None,
               description="Внутренний API маркетплейса (версия в пути: /api/v1). Правила ошибок, пагинации и "
                           "идемпотентности описаны в docs/api/README.md.")
 

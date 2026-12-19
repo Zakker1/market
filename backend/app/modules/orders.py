@@ -252,8 +252,25 @@ def invoice(seller: Account, listing_id: str, phone: str, remote: bool | None = 
 
 # ---------- steps ----------
 
-def on_paid(order_id: str) -> None:
-    """Called by payments.confirm once the provider confirmed the money."""
+def on_paid(order_id: str, payment_id: str | None = None, paid_amount: int | None = None) -> None:
+    """Called by payments.confirm once the provider confirmed the money.
+
+    Money that cannot be matched to a waiting order goes straight back: the order was cancelled while the
+    checkout page was open, the sum differs from the order's, or the payment is not the order's."""
+    with SessionLocal.begin() as s:
+        r = s.get(OrderRow, order_id, with_for_update=True)
+        stale = (r is None or r.status != "awaiting"
+                 or (payment_id is not None and r.payment_id not in (None, payment_id))
+                 or (paid_amount is not None and paid_amount != r.amount))
+        if stale:
+            late_buyer, late_title = (r.buyer_id, r.title) if r is not None else (None, "")
+        elif payment_id is not None:
+            r.payment_id = payment_id
+    if stale:
+        if payment_id:
+            pay.refund(payment_id, "payment for an order that is no longer waiting")
+            _tell(late_buyer, "Заказ уже закрыт, деньги вернутся", f"«{late_title}». Оплата пришла после отмены заказа", order_id)
+        return
     with SessionLocal.begin() as s:
         r = s.get(OrderRow, order_id, with_for_update=True)
         if r is None or r.status != "awaiting":
@@ -401,6 +418,8 @@ def cancel(account: Account, order_id: str) -> OrderOut:
         was_paid = r.status == "paid"
         r.status = "cancelled"
         listing_id, seller, buyer, title = r.listing_id, r.seller_id, r.buyer_id, r.title
+    if not was_paid:
+        pay.void_pending(order_id, f"cancelled by {role}")
     if refund_id:
         pay.refund(refund_id, f"cancelled by {role}")
     if was_paid:

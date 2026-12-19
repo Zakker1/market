@@ -54,6 +54,7 @@ STATUS_NAMES = {S.draft: "Черновик", S.active: "Активно", S.reser
                 S.archived: "В архиве", S.pending: "На проверке", S.rejected: "Отклонено"}
 PRIVATE = (S.draft, S.pending, S.rejected)  # seen only by the owner and moderators
 MAX_ITEMS = 50
+MAX_PRICE = Decimal("1e12")  # a price beyond any real one would overflow the column and the order amount
 EDITABLE = ("title", "description", "category", "quantity", "condition", "city", "district", "exchange_for",
             "attributes", "delivery")
 Attrs = dict[str, str]
@@ -64,7 +65,7 @@ class ListingIn(BaseModel):
     title: str = Field(min_length=3, max_length=120)
     description: str = Field(default="", max_length=4000)
     category: str
-    price: Decimal = Field(ge=0)
+    price: Decimal = Field(ge=0, le=MAX_PRICE)
     quantity: int = Field(default=1, ge=1, le=10000)
     condition: Condition = Condition.used
     city: str
@@ -104,7 +105,7 @@ class ListingEdit(BaseModel):
 
 
 class PriceIn(BaseModel):
-    price: Decimal = Field(ge=0)
+    price: Decimal = Field(ge=0, le=MAX_PRICE)
 
 
 class StatusIn(BaseModel):
@@ -612,12 +613,9 @@ def mortgage_presets():
 
 
 @router.get("/{listing_id}/calendar", response_model=Calendar)
-def calendar(listing_id: str):
+def calendar(listing_id: str, account: Account | None = Depends(optional_account)):
     """Daily rental: nights taken from today on (a year ahead); anyone can see them, no names."""
-    x = repo.listing_by_id(listing_id)
-    if x is None:
-        raise HTTPException(404, "Listing not found")
-    return _calendar(x)
+    return _calendar(visible_listing(listing_id, account))  # a draft's calendar is the owner's only
 
 
 @router.put("/{listing_id}/calendar", response_model=Calendar)
