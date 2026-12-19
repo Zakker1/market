@@ -76,6 +76,18 @@
     });
   }
 
+  /* Smart search: Enter sends the query (Shift+Enter makes a new line), so the keyboard's «Search» key works */
+  $$("textarea[data-enter-submit]").forEach((t) => t.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && t.value.trim()) { e.preventDefault(); t.form.requestSubmit(); }
+  }));
+
+  /* Photo upload zone: show the chosen file's name in place of the prompt */
+  $$("input[data-file]").forEach((inp) => inp.addEventListener("change", () => {
+    const name = inp.closest("label")?.querySelector("[data-file-name]");
+    if (name && inp.files.length) name.textContent = inp.files[0].name;
+    inp.closest("label")?.classList.toggle("is-set", inp.files.length > 0);
+  }));
+
   /* Proof of work on sign-in (ADR-0006): find n so that sha256("salt:n") starts with `bits` zero bits, then send */
   const powField = $("[data-pow]");
   if (powField && crypto.subtle) {
@@ -867,7 +879,7 @@
             box.querySelectorAll(".reveal").forEach((el) => io.observe(el));
             box.querySelectorAll("[data-fav]").forEach((b) => setFav(b, true, tr("В избранном"), tr("В избранное")));
             const total = $("[data-fav-total]");
-            if (total) total.textContent = box.children.length;
+            if (total) { total.textContent = box.children.length; total.hidden = !box.children.length; }
           }
         } catch (_) { /* offline: the empty note stays */ }
       }

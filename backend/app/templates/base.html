@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="/static/fonts/fonts.css?v=2">
   <script src="/static/js/theme-init.js?v=2"></script>
   <script src="/static/js/errors.js?v=1" defer></script>
-  <link rel="stylesheet" href="/static/css/app.css?v=61">
+  <link rel="stylesheet" href="/static/css/app.css?v=65">
   <link rel="stylesheet" href="/static/css/category-art.css?v=2">
   <link rel="stylesheet" href="/static/css/home-blocks.css?v=2">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -45,7 +45,7 @@
     </a>
     <form class="top__search" action="/catalog" role="search">
       {{ icon("search") }}
-      <input name="q" placeholder="{{ _("Поиск объявлений") }}" aria-label="{{ _("Поиск по объявлениям") }}" value="{{ filters.q if filters else '' }}">
+      <input name="q" enterkeyhint="search" placeholder="{{ _("Поиск объявлений") }}" aria-label="{{ _("Поиск по объявлениям") }}" value="{{ filters.q if filters else '' }}">
     </form>
     <nav class="top__nav{% if user %} top__nav--full{% endif %}{% if user and (can(user, Perm.moderate) or can(user, Perm.users_view) or can(user, Perm.audit_view)) %} top__nav--staff{% endif %}" aria-label="{{ _("Основное меню") }}">
       <a href="/catalog" title="{{ _("Каталог") }}" class="{% if request.url.path == '/catalog' %}is-on{% endif %}">{{ icon("grid") }} <span class="lbl">{{ _("Каталог") }}</span></a>
@@ -116,6 +116,6 @@
 
 <button class="totop" type="button" data-totop aria-label="{{ _("Наверх") }}" hidden>{{ icon("arrow") }}</button>
 {% if js_i18n %}<script type="application/json" id="js-i18n">{{ js_i18n|tojson }}</script>
-{% endif %}<script src="/static/js/app.js?v=30" defer></script>
+{% endif %}<script src="/static/js/app.js?v=32" defer></script>
 </body>
 </html>
