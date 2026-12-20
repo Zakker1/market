@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'api.dart';
 
 /// Uncaught Dart errors go to the server (POST /client-errors), which masks personal data and forwards them to
-/// GlitchTip/Sentry (ADR-0013). No SDK and no key in the app. Debug builds only print. At most 10 reports per run,
+/// GlitchTip/Sentry (ADR-0014). No SDK and no key in the app. Debug builds only print. At most 10 reports per run,
 /// the same message once.
 class CrashReport {
   static const version = String.fromEnvironment('APP_VERSION', defaultValue: '1.0.0');

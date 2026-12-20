@@ -1,4 +1,4 @@
-"""Disputes on safe-deal orders: «Проблема с заказом» (ADR-0013).
+"""Disputes on safe-deal orders: «Проблема с заказом» (ADR-0016).
 
 1. The buyer presses «Проблема с заказом» on a paid or shipped order and picks a reason. The order becomes
    `disputed`: the money stays frozen, the 14-day auto-close does not apply.

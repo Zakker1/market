@@ -1,4 +1,4 @@
-"""Error monitoring (launch prep, ADR-0013): server exceptions and client error reports go to a Sentry-compatible
+"""Error monitoring (launch prep, ADR-0014): server exceptions and client error reports go to a Sentry-compatible
 service, preferably GlitchTip running on our own server in Kazakhstan (deploy/docker-compose.monitoring.yml).
 
 Off when SAUDA_SENTRY_DSN is empty (development, tests). Personal data is not sent: no request bodies, cookies,
