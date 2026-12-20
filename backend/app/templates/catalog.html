@@ -174,6 +174,7 @@
           </select>
         </label>
       </form>
+      <a class="iconbtn iconbtn--map" href="/map?{{ {"q": filters.q, "category": filters.category, "city": filters.city, "direction": filters.direction or "sale"}|urlencode }}" title="{{ _("На карте") }}" aria-label="{{ _("На карте") }}">{{ icon("pin") }}</a>
       <div class="viewtoggle" role="group" aria-label="{{ _("Вид выдачи") }}">
         <button type="button" class="iconbtn{% if view != 'list' %} is-on{% endif %}" data-view="grid" aria-pressed="{{ 'false' if view == 'list' else 'true' }}" aria-label="{{ _("Плиткой") }}" title="{{ _("Плиткой") }}">{{ icon("grid") }}</button>
         <button type="button" class="iconbtn{% if view == 'list' %} is-on{% endif %}" data-view="list" aria-pressed="{{ 'true' if view == 'list' else 'false' }}" aria-label="{{ _("Списком") }}" title="{{ _("Списком") }}">{{ icon("list") }}</button>

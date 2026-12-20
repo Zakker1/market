@@ -39,7 +39,7 @@ INVOICE_TIME = timedelta(hours=24)
 AUTO_RELEASE = timedelta(days=14)
 CODE_TRIES = 5
 INVOICES_PER_DAY = 20
-code_limiter = RateLimiter(limit=3, window_seconds=60 * 60)  # receipt codes per order: SMS costs money
+code_limiter = RateLimiter(limit=3, window_seconds=60 * 60, name="receipt-code")  # receipt codes per order: SMS costs money
 STATUS_NAMES = {"awaiting": "Ждёт оплаты", "paid": "Оплачено", "shipped": "Отправлено", "completed": "Завершено",
                 "cancelled": "Отменено", "disputed": "Спор: деньги заморожены", "refunded": "Деньги возвращены"}
 

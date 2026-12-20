@@ -26,7 +26,7 @@ TTL = 120
 _lock = Lock()
 _signals: dict[int, list[dict]] = defaultdict(list)
 _seq = 0
-signal_limiter = RateLimiter(limit=240, window_seconds=60)  # ICE candidates come in bursts
+signal_limiter = RateLimiter(limit=240, window_seconds=60, name="call-signal")  # ICE candidates come in bursts
 
 
 class SignalIn(BaseModel):

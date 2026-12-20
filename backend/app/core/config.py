@@ -93,6 +93,18 @@ class Settings(BaseSettings):
     watermark_text: str = "Sauda"  # put on every listing photo and video; empty turns it off
     ffmpeg_path: str = "ffmpeg"  # video is converted to H.264 MP4 with the watermark when ffmpeg is installed
     pow_after: int = 3  # sign-in codes from one address in 15 minutes before a proof of work is asked (0: never)
+    # Staff sign-in (ADR-0017). Phones listed here become admins when they sign in (comma separated).
+    admin_phones: str = ""
+    # Second factor for support, moderators and admins: a code from an authenticator app after the SMS code.
+    # auto = required everywhere except development; on / off force it.
+    staff_2fa: str = "auto"
+    staff_otp_key: str = ""  # encrypts TOTP secrets; empty = derived from SAUDA_PAYMENT_WEBHOOK_SECRET
+    # Map search (/map). Tiles: OpenStreetMap is fine for development and small traffic (its usage policy forbids
+    # heavy use); for launch point this to own tiles (Protomaps/OpenMapTiles in KZ) or a paid provider.
+    map_tiles_url: str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    map_attribution: str = "© OpenStreetMap"
+    # Shared rate-limit counters for several workers or servers, e.g. redis://redis:6379/0; empty = memory
+    redis_url: str = ""
     metrics_token: str = ""  # bearer token for /metrics; empty = only in development
     search_backend: str = "sql"  # sql | opensearch (ADR-0003)
     opensearch_url: str = "http://localhost:9200"

@@ -148,6 +148,11 @@
             "title": "Role",
             "type": "string"
           },
+          "role_pending": {
+            "default": "",
+            "title": "Role Pending",
+            "type": "string"
+          },
           "seller_type": {
             "$ref": "#/components/schemas/SellerType",
             "default": "private"
@@ -4102,6 +4107,21 @@
         "title": "ShopOut",
         "type": "object"
       },
+      "StaffCodeIn": {
+        "properties": {
+          "code": {
+            "maxLength": 12,
+            "minLength": 6,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "StaffCodeIn",
+        "type": "object"
+      },
       "Stats": {
         "properties": {
           "chats": {
@@ -5922,6 +5942,58 @@
           }
         },
         "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/staff-2fa": {
+      "post": {
+        "description": "The app's version of /admin/2fa: confirms this session for staff work with a code from the authenticator.\nThe app does not set up the authenticator: the first time is on the site, where the QR is shown.",
+        "operationId": "staff_2fa_api_v1_auth_staff_2fa_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Staff 2Fa",
         "tags": [
           "auth"
         ]

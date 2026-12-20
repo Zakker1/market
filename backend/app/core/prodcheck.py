@@ -6,6 +6,7 @@ Runs when SAUDA_ENVIRONMENT is anything but "development".
 from __future__ import annotations
 
 import logging
+import os
 
 from .config import settings
 
@@ -48,6 +49,12 @@ def problems() -> tuple[list[str], list[str]]:
     if bool(settings.review_phone) != bool(settings.review_code) or \
             (settings.review_code and (len(settings.review_code) != 6 or settings.review_code == settings.dev_sms_code)):
         fatal.append("SAUDA_REVIEW_PHONE и SAUDA_REVIEW_CODE: задаются вместе, код из 6 случайных цифр")
+    if (settings.staff_2fa or "auto").lower() not in ("auto", "on"):
+        fatal.append("SAUDA_STAFF_2FA: в продакшене вход сотрудников только с кодом из приложения (auto или on)")
+    if settings.staff_otp_key and weak(settings.staff_otp_key):
+        fatal.append("SAUDA_STAFF_OTP_KEY: случайный ключ не короче 32 символов или пусто")
+    if int(os.environ.get("WORKERS", "1") or 1) > 1 and not settings.redis_url:
+        warn.append("WORKERS больше 1 без SAUDA_REDIS_URL: лимиты входа умножатся на число процессов")
     if not settings.metrics_token:
         warn.append("SAUDA_METRICS_TOKEN пуст: /metrics закрыт, Prometheus ничего не соберёт")
     if not settings.sentry_dsn:

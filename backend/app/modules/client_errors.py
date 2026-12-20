@@ -15,7 +15,7 @@ from ..core import errors, observability
 from ..core.ratelimit import RateLimiter, client_ip
 
 router = APIRouter(tags=["system"])
-limiter = RateLimiter(limit=30, window_seconds=10 * 60)
+limiter = RateLimiter(limit=30, window_seconds=10 * 60, name="client-errors")
 
 
 class ClientError(BaseModel):

@@ -178,7 +178,7 @@ def test_redirect_target_with_control_characters_stays_on_site():
 def test_rate_limiter_forgets_stale_keys():
     from app.core.ratelimit import RateLimiter
 
-    lim = RateLimiter(limit=5, window_seconds=-1)  # every hit is already outside the window
+    lim = RateLimiter(limit=5, window_seconds=-1, name="test-stale")  # every hit is already outside the window
     for i in range(2000):
         lim.hit(f"k{i}")
     assert len(lim.hits) < 1000  # random one-off keys do not pile up in memory

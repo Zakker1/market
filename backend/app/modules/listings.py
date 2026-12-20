@@ -630,7 +630,7 @@ def set_calendar(listing_id: str, body: BusyIn, account: Account = Depends(curre
 
 # ---------- «Описание по фото» ----------
 
-describe_limiter = RateLimiter(30, 3600)  # per account: the vision model costs money, the local draft CPU
+describe_limiter = RateLimiter(30, 3600, name="describe")  # per account: the vision model costs money, the local draft CPU
 
 
 def describe(data: bytes, account: Account) -> describe_mod.Draft:

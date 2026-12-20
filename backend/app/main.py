@@ -124,8 +124,16 @@ SECURITY_HEADERS = {
 # Fonts are served from /static/fonts, so no third-party origin is allowed anywhere.
 # connect-src blob: lets the 3D loader decode the textures packed inside our own .glb files (it fetches a blob: URL).
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-       "font-src 'self'; img-src 'self' data: blob: {media}; media-src 'self' blob: {media}; "
+       "font-src 'self'; img-src 'self' data: blob: {media} {tiles}; media-src 'self' blob: {media}; "
        "connect-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'")
+
+
+def map_tiles_origin() -> str:
+    from urllib.parse import urlsplit
+
+    u = urlsplit(settings.map_tiles_url)
+    host = u.netloc.replace("{s}.", "*.")  # tile servers with a, b, c subdomains
+    return f"{u.scheme}://{host}" if u.scheme in ("https", "http") and host and "{" not in host else ""
 
 
 app.middleware("http")(observability.middleware)
@@ -190,7 +198,9 @@ async def security_headers(request: Request, call_next):
         response.headers.setdefault("Speculation-Rules", '"/speculation-rules.json"')
     if not request.url.path.startswith(("/docs", "/redoc")):  # Swagger UI loads its scripts from a CDN
         media = (settings.s3_public_url or settings.s3_endpoint) if settings.media_backend == "s3" else ""
-        response.headers.setdefault("Content-Security-Policy", CSP.format(media=media).replace("  ", " "))
+        tiles = map_tiles_origin() if path == "/map" else ""  # map tiles (settings.map_tiles_url), only there
+        response.headers.setdefault("Content-Security-Policy",
+                                    CSP.format(media=media, tiles=tiles).replace("   ", " ").replace("  ", " "))
     if settings.environment != "development":
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response

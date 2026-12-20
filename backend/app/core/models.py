@@ -131,6 +131,7 @@ class Account(BaseModel):
     city: str = "Алматы"
     seller_type: SellerType = SellerType.private
     role: str = "user"  # user | support | moderator | admin (see core/rbac.py)
+    role_pending: str = ""  # staff role waiting for the second factor in this session; until then role is "user"
     blocked: bool = False
     blocked_reason: str = ""
     email: str = ""

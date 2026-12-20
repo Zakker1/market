@@ -14,10 +14,13 @@ services:
       SAUDA_SEED_DEMO_DATA: "false"   # demo listings never reach real people (prodcheck also refuses them)
       SAUDA_DATABASE_URL: postgresql+psycopg://sauda:${POSTGRES_PASSWORD}@db:5432/sauda
       SAUDA_RELEASE: ${SAUDA_RELEASE:-unknown}
+      SAUDA_REDIS_URL: redis://redis:6379/0   # rate limits shared by all workers (WORKERS in .env)
     volumes:
       - media:/app/media
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     restart: unless-stopped
     logging: &logs
@@ -38,6 +41,16 @@ services:
       retries: 10
     shm_size: 256m
     restart: unless-stopped   # no published port: only the app reaches the database
+    logging: *logs
+
+  redis:   # Valkey (open Redis fork): only rate-limit counters, nothing to back up
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "volatile-lru"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped   # no published port
     logging: *logs
 
   caddy:

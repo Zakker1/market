@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="/static/fonts/fonts.css?v=2">
   <script src="/static/js/theme-init.js?v=2"></script>
   <script src="/static/js/errors.js?v=1" defer></script>
-  <link rel="stylesheet" href="/static/css/app.css?v=68">
+  <link rel="stylesheet" href="/static/css/app.css?v=69">
   <link rel="stylesheet" href="/static/css/category-art.css?v=2">
   <link rel="stylesheet" href="/static/css/home-blocks.css?v=3">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -52,7 +52,7 @@
       <a href="/bot" title="{{ _("Умный поиск") }}" class="{% if request.url.path == '/bot' %}is-on{% endif %}">{{ icon("magic") }} <span class="lbl">{{ _("Умный поиск") }}</span></a>
       {% if user %}
         {% if can(user, Perm.moderate) %}<a href="/moderation" title="{{ _("Модерация") }}" class="{% if request.url.path == '/moderation' %}is-on{% endif %}">{{ icon("shield") }} <span class="lbl">{{ _("Модерация") }}</span></a>{% endif %}
-        {% if can(user, Perm.users_view) or can(user, Perm.audit_view) or can(user, Perm.categories_manage) %}<a href="/admin" title="{{ _("Админка") }}" class="{% if request.url.path == '/admin' %}is-on{% endif %}">{{ icon("chart") }} <span class="lbl">{{ _("Админка") }}</span></a>{% endif %}
+        {% if user.role_pending or can(user, Perm.users_view) or can(user, Perm.audit_view) or can(user, Perm.categories_manage) %}<a href="/admin" title="{{ _("Админка") }}" class="{% if request.url.path == '/admin' %}is-on{% endif %}">{{ icon("chart") }} <span class="lbl">{{ _("Админка") }}</span></a>{% endif %}
         <a href="/notifications" class="top__bell{% if request.url.path == '/notifications' %} is-on{% endif %}" aria-label="{{ _("Уведомления") }}{% if bell %}: {{ bell }} {{ _("новых") }}{% endif %}">{{ icon("bell") }}{% if bell %}<b class="count">{{ bell }}</b>{% endif %}</a>
         <a href="/favorites" class="{% if request.url.path == '/favorites' %}is-on{% endif %}" aria-label="{{ _("Избранное") }}">{{ icon("heart") }}</a>
         <a href="/chats" title="{{ _("Сообщения") }}" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }} <span class="lbl">{{ _("Сообщения") }}</span>{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</a>
@@ -116,6 +116,6 @@
 
 <button class="totop" type="button" data-totop aria-label="{{ _("Наверх") }}" hidden>{{ icon("arrow") }}</button>
 {% if js_i18n %}<script type="application/json" id="js-i18n">{{ js_i18n|tojson }}</script>
-{% endif %}<script src="/static/js/app.js?v=33" defer></script>
+{% endif %}<script src="/static/js/app.js?v=34" defer></script>
 </body>
 </html>

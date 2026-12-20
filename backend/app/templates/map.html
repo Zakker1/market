@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon with context %}
+{% from "partials/forms.html" import category_options with context %}
+{% block title %}{{ _("Объявления на карте") }} · {{ app_name }}{% endblock %}
+{% block body_class %}page-map{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css?v=1.9.4">
+<div class="pagehead pagehead--map">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/">{{ _("Главная") }}</a><span>/</span><a href="/catalog">{{ _("Каталог") }}</a><span>/</span><span>{{ _("На карте") }}</span></nav>
+    <h1>{{ _("Объявления на карте") }}</h1>
+    <form class="mapbar" method="get" action="/map" data-map-form>
+      <label class="field mapbar__q"><span class="sr">{{ _("Что ищете") }}</span>
+        <input type="search" name="q" value="{{ q }}" placeholder="{{ _("Что ищете?") }}" maxlength="300"></label>
+      <label class="field"><span class="sr">{{ _("Категория") }}</span>
+        <select name="category"><option value="">{{ _("Все категории") }}</option>{{ category_options(sections, category, True) }}</select></label>
+      <label class="field"><span class="sr">{{ _("Город") }}</span>
+        <select name="city"><option value="">{{ _("Весь Казахстан") }}</option>
+          {% for c in cities %}<option value="{{ c }}" {% if c == city %}selected{% endif %}>{{ c|t }}</option>{% endfor %}</select></label>
+      <input type="hidden" name="direction" value="{{ direction }}">
+      <button class="btn btn--accent" type="submit">{{ icon("search") }} {{ _("Найти") }}</button>
+      <a class="btn btn--soft" href="/catalog?{{ request.query_params }}">{{ icon("list") }} {{ _("Списком") }}</a>
+    </form>
+    <p class="small muted mapnote">{{ icon("shield") }} {{ _("Точка показывает район, а не адрес: точный адрес продавца скрыт.") }} <span data-map-total></span></p>
+  </div>
+</div>
+<div class="wrap mapwrap">
+  <div class="map" id="map" role="region" aria-label="{{ _("Карта объявлений") }}"
+       data-tiles="{{ tiles }}" data-attribution="{{ attribution }}"
+       data-centre="{{ centre|join(',') if centre else '' }}"
+       data-t-all="{{ _("Все объявления здесь") }}" data-t-found="{{ _("Найдено:") }}" data-t-empty="{{ _("Ничего не нашлось. Попробуйте другой запрос или город.") }}"
+       data-t-currency="₸"></div>
+  <ol class="mapplaces" data-map-list aria-label="{{ _("Места на карте") }}"></ol>
+</div>
+<script src="/static/vendor/leaflet/leaflet.js?v=1.9.4" defer></script>
+<script src="/static/js/map.js?v=1" defer></script>
+{% endblock %}

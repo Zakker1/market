@@ -13,6 +13,7 @@ from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile  # request.form() returns the Starlette class
 
@@ -342,6 +343,48 @@ def for_you_cards(request: Request, seed: str = "", seen: str = ""):
 PAGE = 24
 
 
+# ---------- map search: listings by district centre, never the exact address ----------
+
+MAP_ITEMS = 6  # listings shown in a marker's popup; the rest open in the catalog
+
+
+@router.get("/map", response_class=HTMLResponse)
+def map_page(request: Request, q: str = "", category: str = "", city: str = "", direction: str = "sale"):
+    return render(request, "map.html", q=q[:300], category=category, city=city if city in geo.CITIES else "",
+                  direction=direction if direction in Direction._value2member_map_ else "",
+                  tiles=settings.map_tiles_url, attribution=settings.map_attribution,
+                  centre=geo.point(city) if city in geo.CITIES else None)
+
+
+@router.get("/map/points")
+def map_points(q: str = "", category: str = "", city: str = "", direction: str = "sale",
+               price_min: str = "", price_max: str = ""):
+    """Listings grouped by district (or city) centre: one point per place with the count and a few cards."""
+    d = Direction(direction) if direction in Direction._value2member_map_ else None
+    items = search_listings(q[:300] or None, d, category or None, city or None, _dec(price_min), _dec(price_max))
+    places: dict[tuple[str, str], dict] = {}
+    for x in items:
+        district = x.district if x.district in geo.DISTRICTS.get(x.city, {}) else ""
+        where = geo.point(x.city, district or None)
+        if where is None:
+            continue
+        p = places.setdefault((x.city, district), {"lat": where[0], "lng": where[1], "city": x.city,
+                                                    "district": district, "count": 0, "items": []})
+        p["count"] += 1
+        if len(p["items"]) < MAP_ITEMS:
+            p["items"].append({"id": x.id, "title": x.title, "price": int(x.price),
+                               "thumb": x.photos[0].thumb_url if x.photos else None})
+    out = []
+    for p in places.values():
+        link = {"city": p["city"], **({"district": p["district"]} if p["district"] else {}),
+                **({"q": q} if q else {}), **({"category": category} if category else {}),
+                **({"direction": direction} if direction else {})}
+        p["href"] = f"/catalog?{urlencode(link)}"
+        out.append(p)
+    out.sort(key=lambda p: -p["count"])
+    return JSONResponse({"total": len(items), "places": out}, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/catalog", response_class=HTMLResponse)
 def catalog(request: Request, q: str = "", direction: str = "", category: str = "", city: str = "",
             price_min: str = "", price_max: str = "", condition: str = "", sort: str = "new",
@@ -664,6 +707,8 @@ def moderation_page(request: Request):
     user = user_of(request)
     if not user:
         return RedirectResponse("/login?next=/moderation", status_code=303)
+    if user.role_pending:
+        return RedirectResponse("/admin/2fa?next=/moderation", status_code=303)
     if not can(user, Perm.moderate):
         raise HTTPException(404)
     items = [(c, repo.listing_by_id(c.listing_id)) for c in repo.cases(status="open")]
@@ -1291,7 +1336,8 @@ AUDIT_NAMES = {
     "category.rename": "Переименование категории", "moderation.approve": "Модерация: одобрено",
     "moderation.reject": "Модерация: отклонено", "moderation.dismiss": "Жалоба отклонена",
     "category.attributes": "Характеристики категории", "category.attributes_reset": "Характеристики: как было",
-    "tariff.set": "Изменение тарифа",
+    "tariff.set": "Изменение тарифа", "staff.2fa": "Вход сотрудника с кодом из приложения",
+    "staff.bootstrap": "Администратор по SAUDA_ADMIN_PHONES", "staff.2fa_reset": "Сброс второго фактора",
 }
 DICT_ACTIONS = ("category.create", "category.rename", "category.attributes", "category.attributes_reset", "tariff.set")
 
@@ -1319,15 +1365,27 @@ def _staff(request: Request, perm: Perm) -> Account:
     return user
 
 
+@router.get("/admin/", include_in_schema=False)
+def admin_slash():
+    return RedirectResponse("/admin", status_code=308)
+
+
 @router.get("/admin", response_class=HTMLResponse)
 def admin_page(request: Request, tab: str = "users", q: str = ""):
     user = user_of(request)
     if not user:
         return RedirectResponse("/login?next=/admin", status_code=303)
+    if user.role_pending:  # staff: the code from the authenticator app first (ADR-0017)
+        return RedirectResponse("/admin/2fa?next=/admin", status_code=303)
     tabs = [t for t, p in (("users", Perm.users_view), ("categories", Perm.categories_manage),
                            ("dicts", Perm.categories_manage), ("audit", Perm.audit_view),
                            ("analytics", Perm.analytics_view)) if can(user, p)]
+    if not tabs and can(user, Perm.moderate):
+        return RedirectResponse("/moderation", status_code=303)
     if not tabs:
+        if settings.environment == "development" and not repo.has_admin():
+            # a fresh local install: say how to make the first admin instead of a bare 404
+            return render(request, "staff_2fa.html", step="no_admin", phone=user.phone, next="/admin")
         raise HTTPException(404)
     tab = tab if tab in tabs else tabs[0]
     ctx: dict = {"tab": tab, "tabs": tabs, "q": q}
@@ -1355,6 +1413,55 @@ def admin_page(request: Request, tab: str = "users", q: str = ""):
         ctx["a"] = analytics.report()
         ctx["cat_names"] = {c.slug: c.name for c in repo.categories()}
     return render(request, "admin.html", **ctx)
+
+
+def _staff_next(path: str) -> str:
+    return path if path in ("/admin", "/moderation") else "/admin"
+
+
+@router.get("/admin/2fa", response_class=HTMLResponse)
+def staff_2fa_page(request: Request, next: str = "/admin"):
+    from ..core import staff2fa
+
+    user = user_of(request)
+    if not user:
+        return RedirectResponse(f"/login?next={quote(_staff_next(next))}", status_code=303)
+    if not user.role_pending:
+        return RedirectResponse(_staff_next(next), status_code=303)
+    e = staff2fa.enrolment(user)
+    return render(request, "staff_2fa.html", step="code" if e["on"] else "enrol", next=_staff_next(next),
+                  secret=e.get("secret", ""), qr=_otp_qr(e["uri"]) if e.get("uri") else "", error="")
+
+
+def _otp_qr(uri: str) -> Markup:
+    import segno
+
+    return Markup(segno.make(uri, error="m").svg_inline(scale=5, border=2, dark="#111", light="#fff"))
+
+
+@router.post("/admin/2fa", response_class=HTMLResponse)
+def staff_2fa_submit(request: Request, code: str = Form(""), next: str = Form("/admin")):
+    from ..core import staff2fa
+
+    user = user_of(request)
+    nxt = _staff_next(next)
+    if not user or not user.role_pending:
+        return RedirectResponse(nxt if user else f"/login?next={quote(nxt)}", status_code=303)
+    try:
+        backup = staff2fa.verify(user, code)
+    except HTTPException as exc:
+        backup, error = None, exc.detail
+    else:
+        error = "Неверный код. Возьмите свежий код из приложения." if backup is None else ""
+    if backup is None:
+        e = staff2fa.enrolment(user)
+        return render(request, "staff_2fa.html", step="code" if e["on"] else "enrol", next=nxt,
+                      secret=e.get("secret", ""), qr=_otp_qr(e["uri"]) if e.get("uri") else "", error=error)
+    repo.confirm_staff_session(request.cookies.get(COOKIE, ""))
+    repo.audit(user.id, "staff.2fa", "account", user.id, {"setup": bool(backup)})
+    if backup:  # first sign-in with the app: the backup codes are shown once
+        return render(request, "staff_2fa.html", step="backup", backup=backup, next=nxt)
+    return RedirectResponse(nxt, status_code=303)
 
 
 def _back(tab: str, msg: str | None = None, err: str | None = None) -> RedirectResponse:

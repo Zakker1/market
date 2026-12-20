@@ -354,6 +354,26 @@
 
   /* Rotating headline word */
   const rot = $("[data-rotator]");
+  if (rot) {
+    // Each word stays on one line; a word longer than the title (Kazakh «айырбастағанды табамыз») gets a smaller
+    // font instead of a second line, so the title no longer keeps an empty line under the shorter words.
+    const fit = () => {
+      const avail = rot.parentElement.clientWidth;
+      for (const w of rot.children) {
+        w.style.fontSize = "";
+        const probe = w.cloneNode(true);  // the word on one line, outside the layout
+        probe.style.cssText = "position:absolute;left:0;top:0;white-space:nowrap;visibility:hidden;transform:none";
+        rot.append(probe);
+        const width = probe.getBoundingClientRect().width;
+        probe.remove();
+        if (width > avail) w.style.fontSize = `${Math.max(0.6, (avail - 2) / width).toFixed(3)}em`;
+      }
+    };
+    fit();
+    document.fonts?.ready.then(fit);
+    let fitT;
+    addEventListener("resize", () => { clearTimeout(fitT); fitT = setTimeout(fit, 150); });
+  }
   if (rot && !reduced) {
     const words = [...rot.children];
     let i = 0;
