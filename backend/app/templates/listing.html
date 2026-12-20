@@ -166,7 +166,7 @@
           {% endif %}
           {% if listing.status.value in ("active", "reserved") %}
           <form method="post" action="/listing/{{ listing.id }}/chat">
-            <button class="btn {{ 'btn--soft' if can_buy else 'btn--accent' }} btn--lg btn--block">{{ icon("chat") }} {{ _("Написать") }} {{ _("покупателю") if listing.direction.value == "buy" else _("продавцу") }}</button>
+            <button class="btn {{ 'btn--soft' if can_buy else 'btn--accent' }} btn--lg btn--block">{{ icon("chat") }} {{ _("Написать покупателю") if listing.direction.value == "buy" else _("Написать продавцу") }}</button>
           </form>
           {% if listing.direction.value != "buy" %}
           <form method="post" action="/listing/{{ listing.id }}/chat" class="quickq" aria-label="{{ _("Быстрый вопрос") }}">

@@ -1844,3 +1844,12 @@ fieldset.field { min-width: 0; }
   .postactions .btn { padding-left: 8px; padding-right: 8px; font-size: 14px; min-width: 0; }
   .postactions .btn[data-preview] { min-width: 46px; }
 }
+/* the demo's result card is always light, so its text must stay dark in the dark theme too */
+:root[data-theme="dark"] .verdict { color: #0b1530; }
+:root[data-theme="dark"] .verdict span { color: #4a5878; }
+/* phone held sideways: the search is on the first screen, the intro text and the label give way */
+@media (orientation: landscape) and (max-height: 520px) {
+  .page-home .hero__lead, .page-home .hero .pill--glass, .page-home .hero__chips { display: none; }
+  .page-home .hero { padding-top: calc(var(--top-h) + 6px); padding-bottom: 28px; }
+  .page-home .hero__title { margin: 4px 0 10px; }
+}
