@@ -2322,6 +2322,7 @@
           "price": {
             "anyOf": [
               {
+                "maximum": 1000000000000.0,
                 "minimum": 0.0,
                 "type": "number"
               },
@@ -3204,6 +3205,7 @@
           "price": {
             "anyOf": [
               {
+                "maximum": 1000000000000.0,
                 "minimum": 0.0,
                 "type": "number"
               },
@@ -7469,16 +7471,6 @@
               "title": "Authorization",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-forwarded-for",
-            "required": false,
-            "schema": {
-              "default": "",
-              "title": "X-Forwarded-For",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -8292,6 +8284,16 @@
             "required": true,
             "schema": {
               "title": "Listing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
               "type": "string"
             }
           }

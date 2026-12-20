@@ -35,6 +35,9 @@ def needed(ip: str) -> bool:
         return False
     now = time.monotonic()
     with _lock:
+        if len(_seen) > 20000:  # forget addresses whose 15 minutes have passed, so random ones cannot fill memory
+            for k in [k for k, v in _seen.items() if not v or now - v[-1] >= 900]:
+                del _seen[k]
         q = [t for t in _seen.get(ip, []) if now - t < 900]
         q.append(now)
         _seen[ip] = q[-50:]

@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field, field_validator
 from ..core import channels, legal, otp, pow, privacy, repo
 from ..core.config import settings
 from ..core.models import Account
-from ..core.ratelimit import client_ip, ip_limiter, sms_limiter
+from ..core.ratelimit import client_ip, code_fail_limiter, ip_limiter, sms_limiter
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 log = logging.getLogger("sauda.auth")
@@ -113,7 +113,10 @@ def open_session(account: Account, user_agent: str) -> str:
 
 @router.post("/verify", response_model=TokenOut)
 def verify(body: VerifyIn, request: Request):
-    if not repo.check_sms_code(body.phone, body.code.strip()):
+    ip_limiter.hit(f"verify:{client_ip(request)}")  # guessing codes across many numbers from one place
+    code_fail_limiter.check(f"phone:{body.phone}")
+    if not repo.check_sms_code(body.phone, body.code.strip()[:12]):
+        code_fail_limiter.hit(f"phone:{body.phone}")
         raise HTTPException(400, "Неверный или просроченный код")
     account = repo.get_or_create_account(body.phone)
     if account.blocked:

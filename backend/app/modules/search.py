@@ -199,6 +199,7 @@ def api_search(
     speech (see `/search/understand`): a city, price or condition in it filters unless the field says otherwise."""
     if sort not in SORTS:
         raise HTTPException(422, "Unknown sort")
+    q = q[:300] if q else q  # a query is a phrase; a page of text only burns CPU in the query parser
     point = geo.parse(near) or geo.point(city or "")
     items = search_listings(q, direction, category, city, price_min, price_max, condition, sort, parse_attrs(attr),
                             near=point, seller_type=seller_type, with_photo=with_photo, delivery=delivery,

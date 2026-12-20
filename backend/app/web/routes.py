@@ -350,6 +350,7 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
             seller_type: str = "", with_photo: str = "", delivery: str = "", district: str = "", posted: str = "",
             group: str = "", nogroup: str = "", exact: str = "", page: int = Query(1, ge=1, le=1000),
             check_in: str = Query("", max_length=10), check_out: str = Query("", max_length=10)):
+    q = q[:300]  # a query is a phrase; a page of text only burns CPU in the query parser
     # The filter form sends free-text characteristics as `t.Модель` and number ranges as `rmin.Год`/`rmax.Год`;
     # links and the API use the canonical `attr=Модель:…` and `range=Год:2015-2020`.
     attr, range_ = list(attr), list(range_)
@@ -1601,7 +1602,7 @@ async def push_subscribe(request: Request):
         p256dh, auth_key = str(keys["p256dh"]), str(keys["auth"])
     except (ValueError, KeyError, TypeError) as exc:
         raise HTTPException(422, "Неверная подписка") from exc
-    if not endpoint.startswith("https://") or len(endpoint) > 500 or len(p256dh) > 120 or len(auth_key) > 40:
+    if not webpush.allowed_endpoint(endpoint) or len(p256dh) > 120 or len(auth_key) > 40:
         raise HTTPException(422, "Неверная подписка")
     webpush.subscribe(user.id, endpoint, p256dh, auth_key)
     return Response(status_code=204)
@@ -2316,7 +2317,9 @@ def feedback_submit(request: Request, kind: str = Form("other"), text: str = For
     from ..modules import feedback as fb
 
     user = user_of(request)
-    client = user.id if user else (request.client.host if request.client else "anon")
+    from ..core.ratelimit import client_ip
+
+    client = user.id if user else client_ip(request)
     try:
         body = fb.FeedbackIn(kind=kind if kind in fb.KINDS else "other", text=text[:2000], page=page[:200])
         fb.send(body, user.id if user else None, client[:40])
