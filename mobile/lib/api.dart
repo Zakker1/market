@@ -149,12 +149,16 @@ class FilterAttr {
         type = j['type'],
         options = [for (final o in j['options'] as List) FilterOption.fromJson(o)],
         dependsOn = j['depends_on'] as String?,
+        filter = j['filter'] as bool? ?? true,
         suggest = {
           for (final e in ((j['suggest'] as Map?) ?? const {}).entries)
             e.key as String: List<String>.from(e.value as List)
         };
   final String name, label, type;
   final List<FilterOption> options;
+
+  /// false: only entered in the listing form (VIN), not offered as a catalogue filter.
+  final bool filter;
 
   /// «Модель» after «Марка»: suggested values per value of [dependsOn] (free text stays allowed).
   final String? dependsOn;

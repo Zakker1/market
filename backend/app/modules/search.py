@@ -14,7 +14,7 @@ from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
 from ..core import geo, i18n, photohash, query, realty, repo, search_index
 from ..core.db import utcnow
 from ..core.models import Condition, Direction, Listing, SellerType
-from ..core.taxonomy import DEAL, DEAL_DAILY, NUMERIC, SUGGEST
+from ..core.taxonomy import DEAL, DEAL_DAILY, NOT_FILTERED, NUMERIC, SUGGEST
 from . import ranking
 
 router = APIRouter(prefix="/search", tags=["search"])
@@ -222,6 +222,9 @@ def filter_spec(category: str | None, city: str | None = None, lang: str = "ru")
         options.update(c.options)
     attrs = []
     for n in names:
+        if n in NOT_FILTERED:  # entered in the listing form, never a catalog filter
+            attrs.append({"name": n, "label": t(n), "type": "text", "options": [], "filter": False})
+            continue
         if n in options:
             attrs.append({"name": n, "label": t(n), "type": "select",
                           "options": [{"value": v, "label": t(v)} for v in options[n]]})

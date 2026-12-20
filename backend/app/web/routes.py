@@ -599,8 +599,10 @@ def listing_page(request: Request, listing_id: str):
     seller = rep.profile(listing.owner_id) if listing.owner_id else None
     deal_id, reviewed = rep.deal_for(listing.id, user.id) if user and not is_owner else (None, False)
     can_confirm = False  # a chat confirmation no longer gives a review: only the receipt code does
+    from ..core import vin as vin_mod
+
     return render(request, "listing.html", listing=listing, similar=similar, is_owner=is_owner, price_note=price_note, market=market,
-                  translate_to=translate_to,
+                  translate_to=translate_to, vin=vin_mod.decode(listing.attributes.get("VIN"), listing.attributes),
                   history=repo.events_of(listing.id)[-12:][::-1] if is_owner else [],
                   moderation=moderation_info, can_report=can_report, report_reasons=mod.REPORT_REASONS,
                   category=repo.category_by_slug(listing.category), watching=watching,

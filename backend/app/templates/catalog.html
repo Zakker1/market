@@ -55,7 +55,7 @@
       <div class="field"><span>{{ _("Цена, ₸") }}</span>
         <div class="range"><input name="price_min" inputmode="numeric" aria-label="{{ _("Цена от, ₸") }}" placeholder="{{ _("от") }}" value="{{ filters.price_min }}"><input name="price_max" inputmode="numeric" aria-label="{{ _("Цена до, ₸") }}" placeholder="{{ _("до") }}" value="{{ filters.price_max }}"></div>
       </div>
-      {% for f in attr_filters %}
+      {% for f in attr_filters if f.filter is not defined or f.filter %}
       {% if f.type == "select" %}
       <fieldset class="field facet"><legend>{{ f.label }}</legend>
         {% set picked = chosen.get(f.name, []) %}

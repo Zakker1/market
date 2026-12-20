@@ -16,7 +16,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from ..core import describe as describe_mod
-from ..core import geo, legal, media, photohash, realty, repo
+from ..core import geo, legal, media, photohash, realty, repo, vin
 from ..core.config import settings
 from ..core.models import (
     Account,
@@ -142,6 +142,10 @@ def clean_attributes(category: str, attrs: dict[str, str] | None) -> dict[str, s
             continue
         if name in options and value not in options[name]:
             raise HTTPException(422, f"Недопустимое значение «{value}» для «{name}»")
+        if name == "VIN":
+            value = vin.normalize(value)
+            if not vin.is_valid(value):
+                raise HTTPException(422, "VIN: 17 латинских букв и цифр, без I, O и Q")
         out[name] = value
     return out
 

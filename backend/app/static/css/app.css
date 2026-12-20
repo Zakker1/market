@@ -1885,3 +1885,8 @@ fieldset.field { min-width: 0; }
   .map { height: 60vh; }
   .mapplaces { max-height: none; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 }
+
+/* VIN check on a car listing */
+.vincheck h2 { display: flex; align-items: center; gap: 8px; }
+.vincheck__vin code { font-size: 18px; letter-spacing: .12em; word-break: break-all; user-select: all; }
+.vincheck .alert { margin: 8px 0; }

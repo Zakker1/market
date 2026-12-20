@@ -304,6 +304,22 @@
           {% if listing.exchange_for %}<div><dt>{{ _("Хочу взамен") }}</dt><dd>{{ listing.exchange_for }}</dd></div>{% endif %}
         </dl>
       </section>
+      {% if vin %}
+      <section class="panel reveal vincheck" id="vin">
+        <h2>{{ icon("shield") }} {{ _("Проверка по VIN") }}</h2>
+        <p class="vincheck__vin"><code>{{ vin.vin }}</code></p>
+        <dl class="specs">
+          <div><dt>{{ _("Производитель по VIN") }}</dt><dd>{{ vin.maker or _("не определён") }}</dd></div>
+          {% if vin.year %}<div><dt>{{ _("Модельный год по VIN") }}</dt><dd>{{ vin.year }}</dd></div>{% endif %}
+        </dl>
+        {% for w in vin.warnings %}
+        <div class="alert">{% if w.kind == "make" %}{{ _("По VIN это") }} {{ w.vin }}, {{ _("а в объявлении") }} {{ w.listing }}.{% elif w.kind == "year" %}{{ _("По VIN модельный год") }} {{ w.vin }}, {{ _("а в объявлении") }} {{ w.listing }}.{% else %}{{ _("Контрольная цифра VIN не сходится: номер мог быть набран с ошибкой.") }}{% endif %} {{ _("Уточните у продавца.") }}</div>
+        {% else %}
+        <p class="small muted">{{ _("VIN совпадает с маркой и годом в объявлении.") if vin.maker else _("Номер записан правильно.") }}</p>
+        {% endfor %}
+        <p class="small muted">{{ _("Историю владения, залоги и ограничения проверьте бесплатно в eGov Mobile: «Услуги» → «Вождение и транспорт» → «История владения авто». Понадобятся госномер и номер техпаспорта, попросите их у продавца. Сравните VIN в техпаспорте и на машине.") }}</p>
+      </section>
+      {% endif %}
       {% if realty and realty.kind == "mortgage" %}
       <section class="panel reveal mortgage" id="mortgage" data-mortgage data-price="{{ listing.price|int }}">
         <h2>{{ _("Ипотечный калькулятор") }}</h2>

@@ -167,7 +167,7 @@ class CatalogScreenState extends State<CatalogScreen> {
                     if (sp == null && snap.connectionState == ConnectionState.waiting)
                       const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
                     else if (sp != null)
-                      for (final a in sp.attributes) ..._attr(a, setSheet),
+                      for (final a in sp.attributes.where((a) => a.filter)) ..._attr(a, setSheet),
                     if (sp != null && sp.stay) ...[
                       _head(tr('Посуточно: свободно')),
                       OutlinedButton.icon(
