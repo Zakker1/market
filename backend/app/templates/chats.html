@@ -3,7 +3,7 @@
 {% block title %}{{ _("Сообщения") }} · {{ app_name }}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
-<div class="wrap chat{% if current %} chat--open{% endif %}">
+<div class="wrap chat{% if current %} chat--open{% endif %}{% if not conversations %} chat--none{% endif %}">
   <aside class="panel chat__list" aria-label="{{ _("Диалоги") }}">
     <h1 class="chat__title">{{ _("Сообщения") }}</h1>
     {% for c in conversations %}
@@ -17,7 +17,11 @@
       {% if c.unread %}<b class="count">{{ c.unread }}</b>{% endif %}
     </a>
     {% else %}
-    <p class="muted">{{ _("Пока нет переписки. Откройте объявление и нажмите «Написать продавцу».") }}</p>
+    <div class="empty empty--page">
+      <span class="empty__ic">{{ icon("chat") }}</span>
+      <p>{{ _("Пока нет переписки. Откройте объявление и нажмите «Написать продавцу».") }}</p>
+      <a class="btn btn--primary" href="/catalog">{{ _("Все объявления") }}</a>
+    </div>
     {% endfor %}
   </aside>
 

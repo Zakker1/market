@@ -1805,3 +1805,42 @@ main > .wrap > h1:first-child { margin-top: 24px; }
 /* listing action bar hides while the page's own main button is on screen (app.js) */
 .thumbbar { transition: opacity .25s var(--ease), translate .25s var(--ease); }
 .thumbbar.is-away { opacity: 0; translate: 0 16px; pointer-events: none; }
+/* header never runs past the screen: the search field gives way first (signed-in bar has more links) */
+.top__search { min-width: 120px; }
+.top__nav { flex: none; }
+@media (min-width: 900px) and (max-width: 1023px) {
+  .top__nav > a:not(.btn) .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* no chats yet: one calm panel instead of two tall empty ones */
+.chat--none { grid-template-columns: 1fr; height: auto; min-height: 0; max-width: 720px; }
+.chat--none .chat__thread { display: none; }
+.chat--none .empty--page { margin: 24px 0 36px; }
+/* file fields look like the rest of the form, not like the system button */
+input[type="file"] { max-width: 100%; color: var(--muted); font: inherit; font-size: 14px; }
+input[type="file"]::file-selector-button { margin-right: 12px; min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px;
+  background: #e6f4f6; color: #00728c; font: inherit; font-weight: 700; cursor: pointer; }
+:root[data-theme="dark"] input[type="file"]::file-selector-button { background: rgba(55, 185, 220, .16); color: var(--sky-2); }
+/* signed-in bar: messages and profile are icons like the bell and the heart, so the search field keeps its width */
+@media (min-width: 900px) {
+  .top__nav--full > a[href="/chats"] .lbl, .top__nav--full > .top__user .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* listing without a photo: category drawing on a soft tint (same as the home feed) instead of one teal block */
+.thumb--art { background: hsl(var(--h) 70% 92%); color: #16264d; }
+:root[data-theme="dark"] .thumb--art { background: hsl(var(--h) 32% 20%); color: #dbe6ff; }
+.thumb__art { display: grid; place-items: center; width: 58%; transition: transform .5s var(--ease); }
+.thumb__art .ca { width: 100%; height: auto; }
+.thumb--big .thumb__art { width: 42%; }
+.card:hover .thumb__art { transform: translateY(-4px) scale(1.06); }
+.card:hover .thumb__art .ca-m { animation-duration: calc(var(--d) / 2); }
+.thumb__art .ca-m { animation-play-state: paused; }
+.card:hover .thumb__art .ca-m, .card:focus-visible .thumb__art .ca-m { animation-play-state: running; }
+/* cards below the screen are laid out only when they come near it */
+.grid > .card { content-visibility: auto; contain-intrinsic-size: auto 320px; }
+/* a fieldset is as wide as its content by default: on a 320px phone the choice of deal type pushed the page sideways */
+fieldset.field { min-width: 0; }
+.form { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 359px) {
+  .postactions { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr); gap: 6px; }
+  .postactions .btn { padding-left: 8px; padding-right: 8px; font-size: 14px; min-width: 0; }
+  .postactions .btn[data-preview] { min-width: 46px; }
+}
