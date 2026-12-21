@@ -178,3 +178,14 @@
 .fc__body { flex: 1 1 auto; }
 /* Phones: two cards per row have room for one meta item; the picture already shows the category */
 @media (max-width: 599px) { .fc__meta .fc__cat { display: none; } }
+/* Audit pass (Dec 2026): the meta row cut words without an ellipsis («Алмать», «Астан») and dropped the category icon.
+   Text sits in its own span so the ellipsis works; the city keeps its full name first, the category gives way */
+.fc__meta .fc__t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc__meta .fc__mini, .fc__meta .ic { flex: none; }
+.fc__meta > span.fc__cat { flex: 0 1 auto; min-width: 0; }
+.fc__meta > span.fc__city { flex: 0 0 auto; max-width: 62%; margin-left: auto; }
+.fc__meta > .fc__cat:empty + .fc__city, .fc__meta > .fc__city:only-child { margin-left: 0; }
+/* The old price shows only when it fits whole on the price line; otherwise it drops to a hidden second line */
+.fc__price { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; height: 1.3em; line-height: 1.3; overflow: hidden; text-overflow: clip; }
+.fc__price s { margin-left: 0; white-space: nowrap; }
+.fc__price .card__unit { white-space: nowrap; }

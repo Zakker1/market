@@ -35,7 +35,7 @@ SKIP = re.compile(r"^/(lang/|logout|static/|admin|moderation|staff|api/|media/|s
 
 RU_UI: dict[str, set[str]] = {}
 # Texts that are the same in both languages (names, brands)
-KK_SAME = {"Sauda", "Telegram", "Email", "SMS", "Push", "Kaspi", "eGov", "PS5", "iPhone"}
+KK_SAME = {"Sauda", "Telegram", "Email", "SMS", "Push", "Kaspi", "eGov", "PS5", "iPhone", "Аккаунт", "Алматы", "Астана", "Атырау", "Павлодар", "Тараз", "Шымкент", "Актау", "Кокшетау"}
 _KK = json.loads((Path(__file__).resolve().parents[2] / "backend/app/i18n/kk.json").read_text(encoding="utf-8"))
 KK_SAME |= {k for k, v in _KK.items() if k == v}  # words spelled the same in Kazakh: Каталог, Профиль, Сервис
 
@@ -64,10 +64,12 @@ LAYOUT_JS = r"""
     if (!visible(e) || e.children.length > 3) return;
     if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return;
     const cs = getComputedStyle(e);
-    if (cs.textOverflow === "ellipsis" || cs.webkitLineClamp !== "none" || e.matches("input,select,textarea,option")) return;
+    // an ellipsis only works on a block box: on a flex or grid box the text is cut hard, so that still counts
+    if ((cs.textOverflow === "ellipsis" && !/flex|grid/.test(cs.display)) || cs.webkitLineClamp !== "none" || e.matches("input,select,textarea,option")) return;
     if (e.scrollWidth > e.clientWidth + 2 && (cs.overflowX === "hidden" || cs.overflowX === "clip"))
       out.push(["text-cut", `«${label(e)}» needs ${e.scrollWidth}px, has ${e.clientWidth}px`]);
-    if (e.scrollHeight > e.clientHeight + 3 && (cs.overflowY === "hidden" || cs.overflowY === "clip") && cs.display !== "-webkit-box")
+    if (e.scrollHeight > e.clientHeight + 3 && (cs.overflowY === "hidden" || cs.overflowY === "clip") && cs.display !== "-webkit-box"
+        && cs.flexWrap !== "wrap")  // a one-line wrapping row that hides what does not fit (old price) is on purpose
       out.push(["text-cut", `«${label(e)}» needs ${e.scrollHeight}px of height, has ${e.clientHeight}px`]);
   });
   // 3. a button or link covered by something else (a real click would hit the other element);
@@ -106,6 +108,24 @@ LAYOUT_JS = r"""
   out.push(["__ui__", JSON.stringify([...new Set(ui)])]);
   // 6. broken images
   document.querySelectorAll("img").forEach(i => { if (i.complete && i.naturalWidth === 0 && visible(i)) out.push(["broken-image", i.currentSrc || i.src]); });
+  // 7. boxes stuck together: a card or panel touching the block above it in the normal page flow
+  //    (flex and grid parents set their own gap, so they are left out)
+  document.querySelectorAll("main .panel, main .empty, main .card, main .note, main table").forEach(e => {
+    if (!visible(e)) return;
+    const par = e.parentElement, pd = getComputedStyle(par).display;
+    if (/flex|grid/.test(pd)) return;
+    let prev = e.previousElementSibling;
+    while (prev && (!visible(prev) || /absolute|fixed/.test(getComputedStyle(prev).position))) prev = prev.previousElementSibling;
+    if (!prev) return;
+    const gap = e.getBoundingClientRect().top - prev.getBoundingClientRect().bottom;
+    if (gap >= 0 && gap < 8) out.push(["stuck-together", `«${label(e)}» is ${Math.round(gap)}px under «${label(prev)}»`]);
+  });
+  // 8. short page: the footer must reach the bottom of the window, no strip of page background below it
+  const foot = document.querySelector(".foot");
+  if (foot && visible(foot) && document.documentElement.scrollHeight <= innerHeight + 1) {
+    const fb = foot.getBoundingClientRect().bottom;
+    if (fb < innerHeight - 2) out.push(["footer-floats", `footer ends at ${Math.round(fb)}px of ${innerHeight}px`]);
+  }
   return out;
 }
 """
@@ -115,7 +135,7 @@ def login(page) -> None:
     page.goto(f"{BASE}/login?next=/")
     page.locator("input[name=phone]").first.fill(f"70177{random.randint(10000, 99999)}")
     page.get_by_role("button", name=re.compile("Получить код|Код алу")).click()
-    code = re.search(r"(?:код|кодыңыз)\D{0,12}(\d{4,6})", page.locator("main").inner_text(), re.I).group(1)
+    code = re.search(r"(?:код|кодыңыз)\D{0,12}(\d{4,6})", page.locator("main").inner_text(), re.IGNORECASE).group(1)
     page.locator("input[name=code]").fill(code)
     if page.locator("input[type=checkbox]").count():
         page.locator("input[type=checkbox]").first.check()
@@ -149,24 +169,23 @@ def crawl(ctx, who: str, problems: list) -> list[str]:
         if path == "/catalog":
             qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
             slug = (qs.get("category") or [""])[0]
-            h1 = re.search(r"<h1[^>]*>(.*?)</h1>", body, re.S)
+            h1 = re.search(r"<h1[^>]*>(.*?)</h1>", body, re.DOTALL)
             h1 = html.unescape(re.sub(r"<[^>]+>", "", h1.group(1))).strip() if h1 else ""
             if slug and names.get(slug) and names[slug] not in h1:
                 problems.append({"kind": "wrong-page", "who": who, "url": url, "from": src, "text": text,
                                  "detail": f"category link opened «{h1}», expected «{names[slug]}»"})
-        for m in re.finditer(r'<a\b[^>]*href="(/[^"#]*)"[^>]*>(.*?)</a>', body, re.S):
+        for m in re.finditer(r'<a\b[^>]*href="(/[^"#]*)"[^>]*>(.*?)</a>', body, re.DOTALL):
             href = html.unescape(m.group(1))
             label = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", m.group(2))).split())[:40]
             if SKIP.search(href):
                 continue
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(href).query)
-            if href.startswith("/catalog?"):
-                if set(q) - {"category", "direction", "city", "q"}:
-                    continue  # filter and sort variants: the same page type, already covered
+            if href.startswith("/catalog?") and set(q) - {"category", "direction", "city", "q"}:
+                continue  # filter and sort variants: the same page type, already covered
             if href not in seen:
                 queue.append((href, url, label))
         # learn category names from the catalog's own category chips, for the «wrong page» check
-        for slug, name in re.findall(r'href="/catalog\?category=([a-z-]+)[^"]*"[^>]*>(?:<span[^>]*>.*?</span>)?<span class="catchip__name">([^<]+)<', body, re.S):
+        for slug, name in re.findall(r'href="/catalog\?category=([a-z-]+)[^"]*"[^>]*>(?:<span[^>]*>.*?</span>)?<span class="catchip__name">([^<]+)<', body, re.DOTALL):
             names[slug] = html.unescape(name).strip()
     print(f"  {who}: {len(seen)} links followed, {len(kinds)} page types")
     return list(kinds.values())
@@ -182,9 +201,9 @@ def audit_pages(browser, state, pages: list[str], problems: list) -> None:
         ctx.add_cookies([{"name": "lang", "value": lang, "url": BASE}])
         page = ctx.new_page()
         errors: list[str] = []
-        page.on("pageerror", lambda e: errors.append(f"JS error: {e}"))
-        page.on("console", lambda m: errors.append(f"console: {m.text}") if m.type == "error" else None)
-        page.on("response", lambda r: errors.append(f"HTTP {r.status} {r.url}") if r.status >= 400 and r.url.startswith(BASE) else None)
+        page.on("pageerror", lambda e, errors=errors: errors.append(f"JS error: {e}"))
+        page.on("console", lambda m, errors=errors: errors.append(f"console: {m.text}") if m.type == "error" else None)
+        page.on("response", lambda r, errors=errors: errors.append(f"HTTP {r.status} {r.url}") if r.status >= 400 and r.url.startswith(BASE) else None)
         for url in pages:
             errors.clear()
             sep = "&" if "?" in url else "?"
@@ -195,7 +214,7 @@ def audit_pages(browser, state, pages: list[str], problems: list) -> None:
                 continue
             if theme == "dark":
                 page.evaluate("document.documentElement.dataset.theme = 'dark'")
-            page.add_style_tag(content=".reveal,.rise{transition:none!important;animation:none!important;opacity:1!important;transform:none!important}")
+            page.add_style_tag(content=".reveal,.rise{transition:none!important;animation:none!important;opacity:1!important;transform:none!important}*{content-visibility:visible!important}")
             page.wait_for_timeout(300)
             for kind, detail in page.evaluate(LAYOUT_JS):
                 if kind == "__ui__":
@@ -204,7 +223,7 @@ def audit_pages(browser, state, pages: list[str], problems: list) -> None:
                         RU_UI.setdefault(url, set()).update(texts)
                     elif lang == "kk":
                         for t in sorted(texts & RU_UI.get(url, set())):
-                            if t not in KK_SAME and re.sub(r"^\d+\.\s*", "", t) not in KK_SAME:
+                            if t not in KK_SAME and re.sub(r"^\d+\.\s*|\s*\d+$", "", t) not in KK_SAME:
                                 problems.append({"kind": "not-translated", "url": url, "width": w, "lang": lang, "theme": theme, "detail": t})
                     continue
                 problems.append({"kind": kind, "url": url, "width": w, "lang": lang, "theme": theme, "detail": detail})

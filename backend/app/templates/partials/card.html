@@ -6,7 +6,7 @@
 {% macro thumb(item, big=False) -%}
 {% set cat = category_by_slug(item.category) %}
 {# no photo: the category drawing on a soft tint, the same as in the home feed #}
-{% set art = "" if item.photos else cat_art(top_slug(item.category)) %}
+{% set art = "" if item.photos else cat_art(art_slug(item.category)) %}
 <div class="thumb{% if big %} thumb--big{% endif %}{% if art|trim %} thumb--art{% endif %}" style="--h: {{ item.hue if art|trim else item.hue|brand_hue }}">
   {% if item.photos %}
   <img class="thumb__img" src="{{ item.photos[0].url if big else item.photos[0].thumb_url }}" alt="{{ item.title }}" loading="lazy" decoding="async">
@@ -32,7 +32,7 @@
     </div>
     <div class="card__title">{{ item.title }}</div>
     <div class="card__meta">
-      <span>{{ icon("pin") }}{{ item.city|t }}</span>
+      <span class="card__city">{{ icon("pin") }}<span class="card__t">{{ item.city|t }}</span></span>
       <span>{{ item.created_at|ago }}</span>
       {% if why and why.get(item.id) %}<span class="card__why" title="{{ _("Почему здесь") }}: {{ why[item.id]|join("; ") }}">i<span class="sr">{{ _("Почему здесь") }}: {{ why[item.id]|join("; ") }}</span></span>{% endif %}
     </div>

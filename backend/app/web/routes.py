@@ -252,7 +252,17 @@ def is_new(dt: datetime) -> bool:
     return (datetime.now(UTC) - dt).total_seconds() < 3600
 
 
-templates.env.globals.update(top_slug=top_slug, is_new=is_new)
+# Sub-categories with a drawing of their own; the rest use the drawing of their top-level category
+ART_SUBCATS = {"laptops": "laptops", "computers": "laptops", "tv": "tv", "monitors": "tv", "audio": "audio",
+               "gaming": "gaming", "photo": "photo"}
+
+
+def art_slug(slug: str | None) -> str:
+    """Which drawing a listing without photos shows: its sub-category's if there is one, else its top category's."""
+    return ART_SUBCATS.get(slug or "") or top_slug(slug)
+
+
+templates.env.globals.update(top_slug=top_slug, art_slug=art_slug, is_new=is_new)
 templates.env.globals.update(
     app_name=settings.app_name,
     cities=repo.CITIES,

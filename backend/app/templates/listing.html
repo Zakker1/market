@@ -57,7 +57,7 @@
       {% if is_owner and listing.status.value not in ("archived", "sold") %}
       <form class="owner owner__video" method="post" action="/listing/{{ listing.id }}/video" enctype="multipart/form-data"{% if not listing.video_url %} id="video"{% endif %}>
         <label class="field"><span>{{ _("Заменить видео") if listing.video_url else _("Добавить видео") }} <small class="muted">{{ _("до {s} секунд, MP4, MOV или WebM, до {mb} МБ").format(s=max_video_sec, mb=max_video_mb) }}</small></span>
-          <input type="file" name="video" accept="video/mp4,video/quicktime,video/webm"></label>
+          <span class="filepick"><input class="sr" type="file" name="video" accept="video/mp4,video/quicktime,video/webm" data-file><span class="btn btn--soft btn--sm filepick__btn">{{ icon("play") }} {{ _("Выбрать видео") }}</span><span class="filepick__name muted small" data-file-name>{{ _("Файл не выбран") }}</span></span></label>
         <div class="owner__btns">
           <button class="btn btn--soft btn--sm">{{ _("Загрузить") }}</button>
           {% if listing.video_url %}<button class="btn btn--ghost-dark btn--sm" name="remove" value="1">{{ _("Удалить видео") }}</button>{% endif %}

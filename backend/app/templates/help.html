@@ -20,6 +20,6 @@
     <div><h2>{{ _("Нужна помощь?") }}</h2><p>{{ _("Опишите вопрос, и поддержка ответит в уведомлениях и на email.") }}</p></div>
     <a class="btn btn--accent" href="/feedback">{{ icon("chat") }} {{ _("Написать в поддержку") }}</a>
   </div>
-  <nav class="legal__nav" aria-label="{{ _("Документы") }}">{% for key, (title, version) in legal_docs.items() %}<a href="/legal/{{ key }}" class="chip">{{ title|t }}</a>{% endfor %}</nav>
+  <nav class="legal__nav" aria-label="{{ _("Документы") }}">{% for key, (title, version) in legal_docs.items() %}<a href="/legal/{{ key }}" title="{{ title|t }}" class="chip">{{ _("Правила площадки") if key == "rules" else title|t }}</a>{% endfor %}</nav>
 </div>
 {% endblock %}

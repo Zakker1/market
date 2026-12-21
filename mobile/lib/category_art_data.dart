@@ -26,6 +26,41 @@ const categoryArt = <String, ArtSpec>{
       ArtPart('pop', '<path d="M80 8h20a5 5 0 0 1 5 5v9a5 5 0 0 1-5 5H89l-6 5v-5h-3a5 5 0 0 1-5-5v-9a5 5 0 0 1 5-5z" fill="#ffc83d" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="85" cy="17.5" r="1.7" fill="currentColor"/><circle cx="90" cy="17.5" r="1.7" fill="currentColor"/><circle cx="95" cy="17.5" r="1.7" fill="currentColor"/>', 82.0, 30.0, 2.8, delay: 0.0, amp: 0.0, dx: 0.0),
     ], width: 131.3, height: 98.5, x: 3.8, y: -2.2,
   ),
+  'laptops': ArtSpec(
+    '<ellipse cx="60" cy="82" rx="44" ry="4" fill="currentColor" opacity=".13"/><rect x="28" y="14" width="64" height="44" rx="5" fill="#16264d" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><rect x="33" y="19" width="54" height="34" rx="2.5" fill="#00c2e0"/><rect x="37" y="23" width="26" height="5" rx="2.5" fill="#ffffff" opacity=".9"/><rect x="37" y="32" width="38" height="4" rx="2" fill="#ffffff" opacity=".6"/><rect x="37" y="40" width="30" height="4" rx="2" fill="#ffffff" opacity=".6"/><path d="M24 58h72l8 13a3 3 0 0 1-2.6 4.5H18.6A3 3 0 0 1 16 71z" fill="#e2e7f1" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><rect x="51" y="65" width="18" height="5" rx="2" fill="#ffffff" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
+    [
+      ArtPart('blink', '<rect x="69" y="40" width="7" height="4" rx="1.5" fill="#ffc83d"/>', 72.0, 42.0, 1.6, delay: 0.0, amp: 0.0, dx: 0.0),
+      ArtPart('twinkle', '<path transform="translate(98 14) scale(0.8571428571428571)" d="M0-7C1-2 2-1 7 0 2 1 1 2 0 7-1 2-2 1-7 0-2-1-1-2 0-7z" fill="#ffc83d" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>', 98.0, 14.0, 2.4, delay: 0.5, amp: 0.0, dx: 0.0),
+    ], width: 146.9, height: 110.2, x: -13.4, y: -8.1,
+  ),
+  'tv': ArtSpec(
+    '<ellipse cx="60" cy="82" rx="34" ry="4" fill="currentColor" opacity=".13"/><path d="M48 81l7-9M72 81l-7-9" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><rect x="16" y="12" width="88" height="60" rx="6" fill="#16264d" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><rect x="21" y="17" width="78" height="48" rx="3" fill="#00c2e0"/><path d="M21 56c9-9 18-11 27-4 8 6 14-8 26-6 10 2 17 6 25 10v6a3 3 0 0 1-3 3H24a3 3 0 0 1-3-3z" fill="#3fcf8e"/><path d="M21 60c12-5 22-3 32 1s25 2 46-1v2a3 3 0 0 1-3 3H24a3 3 0 0 1-3-3z" fill="#24a86c"/>',
+    [
+      ArtPart('bob', '<circle cx="80" cy="31" r="7" fill="#ffc83d"/>', 80.0, 31.0, 3.0, delay: 0.0, amp: -3.0, dx: 0.0),
+      ArtPart('twinkle', '<path transform="translate(40 28) scale(0.6428571428571429)" d="M0-7C1-2 2-1 7 0 2 1 1 2 0 7-1 2-2 1-7 0-2-1-1-2 0-7z" fill="#ffffff" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>', 40.0, 28.0, 2.6, delay: 0.8, amp: 0.0, dx: 0.0),
+    ], width: 142.4, height: 106.8, x: -11.2, y: -4.4,
+  ),
+  'audio': ArtSpec(
+    '<ellipse cx="60" cy="82" rx="30" ry="4" fill="currentColor" opacity=".13"/><path d="M32 56V46a28 28 0 0 1 56 0v10" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M32 56V46a28 28 0 0 1 56 0v10" fill="none" stroke="#9c8cff" stroke-width="2.4" stroke-linecap="round"/><rect x="22" y="50" width="17" height="28" rx="7" fill="#7b66ff" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><rect x="81" y="50" width="17" height="28" rx="7" fill="#7b66ff" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><rect x="35" y="54" width="7" height="20" rx="3" fill="#16264d" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><rect x="78" y="54" width="7" height="20" rx="3" fill="#16264d" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
+    [
+      ArtPart('float', '<path d="M58 40V26l10-3v14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="55" cy="40" r="3.6" fill="#ffc83d" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="65" cy="37" r="3.6" fill="#ffc83d" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>', 60.0, 34.0, 2.8, delay: 0.0, amp: 0.0, dx: 0.0),
+    ], width: 126.9, height: 95.1, x: -3.4, y: 4.4,
+  ),
+  'gaming': ArtSpec(
+    '<ellipse cx="60" cy="82" rx="38" ry="4" fill="currentColor" opacity=".13"/><path d="M36 30h48c10 0 16 8 18 20l3 16c1 7-7 12-13 6l-9-9H37l-9 9c-6 6-14 1-13-6l3-16c2-12 8-20 18-20z" fill="#16264d" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M34 41v12M28 47h12" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/><circle cx="54" cy="52" r="3" fill="#e2e7f1"/><circle cx="66" cy="52" r="3" fill="#e2e7f1"/>',
+    [
+      ArtPart('blink', '<circle cx="86" cy="42" r="4" fill="#ffc83d"/>', 86.0, 42.0, 2.2, delay: 0.0, amp: 0.0, dx: 0.0),
+      ArtPart('blink', '<circle cx="78" cy="49" r="4" fill="#ff7a59"/>', 78.0, 49.0, 2.2, delay: 0.55, amp: 0.0, dx: 0.0),
+      ArtPart('blink', '<circle cx="94" cy="49" r="4" fill="#3fcf8e"/>', 94.0, 49.0, 2.2, delay: 1.1, amp: 0.0, dx: 0.0),
+      ArtPart('blink', '<circle cx="86" cy="56" r="4" fill="#00c2e0"/>', 86.0, 56.0, 2.2, delay: 1.65, amp: 0.0, dx: 0.0),
+    ], width: 125.4, height: 94.1, x: -2.7, y: 11.0,
+  ),
+  'photo': ArtSpec(
+    '<ellipse cx="60" cy="82" rx="38" ry="4" fill="currentColor" opacity=".13"/><path d="M44 26l5-8h22l5 8h20a5 5 0 0 1 5 5v40a5 5 0 0 1-5 5H24a5 5 0 0 1-5-5V31a5 5 0 0 1 5-5z" fill="#e2e7f1" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M19 38h82" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="60" cy="52" r="17" fill="#16264d" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="60" cy="52" r="11" fill="#00c2e0" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="55" cy="47" r="3.5" fill="#ffffff" opacity=".85"/><rect x="26" y="30" width="10" height="5" rx="2" fill="#ff7a59"/>',
+    [
+      ArtPart('twinkle', '<path transform="translate(90 16) scale(1.0)" d="M0-7C1-2 2-1 7 0 2 1 1 2 0 7-1 2-2 1-7 0-2-1-1-2 0-7z" fill="#ffc83d" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>', 90.0, 16.0, 2.2, delay: 0.0, amp: 0.0, dx: 0.0),
+    ], width: 140.2, height: 105.2, x: -10.1, y: -5.1,
+  ),
   'appliances': ArtSpec(
     '<ellipse cx="60" cy="82" rx="28" ry="4" fill="currentColor" opacity=".13"/><rect x="34" y="12" width="52" height="68" rx="6" fill="#e8f7fb" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M34 27h52" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="43" cy="19.5" r="3" fill="#ffc83d" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><rect x="53" y="17.5" width="20" height="4" rx="2" fill="#00c2e0"/><circle cx="60" cy="53" r="19" fill="#e2e7f1" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="60" cy="53" r="14" fill="#0096b8" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>',
     [

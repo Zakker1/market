@@ -13,14 +13,14 @@
     <div class="fav__item">
       {{ listing_card(x) }}
       <div class="fav__meta">
-        <span class="small muted">{{ at|local }}</span>
-        <form method="post" action="/history/{{ x.id }}/remove"><button class="btn btn--soft btn--sm">{{ _("Удалить из истории") }}</button></form>
+        <time class="small muted" datetime="{{ at.isoformat() }}" title="{{ _("смотрели") }} {{ at|local }}">{{ icon("eye") }} {{ at|ago }}</time>
+        <form method="post" action="/history/{{ x.id }}/remove"><button class="btn btn--soft btn--sm" aria-label="{{ _("Удалить из истории") }}" title="{{ _("Удалить из истории") }}">{{ icon("x") }}<span class="fav__del">{{ _("Удалить") }}</span></button></form>
       </div>
     </div>
     {% endfor %}
   </div>
   {% else %}
-  <div class="panel empty">{{ icon("eye") }}<p>{{ _("Здесь появятся объявления, которые вы смотрели.") }}</p><a class="btn btn--primary" href="/catalog">{{ _("В каталог") }}</a></div>
+  <div class="panel empty"><span class="empty__ic">{{ icon("eye") }}</span><p>{{ _("Здесь появятся объявления, которые вы смотрели.") }}</p><a class="btn btn--primary" href="/catalog">{{ _("В каталог") }}</a></div>
   {% endif %}
 </div>
 {% endblock %}

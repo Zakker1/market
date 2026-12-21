@@ -21,7 +21,7 @@
             <option value="business" {% if user.seller_type.value == "business" %}selected{% endif %}>{{ _("Бизнес") }}</option></select></label>
         <label class="check"><input type="checkbox" name="hide_since" {% if user.hide_since %}checked{% endif %}> {{ _("Скрыть дату регистрации") }}</label>
         <label class="check"><input type="checkbox" name="hide_sales" {% if user.hide_sales %}checked{% endif %}> {{ _("Скрыть число продаж") }}</label>
-        <a class="small" href="/user/{{ user.id }}">{{ _("Как меня видят другие") }}</a>
+        <a class="profile__preview" href="/user/{{ user.id }}">{{ icon("eye") }} {{ _("Как меня видят другие") }}</a>
         <button class="btn btn--primary btn--block">{{ _("Сохранить") }}</button>
       </form>
       <details class="privacy" id="identity"{% if request.query_params.get("ierr") or request.query_params.get("isent") %} open{% endif %}>

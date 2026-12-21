@@ -17,6 +17,13 @@ String topCategory(String slug) {
   return c?.slug ?? 'other';
 }
 
+/// Sub-categories with a drawing of their own (as artSlug on the website); the rest use the top category's.
+const _artSubcats = {'laptops': 'laptops', 'computers': 'laptops', 'tv': 'tv', 'monitors': 'tv', 'audio': 'audio',
+  'gaming': 'gaming', 'photo': 'photo'};
+
+/// Which drawing a listing without photos shows.
+String artCategory(String slug) => _artSubcats[slug] ?? topCategory(slug);
+
 /// Colours of the three directions, as the website's cards (light and dark).
 ({Color tint, Color accent}) _dirColors(BuildContext context, String d) {
   final dark = Theme.of(context).brightness == Brightness.dark;
@@ -260,7 +267,7 @@ class _FreshCardState extends State<FreshCard> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     final x = widget.listing, lead = widget.lead, pal = context.pal;
-    final top = topCategory(x.category);
+    final top = artCategory(x.category);
     final cat = Api.instance.categoryBySlug(x.category);
     final fresh = DateTime.now().difference(x.createdAt).inMinutes < 60;
     final dark = Theme.of(context).brightness == Brightness.dark;

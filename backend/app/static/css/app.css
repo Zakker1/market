@@ -1966,6 +1966,155 @@ fieldset.field { min-width: 0; }
 .card__meta span:first-child .ic { display: inline-block; vertical-align: -2px; margin-right: 3px; }
 .card__price { height: 26px; line-height: 26px; }
 /* Long words never push the page sideways on 320 px phones («конфиденциальности», Kazakh table heads) */
-h1, h2, h3 { overflow-wrap: break-word; hyphens: auto; }
-.notif__table th { overflow-wrap: anywhere; hyphens: auto; }
-@media (max-width: 379px) { .notif__table { font-size: 13px; } .notif__table th { font-size: 10.5px; } }
+h1, h2, h3 { overflow-wrap: break-word; }
+@media (max-width: 599px) { h1 { hyphens: auto; } }
+
+/* ===== Audit pass (Dec 2026): what the Playwright audit and the two design reviews found ===== */
+/* Headings and short texts break evenly: no single word left on the last line */
+h1, h2, h3, .empty p, .lead { text-wrap: balance; }
+p, li, dd { text-wrap: pretty; }
+
+/* Short pages: the footer reaches the bottom of the window, no strip of page background under it */
+body { min-height: 100dvh; display: flex; flex-direction: column; }
+body > main { flex: 1 0 auto; }
+body > .foot { flex: none; }
+
+/* Boxes in a column never touch: heading, note, cards and panels keep one rhythm */
+.wrap--narrow > h1 { margin-bottom: 16px; }
+.wrap--narrow > * + .panel, .wrap--narrow > * + .empty, .wrap--narrow > * + section, .wrap--narrow > * + form.panel,
+.wrap--narrow > .panel + *, .wrap--narrow > .empty + * { margin-top: 16px; }
+.wrap--narrow > .section__head + p { margin-top: -4px; }
+.wrap--narrow > p + .empty, .wrap--narrow > p + .tasks { margin-top: 16px; }
+.wrap.chat { padding-top: 24px; padding-bottom: 24px; }
+@media (max-width: 899px) { .wrap.chat { padding-top: 12px; padding-bottom: 12px; } }
+
+/* Tariffs: two by two, the pay button at the bottom of every card, all buttons one height */
+@media (min-width: 600px) { .access__plans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.access__plan { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.access__plan .btn { margin-top: auto; min-height: 48px; flex: none; }
+.access__plan h3 { hyphens: manual; }
+.access__plans + p { margin-top: 16px; }
+
+/* File choice in the page language («Выбрать видео»), not the browser's «Choose File» */
+.filepick .sr { width: 1px !important; height: 1px !important; min-height: 0 !important; padding: 0; border: 0; opacity: 0; }
+.filepick { position: relative; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 6px; cursor: pointer; }
+.filepick__btn { pointer-events: none; }
+.filepick__btn .ic { width: 16px; height: 16px; }
+.filepick:focus-within .filepick__btn { outline: 3px solid var(--sky-2); outline-offset: 2px; }
+.is-set .filepick__name { color: var(--text); font-weight: 600; }
+.filepick__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+/* Listing on a phone, dark theme: the round heart and compare buttons were dark on dark */
+:root[data-theme="dark"] .thumbbar__ic { background: rgba(255, 255, 255, .10); color: #e8eefc; }
+:root[data-theme="dark"] .thumbbar__ic[aria-pressed="true"] { background: rgba(55, 185, 220, .22); color: var(--sky-2); }
+
+/* «Мои объявления»: the button stands level with the title, the status tabs fade at the edge they scroll from */
+.section__head:has(> h2 + .btn) { align-items: flex-start; }
+.section__head > h2 + .btn { margin-top: calc((1.15em - 44px) / 2 + 2px); }
+.tabs { mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 24px; scroll-padding-inline: 0 24px; }
+.tabs:has(.tabs__item:last-child:hover) { mask-image: none; }
+
+/* History: one row under each card, the time on the left and the delete button on the right */
+.fav__item { grid-template-rows: 1fr auto; min-width: 0; }
+.fav__meta { justify-content: space-between; flex-wrap: nowrap; }
+.fav__meta time { display: inline-flex; align-items: center; gap: 4px; }
+.fav__meta time .ic { width: 14px; height: 14px; flex: none; }
+.fav__meta > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav__meta form { flex: none; margin: 0; }
+
+/* Smart search examples: on a phone one per line, the same width, text from the left */
+@media (max-width: 599px) {
+  .examples { display: grid; justify-items: stretch; }
+  .examples a { justify-content: flex-start; text-align: left; border-radius: 16px; }
+}
+@media (min-width: 600px) { .examples { max-width: 760px; margin-left: auto; margin-right: auto; } }
+
+/* Document links (help, legal pages): on a phone every pill takes the full width */
+@media (max-width: 599px) {
+  .legal__nav { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .legal__nav a { justify-content: flex-start; border-radius: 14px; text-align: left; }
+}
+
+/* Footer: two-line document links get air between them, the text is a little brighter */
+.foot { color: rgba(225, 236, 255, .8); }
+.foot__cols a { line-height: 1.35; }
+@media (max-width: 899px) { .foot__cols a { padding: 6px 0; } }
+
+/* Notifications: wider settings column; on a phone each event is a row of four labelled switches */
+@media (min-width: 861px) { .notif__grid { grid-template-columns: minmax(0, 1fr) minmax(320px, 460px); } }
+.notif__table th:first-child { width: 42%; }
+.notif__table th { overflow-wrap: normal; hyphens: manual; }
+.notif__cell { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; cursor: pointer; }
+.notif__cell span { display: none; }
+@media (max-width: 599px) {
+  .notif__table, .notif__table tbody { display: block; }
+  .notif__table thead { display: none; }
+  .notif__table tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .notif__table td { border: 0; padding: 0; }
+  .notif__table td:first-child { grid-column: 1 / -1; font-weight: 600; text-align: left; }
+  .notif__cell { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 2px; border-radius: 12px; background: var(--bg); }
+  .notif__cell span { display: block; font-size: 11px; line-height: 1.2; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
+  .notif__cell:has(:checked) { background: #e6f4f6; }
+  .notif__cell:has(:checked) span { color: #00728c; }
+  :root[data-theme="dark"] .notif__cell { background: rgba(255, 255, 255, .06); }
+  :root[data-theme="dark"] .notif__cell:has(:checked) { background: rgba(55, 185, 220, .18); }
+  :root[data-theme="dark"] .notif__cell:has(:checked) span { color: var(--sky-2); }
+}
+
+/* Checkboxes: one look everywhere, visible borders in the dark theme too */
+input[type="checkbox"]:not([hidden]):not(.sr) {
+  appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; margin: 0; border-radius: 6px;
+  border: 2px solid #9aa6bf; background: var(--card); display: inline-grid; place-content: center; cursor: pointer;
+  transition: background .15s, border-color .15s; vertical-align: middle;
+}
+input[type="checkbox"]:not([hidden]):not(.sr)::after {
+  content: ""; width: 12px; height: 12px; background: #fff; transform: scale(0); transition: transform .12s;
+  clip-path: polygon(14% 44%, 0 59%, 40% 100%, 100% 22%, 86% 8%, 39% 70%);
+}
+input[type="checkbox"]:not([hidden]):not(.sr):checked { background: var(--sky); border-color: var(--sky); }
+input[type="checkbox"]:not([hidden]):not(.sr):checked::after { transform: scale(1); }
+input[type="checkbox"]:not([hidden]):not(.sr):focus-visible { outline: 3px solid var(--sky-2); outline-offset: 2px; }
+:root[data-theme="dark"] input[type="checkbox"]:not([hidden]):not(.sr) { border-color: rgba(232, 238, 252, .5); background: transparent; }
+:root[data-theme="dark"] input[type="checkbox"]:not([hidden]):not(.sr):checked { background: var(--sky); border-color: var(--sky); }
+.pick__box { width: 24px !important; height: 24px !important; background: #fff !important; box-shadow: 0 2px 8px rgba(11, 21, 48, .3); }
+.pick__box:checked { background: var(--sky) !important; }
+
+/* Dark theme: placeholders and quiet text readable (contrast 4.5:1 and more) */
+:root[data-theme="dark"] ::placeholder { color: #8b97b5; opacity: 1; }
+
+/* «Пожаловаться» under the listing actions: a real button-size line, not tiny grey text */
+.report > summary, details.report > summary { min-height: 44px; display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
+.check { min-height: 44px; }
+/* Seller page: the avatar stands next to the name, not alone in the middle of the card */
+@media (min-width: 601px) { .uprof .seller__ava--xl { margin: 0; } }
+.section__head > h2 + .muted:only-of-type { margin-left: auto; }
+/* Catalog: the map pin next to the grid/list switch is a round button like its neighbours */
+.iconbtn--map { width: 42px; height: 42px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); }
+.iconbtn--map:hover { box-shadow: inset 0 0 0 1px var(--ink); }
+:root[data-theme="dark"] .iconbtn--map { color: var(--text); }
+/* Rows of chips that scroll sideways show a soft edge, so it is clear there is more */
+.subcats { padding-right: 32px; }
+.subcats, .catchips__row { mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
+/* Sign-in: the dark block runs straight into the dark footer, no light strip between them */
+body:has(main > :is(.auth, .bothero):last-child) .foot { margin-top: 0; }
+.fav__meta .btn .ic { width: 14px; height: 14px; }
+.fav__item { container-type: inline-size; }
+@container (max-width: 200px) { .fav__del { display: none; } }
+/* Catalog cards: on narrow cards the (i) gives way, so the city name fits whole */
+@container (max-width: 210px) { .card__why { display: none; } }
+/* Profile: «Как меня видят другие» is a link with an icon, not a stray grey caption */
+.profile__preview { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; font-weight: 700; color: var(--sky-deep); }
+.profile__preview .ic { width: 16px; height: 16px; }
+:root[data-theme="dark"] .profile__preview { color: var(--sky-2); }
+/* Listing: «В избранное» and «Следить за ценой» side by side only while both fit on one line */
+.detail__row .btn { white-space: nowrap; }
+.detail__side { container-type: inline-size; }
+@container (max-width: 400px) { .detail__row { grid-template-columns: minmax(0, 1fr); } }
+/* Footer: the divider line stands clear of the copyright text */
+.foot__bottom { background: none; padding-top: 0; }
+.foot__bottom::before { content: ""; display: block; height: 1px; margin-bottom: 18px; background: rgba(255, 255, 255, .1); }
+/* Page lead text above a grid of cards keeps the same gap as above a panel */
+.wrap > p.muted + .grid, .wrap > .section__head + p.muted { margin-top: 12px; }
+.wrap > p.muted + .grid { margin-top: 20px; }
+/* Filters: «Сбросить» readable next to the main button */
+.filters .btn--ghost-dark { box-shadow: inset 0 0 0 1px var(--line); color: var(--text); }
