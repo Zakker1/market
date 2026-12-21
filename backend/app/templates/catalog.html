@@ -57,7 +57,7 @@
       </div>
       {% for f in attr_filters if f.filter is not defined or f.filter %}
       {% if f.type == "select" %}
-      <fieldset class="field facet"><legend>{{ f.label }}</legend>
+      <fieldset class="field facet"><legend>{{ f.label|t }}</legend>
         {% set picked = chosen.get(f.name, []) %}
         <div class="facet__list">
         {% for o in f.options %}
@@ -68,16 +68,16 @@
         </div>
       </fieldset>
       {% elif f.type == "range" %}
-      <div class="field"><span>{{ f.label }}</span>
+      <div class="field"><span>{{ f.label|t }}</span>
         {% set r = ranges_in.get(f.name, ("", "")) %}
-        <div class="range"><input name="rmin.{{ f.name }}" inputmode="numeric" placeholder="{{ _("от") }}" value="{{ r[0] }}" aria-label="{{ f.label }}, {{ _("от") }}"><input name="rmax.{{ f.name }}" inputmode="numeric" placeholder="{{ _("до") }}" value="{{ r[1] }}" aria-label="{{ f.label }}, {{ _("до") }}"></div>
+        <div class="range"><input name="rmin.{{ f.name }}" inputmode="numeric" placeholder="{{ _("от") }}" value="{{ r[0] }}" aria-label="{{ f.label|t }}, {{ _("от") }}"><input name="rmax.{{ f.name }}" inputmode="numeric" placeholder="{{ _("до") }}" value="{{ r[1] }}" aria-label="{{ f.label|t }}, {{ _("до") }}"></div>
       </div>
       {% elif f.suggest %}
       {% set makes = chosen.get(f.depends_on, []) %}
       {% set picked = chosen.get(f.name, []) %}
       {% set opts = suggest_for(f, makes) %}
       {% if opts %}
-      <fieldset class="field facet"><legend>{{ f.label }}</legend>
+      <fieldset class="field facet"><legend>{{ f.label|t }}</legend>
         <div class="facet__list">
         {% for o in opts %}
           {% if loop.index == 7 %}<details class="facet__more"{% if picked|select("in", opts[6:])|list %} open{% endif %}><summary>{{ _("Показать все") }} ({{ opts|length }})</summary>{% endif %}
@@ -87,12 +87,12 @@
         </div>
       </fieldset>
       {% else %}
-      <label class="field"><span>{{ f.label }}</span><input name="t.{{ f.name }}" value="{{ picked[0] if picked else "" }}" maxlength="80" list="cat-models" placeholder="{{ _("Сначала выберите марку или введите модель") }}"></label>
+      <label class="field"><span>{{ f.label|t }}</span><input name="t.{{ f.name }}" value="{{ picked[0] if picked else "" }}" maxlength="80" list="cat-models" placeholder="{{ _("Сначала выберите марку или введите модель") }}"></label>
       <datalist id="cat-models" data-model-list></datalist>
       <script type="application/json" id="model-map">{{ car_models|tojson }}</script>
       {% endif %}
       {% else %}
-      <label class="field"><span>{{ f.label }}</span><input name="t.{{ f.name }}" value="{{ chosen.get(f.name, [""])[0] }}" maxlength="80"></label>
+      <label class="field"><span>{{ f.label|t }}</span><input name="t.{{ f.name }}" value="{{ chosen.get(f.name, [""])[0] }}" maxlength="80" placeholder="{{ _("Не важно") }}"></label>
       {% endif %}
       {% endfor %}
       {% if spec.stay %}

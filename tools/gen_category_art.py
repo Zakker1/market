@@ -76,6 +76,61 @@ ART: dict[str, dict] = {
                  82, 30, 2.8),
         ],
     },
+    # Electronics sub-categories, so headphones, a laptop or a TV do not all show the same phone
+    # Laptop with a blinking cursor on the screen
+    "laptops": {
+        "base": shadow(60, 44) + f'<rect x="28" y="14" width="64" height="44" rx="5" fill="{INK}" {S}/>'
+                f'<rect x="33" y="19" width="54" height="34" rx="2.5" fill="{SKY}"/><rect x="37" y="23" width="26" height="5" rx="2.5" fill="{WHITE}" opacity=".9"/>'
+                f'<rect x="37" y="32" width="38" height="4" rx="2" fill="{WHITE}" opacity=".6"/><rect x="37" y="40" width="30" height="4" rx="2" fill="{WHITE}" opacity=".6"/>'
+                f'<path d="M24 58h72l8 13a3 3 0 0 1-2.6 4.5H18.6A3 3 0 0 1 16 71z" fill="{STEEL}" {S}/>'
+                f'<rect x="51" y="65" width="18" height="5" rx="2" fill="{WHITE}" {T}/>',
+        "parts": [
+            part("blink", f'<rect x="69" y="40" width="7" height="4" rx="1.5" fill="{SUN}"/>', 72, 42, 1.6),
+            part("twinkle", star(98, 14, 6), 98, 14, 2.4, .5),
+        ],
+    },
+    # Television with a sunny picture
+    "tv": {
+        "base": shadow(60, 34) + f'<path d="M48 81l7-9M72 81l-7-9" {S}/>'
+                f'<rect x="16" y="12" width="88" height="60" rx="6" fill="{INK}" {S}/><rect x="21" y="17" width="78" height="48" rx="3" fill="{SKY}"/>'
+                f'<path d="M21 56c9-9 18-11 27-4 8 6 14-8 26-6 10 2 17 6 25 10v6a3 3 0 0 1-3 3H24a3 3 0 0 1-3-3z" fill="{MINT}"/>'
+                f'<path d="M21 60c12-5 22-3 32 1s25 2 46-1v2a3 3 0 0 1-3 3H24a3 3 0 0 1-3-3z" fill="{MINT2}"/>',
+        "parts": [
+            part("bob", f'<circle cx="80" cy="31" r="7" fill="{SUN}"/>', 80, 31, 3, dy=-3),
+            part("twinkle", star(40, 28, 4.5, WHITE), 40, 28, 2.6, .8),
+        ],
+    },
+    # Headphones with notes rising
+    "audio": {
+        "base": shadow(60, 30) + f'<path d="M32 56V46a28 28 0 0 1 56 0v10" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>'
+                f'<path d="M32 56V46a28 28 0 0 1 56 0v10" fill="none" stroke="{VIOLET2}" stroke-width="2.4" stroke-linecap="round"/>'
+                f'<rect x="22" y="50" width="17" height="28" rx="7" fill="{VIOLET}" {S}/><rect x="81" y="50" width="17" height="28" rx="7" fill="{VIOLET}" {S}/>'
+                f'<rect x="35" y="54" width="7" height="20" rx="3" fill="{INK}" {T}/><rect x="78" y="54" width="7" height="20" rx="3" fill="{INK}" {T}/>',
+        "parts": [
+            part("float", f'<path d="M58 40V26l10-3v14" fill="none" {S}/><circle cx="55" cy="40" r="3.6" fill="{SUN}" {T}/><circle cx="65" cy="37" r="3.6" fill="{SUN}" {T}/>', 60, 34, 2.8),
+        ],
+    },
+    # Game controller with blinking buttons
+    "gaming": {
+        "base": shadow(60, 38) + f'<path d="M36 30h48c10 0 16 8 18 20l3 16c1 7-7 12-13 6l-9-9H37l-9 9c-6 6-14 1-13-6l3-16c2-12 8-20 18-20z" fill="{INK}" {S}/>'
+                f'<path d="M34 41v12M28 47h12" stroke="{WHITE}" stroke-width="4" stroke-linecap="round"/>'
+                f'<circle cx="54" cy="52" r="3" fill="{STEEL}"/><circle cx="66" cy="52" r="3" fill="{STEEL}"/>',
+        "parts": [
+            part("blink", f'<circle cx="86" cy="42" r="4" fill="{SUN}"/>', 86, 42, 2.2),
+            part("blink", f'<circle cx="78" cy="49" r="4" fill="{CORAL}"/>', 78, 49, 2.2, .55),
+            part("blink", f'<circle cx="94" cy="49" r="4" fill="{MINT}"/>', 94, 49, 2.2, 1.1),
+            part("blink", f'<circle cx="86" cy="56" r="4" fill="{SKY}"/>', 86, 56, 2.2, 1.65),
+        ],
+    },
+    # Camera with a flash
+    "photo": {
+        "base": shadow(60, 38) + f'<path d="M44 26l5-8h22l5 8h20a5 5 0 0 1 5 5v40a5 5 0 0 1-5 5H24a5 5 0 0 1-5-5V31a5 5 0 0 1 5-5z" fill="{STEEL}" {S}/>'
+                f'<path d="M19 38h82" {T}/><circle cx="60" cy="52" r="17" fill="{INK}" {S}/><circle cx="60" cy="52" r="11" fill="{SKY}" {S}/>'
+                f'<circle cx="55" cy="47" r="3.5" fill="{WHITE}" opacity=".85"/><rect x="26" y="30" width="10" height="5" rx="2" fill="{CORAL}"/>',
+        "parts": [
+            part("twinkle", star(90, 16, 7), 90, 16, 2.2),
+        ],
+    },
     # Washing machine, water turning in the drum
     "appliances": {
         "base": shadow(60, 28) + f'<rect x="34" y="12" width="52" height="68" rx="6" fill="{ICE}" {S}/><path d="M34 27h52" {S}/>'
@@ -257,6 +312,25 @@ VIEW = "0 0 120 90"
 # ---------------------------------------------------------------------------------------------------------------
 # Scenes of the home page blocks (directions and perks), 160x110 view box, same style and motion kinds.
 SCENE_VIEW = "0 0 160 110"
+
+
+# Optical size (Dec 2026): the drawings fill their 120x90 box differently (the cat is 58x73, the car 92x55),
+# so side by side some looked bigger than others. Each one gets its own view box so that every drawing has the
+# same visual weight (same sqrt(width*height)) and stays centred. Boxes measured with SVG getBBox() in Chromium
+# (shadow included); re-measure after changing a drawing: tools/gen_category_art.py --measure is not automated,
+# see docs/JOURNAL.md 21.12.2026.
+BBOX: dict[str, tuple[float, float, float, float]] = {k: tuple(v) for k, v in __import__("json").loads('{"electronics":[34,8,71,78],"appliances":[32,12,56,74],"transport":[16,31,92,55],"realty":[24,6,76,80],"home":[36,15,48,71],"furniture":[12,32,96,54],"repair":[20,26.6,80,59.4],"clothes":[23,10.5,74,75.5],"beauty":[21,9.5,79,76.5],"kids":[24,14,78,74],"sport":[18,29,82,57],"hobby":[20,14,80,72],"pets":[32,13,58,73],"services":[22,16,76,70],"business":[24,12,72,74],"free":[30,25,69,61],"other":[30,28,60,58],"laptops":[15.6,8,88.8,78],"tv":[16,12,88,74],"audio":[22,18,76,68],"gaming":[14.9,30,90.2,56],"photo":[19,9,82,77]}').items()}
+OPTICAL = 68.0  # target sqrt(width*height) in view-box units
+
+
+def fit_view(slug: str) -> str:
+    if slug not in BBOX:
+        return VIEW
+    x, y, w, h = BBOX[slug]
+    k = min(OPTICAL / (w * h) ** .5, 106 / w, 80 / h)
+    vw, vh = 120 / k, 90 / k
+    cx, cy = x + w / 2, y + h / 2
+    return f"{cx - vw / 2:.1f} {cy - vh / 2:.1f} {vw:.1f} {vh:.1f}"
 TXT = 'font-family="Onest, sans-serif" font-weight="800" text-anchor="middle"'
 
 
@@ -407,9 +481,9 @@ def write_web() -> None:
              "{% macro cat_art(slug) -%}"]
     first = True
     for slug in ART:
-        lines.append(("{%- if" if first else "{%- elif") + f' slug == "{slug}" -%}}' + web_svg(slug))
+        lines.append(("{%- if" if first else "{%- elif") + f' slug == "{slug}" -%}}' + web_svg(slug, view=fit_view(slug)))
         first = False
-    lines.append('{%- else -%}' + web_svg("other") + "{%- endif -%}")
+    lines.append('{%- else -%}' + web_svg("other", view=fit_view("other")) + "{%- endif -%}")
     lines.append("{%- endmacro %}")
     lines.append("{% macro scene_art(name) -%}")
     first = True
@@ -493,12 +567,13 @@ def write_dart() -> None:
            "  final double ox, oy, dur, delay, amp, dx;",
            "}", "",
            "class ArtSpec {",
-           "  const ArtSpec(this.base, this.parts, {this.width = 120, this.height = 90});",
+           "  const ArtSpec(this.base, this.parts, {this.width = 120, this.height = 90, this.x = 0, this.y = 0});",
            "  final String base;",
-           "  final double width, height;",
+           "  /// View box: x, y, width, height (category drawings are fitted to the same optical size).",
+           "  final double width, height, x, y;",
            "  final List<ArtPart> parts;",
            "}", "",
-           "String artSvg(String body, double w, double h) => '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 $w $h\">$body</svg>';", ""]
+           "String artSvg(String body, double w, double h, [double x = 0, double y = 0]) => '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"$x $y $w $h\">$body</svg>';", ""]
 
     def dump(name: str, art: dict, size: str) -> None:
         out.append(f"const {name} = <String, ArtSpec>{{")
@@ -511,7 +586,8 @@ def write_dart() -> None:
                 dx = p.get("dx", p.get("sx", 0))
                 out.append(f"      ArtPart('{p['kind']}', {dart_str(p['svg'])}, {float(p['ox'])}, {float(p['oy'])}, {float(p['dur'])}, "
                            f"delay: {float(p['delay'])}, amp: {float(amp)}, dx: {float(dx)}),")
-            out.append(f"    ]{size},")
+            fit = "" if size else ", width: {2}, height: {3}, x: {0}, y: {1}".format(*fit_view(slug).split())
+            out.append(f"    ]{size}{fit},")
             out.append("  ),")
         out.append("};")
         out.append("")

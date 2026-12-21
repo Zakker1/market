@@ -22,7 +22,7 @@
     {% endfor %}
   </div>
   {% else %}
-  <div class="panel empty">{{ icon("heart") }}<p>{{ _("Нажмите на сердечко в объявлении, и оно появится здесь. Включите «Следить за ценой», чтобы узнать о скидке.") }}</p><a class="btn btn--primary" href="/catalog">{{ _("В каталог") }}</a></div>
+  <div class="panel empty"><span class="empty__ic">{{ icon("heart") }}</span><p>{{ _("Нажмите на сердечко в объявлении, и оно появится здесь. Включите «Следить за ценой», чтобы узнать о скидке.") }}</p><a class="btn btn--primary" href="/catalog">{{ _("В каталог") }}</a></div>
   {% endif %}
 </div>
 {% endblock %}

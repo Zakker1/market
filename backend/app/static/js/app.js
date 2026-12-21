@@ -28,12 +28,17 @@
   }
 
   /* Listing on a phone: the floating action bar steps aside while the page's own «Написать продавцу» is in
-     clear view, so the same button is not shown twice on one screen */
+     clear view, or «Купить» is in clear view, so the same button is not shown twice on one screen */
   const actBar = $(".thumbbar:not(.thumbbar--catalog)");
-  const ownCta = actBar && $$('form[action$="/chat"] button').find((b) => !actBar.contains(b));
-  if (ownCta && "IntersectionObserver" in window) {
-    new IntersectionObserver(([e]) => { actBar.classList.toggle("is-away", e.isIntersecting); actBar.inert = e.isIntersecting; },
-      { rootMargin: "0px 0px -170px 0px", threshold: 1 }).observe(ownCta);
+  const ownCtas = actBar ? $$('form[action$="/chat"] button, form[action$="/buy"] button').filter((b) => !actBar.contains(b)) : [];
+  if (ownCtas.length && "IntersectionObserver" in window) {
+    const inView = new Set();
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => (e.isIntersecting ? inView.add(e.target) : inView.delete(e.target)));
+      const away = inView.size > 0;
+      actBar.classList.toggle("is-away", away); actBar.inert = away;
+    }, { rootMargin: "0px 0px -170px 0px", threshold: 1 });
+    ownCtas.forEach((b) => io.observe(b));
   }
 
   /* Light or dark theme: the attribute switches at once, the cookie keeps the choice for the server-rendered pages */

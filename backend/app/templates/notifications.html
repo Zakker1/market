@@ -26,7 +26,7 @@
         <thead><tr><th></th>{% for c, name in channels.items() %}<th>{{ name|t }}</th>{% endfor %}</tr></thead>
         <tbody>
         {% for k, name in kinds.items() %}
-          <tr><td>{{ name|t }}</td>{% for c in channels %}<td><input type="checkbox" name="{{ k }}.{{ c }}" aria-label="{{ name|t }}: {{ channels[c]|t }}" {% if prefs[k][c] %}checked{% endif %}></td>{% endfor %}</tr>
+          <tr><td>{{ name|t }}</td>{% for c in channels %}<td><label class="notif__cell"><input type="checkbox" name="{{ k }}.{{ c }}" aria-label="{{ name|t }}: {{ channels[c]|t }}" {% if prefs[k][c] %}checked{% endif %}><span aria-hidden="true">{{ channels[c]|t }}</span></label></td>{% endfor %}</tr>
         {% endfor %}
         </tbody>
       </table>

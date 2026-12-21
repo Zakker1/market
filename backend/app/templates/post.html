@@ -44,7 +44,7 @@
     <label class="field" data-district><span>{{ _("Район") }} <small class="muted">{{ _("необязательно; точный адрес не показываем никому") }}</small></span>
       <select name="district">
         <option value="">{{ _("Не указывать") }}</option>
-        {% for city, ds in districts.items() %}<optgroup label="{{ city }}" data-city="{{ city }}">{% for d in ds %}<option value="{{ d }}" {% if form.get('district') == d %}selected{% endif %}>{{ d }}</option>{% endfor %}</optgroup>{% endfor %}
+        {% for city, ds in districts.items() %}<optgroup label="{{ city|t }}" data-city="{{ city }}">{% for d in ds %}<option value="{{ d }}" {% if form.get('district') == d %}selected{% endif %}>{{ d }}</option>{% endfor %}</optgroup>{% endfor %}
       </select>
     </label>
 
@@ -99,7 +99,7 @@
     </div>
 
     <label class="field"><span>{{ _("Видео") }} <small class="muted">{{ _("необязательно; до {s} секунд, MP4, MOV или WebM, до {mb} МБ").format(s=max_video_sec, mb=max_video_mb) }}</small></span>
-      <input type="file" name="video" accept="video/mp4,video/quicktime,video/webm">
+      <span class="filepick"><input class="sr" type="file" name="video" accept="video/mp4,video/quicktime,video/webm" data-file><span class="btn btn--soft btn--sm filepick__btn">{{ icon("play") }} {{ _("Выбрать видео") }}</span><span class="filepick__name muted small" data-file-name>{{ _("Файл не выбран") }}</span></span>
     </label>
 
     <p class="muted small">{{ _("За сутки можно опубликовать до") }} {{ daily_publications }} {{ _("объявлений. Черновики в лимит не входят.") }}</p>

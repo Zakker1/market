@@ -5,7 +5,7 @@
   <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/">{{ _("Главная") }}</a><span>/</span><a href="/help">{{ _("Справка") }}</a><span>/</span><span>{{ doc_title|t }}</span></nav>
   <h1>{{ doc_title|t }}</h1>
   <p class="muted">{{ _("Редакция от") }} {{ doc_version }}. {{ _("Проект документа: перед запуском его проверяет юрист по законодательству Республики Казахстан.") }}</p>
-  <nav class="legal__nav" aria-label="{{ _("Документы") }}">{% for key, (title, version) in legal_docs.items() %}<a href="/legal/{{ key }}" class="chip{% if key == doc %} is-on{% endif %}">{{ title|t }}</a>{% endfor %}</nav>
+  <nav class="legal__nav" aria-label="{{ _("Документы") }}">{% for key, (title, version) in legal_docs.items() %}<a href="/legal/{{ key }}" title="{{ title|t }}" class="chip{% if key == doc %} is-on{% endif %}">{{ _("Правила площадки") if key == "rules" else title|t }}</a>{% endfor %}</nav>
   <article class="legal__text">{% block doc %}{% endblock %}</article>
 </div>
 {% endblock %}

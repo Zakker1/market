@@ -71,7 +71,7 @@ def render_pages() -> tuple[dict[str, str], list[str]]:
             "chat": f"/chats/{conv}", "favorites": "/favorites", "notifications": "/notifications",
             "history": "/history", "compare": "/compare?ids=" + ",".join(ids[:3]), "access": "/access",
             "tasks": "/tasks", "help": "/help", "security": "/security", "photo-search": "/photo-search",
-            "feedback": "/feedback", "bot": "/bot?q=" + urllib.parse.quote("Куплю 15 ноутбуков Lenovo ThinkPad до 2,7 млн в Алматы")}
+            "feedback": "/feedback", "map": "/map", "orders": "/orders", "bot": "/bot?q=" + urllib.parse.quote("Куплю 15 ноутбуков Lenovo ThinkPad до 2,7 млн в Алматы")}
     urls |= {f"listing-{i}": f"/listing/{i}" for i in ids}
     urls |= {f"legal-{d}": f"/legal/{d}" for d in ("privacy", "rules", "terms")}
     pages = {}
@@ -82,16 +82,70 @@ def render_pages() -> tuple[dict[str, str], list[str]]:
     for uid in set(re.findall(r'href="/user/([0-9a-f-]+)"', "".join(pages.values()))):
         pages[f"user-{uid}"] = me.get(f"/user/{uid}").text
     pages["login"] = TestClient(app).get("/login").text
+    # Catalog links carry the category and direction in the query; a static host ignores the query, so each
+    # combination the pages link to gets its own exported page (catalog-appliances.html, catalog-sale.html...).
+    seen: set[str] = set()
+    for _ in range(3):  # categories link to their subcategories: follow a few levels
+        todo = {}
+        for html in list(pages.values()):
+            for href in re.findall(r'href="(/catalog\?[^"]*)"', html):
+                name = catalog_name(href.replace("&amp;", "&"))
+                if name != "catalog" and name not in pages and name not in seen:
+                    todo[name] = href.replace("&amp;", "&")
+        if not todo:
+            break
+        for name, href in todo.items():
+            seen.add(name)
+            q = catalog_query(href)
+            resp = me.get("/catalog?" + urllib.parse.urlencode(q))
+            resp.raise_for_status()
+            pages[name] = resp.text
+            urls[name] = "/catalog?" + urllib.parse.urlencode(q)
+    # The same pages in Kazakh: the language switch in the footer leads to them (index--kk.html...)
+    me.get("/lang/kk")
+    for name, url in urls.items():
+        pages[f"{name}--kk"] = me.get(url).text
+    for uid in [n[5:] for n in pages if n.startswith("user-") and not n.endswith("--kk")]:
+        pages[f"user-{uid}--kk"] = me.get(f"/user/{uid}").text
+    guest = TestClient(app)
+    guest.get("/lang/kk")
+    pages["login--kk"] = guest.get("/login").text
+    me.get("/lang/ru")
+    pages["__points__"] = me.get("/map/points?direction=sale").text
     return pages, ids
 
 
-SIMPLE = {"catalog", "post", "profile", "bot", "favorites", "notifications", "help", "feedback", "history", "tasks",
+def catalog_query(url: str) -> dict[str, str]:
+    qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+    q = {k: qs[k][0] for k in ("category", "direction") if qs.get(k) and qs[k][0]}
+    if "category" in q:  # one page per category (all directions), not every category x direction pair
+        q.pop("direction", None)
+    return q
+
+
+def catalog_name(url: str) -> str:
+    q = catalog_query(url)
+    parts = [q[k] for k in ("category", "direction") if k in q]
+    return "-".join(["catalog", *parts])
+
+
+SIMPLE = {"map", "orders", "catalog", "post", "profile", "bot", "favorites", "notifications", "help", "feedback", "history", "tasks",
           "security", "access", "photo-search", "compare", "login"}
 
 
 def make_target(pages: dict[str, str], ids: list[str]):
-    def target(url: str) -> str:
+    def target(url: str, kk: bool = False) -> str:
         path = url.split("#")[0].split("?")[0]
+        m = re.match(r"^/lang/(ru|kk)$", path)
+        if m:  # language switch: the same page in the other language
+            nxt = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get("next", ["/"])[0]
+            return target(nxt, m.group(1) == "kk")
+        name = base_target(url, path)
+        if kk and name.endswith(".html") and f"{name[:-5]}--kk" in pages:
+            return f"{name[:-5]}--kk.html"
+        return name
+
+    def base_target(url: str, path: str) -> str:
         if path in ("", "/"):
             return "index.html"
         if path.startswith("/static/"):
@@ -106,6 +160,9 @@ def make_target(pages: dict[str, str], ids: list[str]):
         m = re.match(r"^/(legal|user)/([\w-]+)", path)
         if m and f"{m.group(1)}-{m.group(2)}" in pages:
             return f"{m.group(1)}-{m.group(2)}.html"
+        if path == "/catalog":
+            name = catalog_name(url)
+            return f"{name}.html" if name in pages else "catalog.html"
         seg = path.strip("/").split("/")[0]
         return f"{seg}.html" if seg in SIMPLE else "#"
     return target
@@ -145,13 +202,18 @@ def main(out: Path) -> None:
     site.mkdir(parents=True)
     copy_static(site)
     target = make_target(pages, ids)
-    shim = (HERE / "demo-shim.js").read_text(encoding="utf-8").replace("__FAVS__", json.dumps(ids[1:6]))
-
-    def link(m: re.Match) -> str:
-        t = target(m.group(2))
-        return f'{m.group(1)}="#" data-demo-off' if t == "#" else f'{m.group(1)}="{t}"'
+    points = pages.pop("__points__")
+    cats = sorted(n[len("catalog-"):] for n in pages if n.startswith("catalog-") and not n.endswith("--kk"))
+    shim = ((HERE / "demo-shim.js").read_text(encoding="utf-8").replace("__FAVS__", json.dumps(ids[1:6]))
+            .replace("__POINTS__", points).replace("__CATS__", json.dumps(cats)))
 
     for name, html in pages.items():
+        kk = name.endswith("--kk")
+
+        def link(m: re.Match, kk: bool = kk) -> str:
+            t = target(m.group(2).replace("&amp;", "&"), kk)
+            return f'{m.group(1)}="#" data-demo-off' if t == "#" else f'{m.group(1)}="{t}"'
+
         html = re.sub(r'<link rel="(manifest|canonical|alternate|preload)"[^>]*>\s*', "", html)
         html = re.sub(r'(href|src|action|data-href)="(/[^"]*)"', link, html)
         html = html.replace("<head>", "<head>\n<script>" + shim + "</script>", 1)

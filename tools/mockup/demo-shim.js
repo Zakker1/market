@@ -1,6 +1,6 @@
 /* Демо-макет: сервер не нужен. Запросы к API отвечают заглушкой, формы не отправляются. */
 (function(){
-  var favs=new Set(__FAVS__), watch=new Set();
+  var favs=new Set(__FAVS__), watch=new Set(), CATS=__CATS__;
   try{var s=JSON.parse(sessionStorage.getItem("demo:favs")); if(s) favs=new Set(s);}catch(e){}
   var real=window.fetch.bind(window);
   function j(o,st){return Promise.resolve(new Response(JSON.stringify(o),{status:st||200,headers:{"Content-Type":"application/json"}}));}
@@ -12,6 +12,7 @@
       set.has(m[1])?set.delete(m[1]):set.add(m[1]);
       try{sessionStorage.setItem("demo:favs",JSON.stringify([...favs]));}catch(e){}
       return j({fav:favs.has(m[1]),watch:watch.has(m[1])});}
+    if(/\/map\/points/.test(url)) return j(__POINTS__);
     if(/poll/.test(url)) return j({messages:[]});
     if(/\/call/.test(url)) return j({signals:[],ice:[]});
     return j({ok:true,ids:[]});
@@ -30,7 +31,12 @@
       area.value=""; return;
     }
     e.preventDefault(); e.stopImmediatePropagation();
-    if((f.method||"get").toLowerCase()==="get" && a && a!=="#"){ location.href=a; return; }
+    if((f.method||"get").toLowerCase()==="get" && a && a!=="#"){
+      // a catalog search or filter: open the exported page of the chosen category or direction
+      var kk=/--kk\.html$/.test(location.pathname), base=a.replace(/(--kk)?\.html$/,"");
+      if(base==="catalog"){ var c=f.elements.category&&f.elements.category.value, d=f.elements.direction&&f.elements.direction.value, k=c||d;
+        if(k && CATS.indexOf(k)>=0) base="catalog-"+k; }
+      location.href=base+(kk?"--kk":"")+".html"; return; }
     var map={"login.html":"profile.html","post.html":"profile.html"};
     if(map[a]){ location.href=map[a]; return; }
     toast("Демо-макет: действие показано без отправки");
