@@ -135,8 +135,8 @@
       {% for o in orders %}
         <tr>
           <td>{{ o.created_at|local }}</td>
-          <td><a href="/admin?tab=audit&q={{ o.id }}" title="Все шаги заказа в журнале">{{ o.id }}</a></td>
-          <td><a href="/listing/{{ o.listing_id }}">{{ o.title }}</a><br><small class="muted">{{ {"button": "кнопка «Купить»", "qr": "QR продавца", "sms": "счёт по SMS"}.get(o.method, o.method) }} · {{ "доставка" if o.mode == "remote" else "встреча" }}</small></td>
+          <td><a href="/admin?tab=audit&q={{ o.id }}" title="Все шаги заказа в журнале">{{ o.id|order_no }}</a></td>
+          <td><a href="/listing/{{ o.listing_id }}">{{ o.title }}</a><br><small class="muted">{{ {"button": "кнопка «Купить»", "qr": "QR продавца", "sms": "счёт по SMS", "offer": "принятая цена из чата"}.get(o.method, o.method) }} · {{ "доставка" if o.mode == "remote" else "встреча" }}</small></td>
           <td>{{ o.amount|money }}</td>
           <td>{{ o.buyer or "—" }}</td>
           <td>{{ o.seller or "—" }}</td>

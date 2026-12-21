@@ -4,7 +4,7 @@
 {% block body_class %}page-order{% endblock %}
 {% macro rows(list, empty) %}
   {% if list %}<ul class="orderlist">
-  {% for o in list %}<li><a href="/order/{{ o.id }}"><span class="orderlist__t"><b>{{ o.title }}</b><small>{{ o.created_at|local }} · {{ {"qr": _("по QR"), "sms": _("счёт по SMS"), "button": _("кнопка «Купить»")}[o.method] }}</small></span>
+  {% for o in list %}<li><a href="/order/{{ o.id }}"><span class="orderlist__t"><b>{{ o.title }}</b><small>{{ o.created_at|local }} · {{ {"qr": _("по QR"), "sms": _("счёт по SMS"), "button": _("кнопка «Купить»"), "offer": _("цена из чата")}.get(o.method, "") }}</small></span>
     <span class="orderlist__s"><b>{{ o.amount|money }}</b><span class="ostatus ostatus--{{ o.status }}">{{ o.status_name|t }}</span></span></a></li>{% endfor %}
   </ul>{% else %}<p class="muted">{{ empty }}</p>{% endif %}
 {% endmacro %}

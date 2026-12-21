@@ -6,6 +6,7 @@ web code never hold ORM objects.
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 import time
 import uuid
@@ -818,6 +819,8 @@ def audit_entries(*, action: str | None = None, target_id: str | None = None, li
     if target_id:
         q = q.where(AuditRow.target_id == target_id)
     search = search.strip()
+    if re.fullmatch(r"(?:№\s*)?[0-9A-Fa-f]{4}(?:-[0-9A-Fa-f]{4}){2}", search):
+        search = search.lstrip("№ ").replace("-", "").lower()  # an order number as the pages show it
     if search:
         digits = "".join(ch for ch in search if ch.isdigit())
         actors = select(AccountRow.id).where(AccountRow.phone.contains(digits)) if len(digits) >= 4 else None

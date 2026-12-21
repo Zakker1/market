@@ -7,7 +7,7 @@
 {% set o = order %}
 {% set remote = o.mode == "remote" %}
 <div class="wrap wrap--narrow">
-  <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/orders">{{ _("Покупки и продажи") }}</a><span>/</span><span>{{ _("Заказ") }} {{ o.id }}</span></nav>
+  <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/orders">{{ _("Покупки и продажи") }}</a><span>/</span><span>{{ _("Заказ") }} № {{ o.id|order_no }}</span></nav>
   {% if qp.get("err") %}<div class="toast toast--err reveal">{{ qp.get("err") }}</div>{% endif %}
   {% if qp.get("done") %}<div class="toast reveal">{{ {"paid": _("Оплата прошла"), "invoice": _("Счёт отправлен по SMS"), "ship": _("Отмечено. Покупатель получил код"), "receive": _("Сделка завершена"), "resend": _("Новый код отправлен"), "cancel": _("Заказ отменён"), "dispute": _("Мы разберёмся. Деньги заморожены до решения"), "withdraw": _("Жалоба отозвана, сделка продолжается"), "review": _("Спасибо за отзыв")}.get(qp.get("done"), "") }}</div>{% endif %}
   <article class="panel order">

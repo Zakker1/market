@@ -59,7 +59,7 @@ with sync_playwright() as p:
     desk.get_by_role("button", name="В избранное").first.click()
     desk.get_by_role("button", name="Написать продавцу").first.click()
     login(desk, BUYER, href)
-    check(desk.url.endswith(href), "после входа покупатель вернулся в объявление")
+    check(desk.url.split("?")[0].split("#")[0].endswith(href), "после входа покупатель вернулся в объявление")
     check(desk.get_by_role("button", name="В избранном").count() > 0, "избранное гостя перенеслось в аккаунт")
     desk.get_by_role("button", name="Какой минимальный торг?").first.click()
     desk.wait_for_load_state("networkidle")

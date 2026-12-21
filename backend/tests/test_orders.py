@@ -243,3 +243,31 @@ def test_seo_empty_pages_not_indexed_and_share_cards():
     from app.web.routes import ads_word
     assert [ads_word(n, "ru") for n in (1, 3, 5, 11, 21, 112)] == [
         "объявление", "объявления", "объявлений", "объявлений", "объявление", "объявлений"]
+
+
+def test_seller_accepts_chat_offer_and_buyer_pays_agreed_price():
+    seller, buyer = login_as(_phone()), login_as(_phone())
+    lid = _post(seller, delivery=True, price=70000)["id"]
+    conv = client.post(f"{API}/chats/offer", json={"listing_id": lid, "price": 65000}, headers=_h(buyer))
+    assert conv.status_code == 201, conv.text
+    cid = conv.json()["id"]
+    try:
+        client.cookies.set("sauda_session", buyer)
+        assert "Принять и выставить заказ" not in client.get(f"/chats/{cid}").text  # only the seller accepts
+        client.cookies.set("sauda_session", seller)
+        page = client.get(f"/chats/{cid}").text
+        assert "Принять и выставить заказ" in page and "пока покупатель не оплатил" in page
+        mid = int(re.search(rf'/chats/{cid}/offer/(\d+)/accept', page).group(1))
+        r = client.post(f"/chats/{cid}/offer/{mid}/accept", follow_redirects=False)
+        assert r.status_code == 303 and "err=" not in r.headers["location"]
+        after = client.get(f"/chats/{cid}").text
+        assert "Согласен на 65" in after and "Принять и выставить заказ" not in after  # accepted once
+    finally:
+        client.cookies.clear()
+    orders = client.get(f"{API}/orders", headers=_h(buyer)).json()
+    order = next(o for o in (orders["items"] if isinstance(orders, dict) else orders) if o["listing_id"] == lid)
+    assert order["amount"] == 65000 and order["status"] == "awaiting"
+    # «Купить» keeps the agreed price instead of the listing price
+    again = client.post(f"{API}/orders", json={"listing_id": lid}, headers=_h(buyer)).json()
+    assert again["id"] == order["id"] and again["amount"] == 65000
+    assert _pay(buyer, again)["status"] == "paid"

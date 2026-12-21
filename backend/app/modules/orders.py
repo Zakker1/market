@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import secrets
 from datetime import datetime, timedelta
 
@@ -192,7 +193,7 @@ def buy(account: Account, listing_id: str, method: str = "button", qr: str = "",
         if r is None:
             r = _new_order(listing, amount, method, mode, account.id, account.phone)
             s.add(r)
-        else:
+        elif r.method != "offer":  # an agreed price from the chat stays
             r.method, r.mode, r.amount = method, mode, amount
         s.flush()
         order_id = r.id
@@ -200,6 +201,38 @@ def buy(account: Account, listing_id: str, method: str = "button", qr: str = "",
                {"объявление": listing.id, "сумма": amount, "способ": "QR продавца" if method == "qr" else "«Купить»",
                 "передача": "доставка" if mode == "remote" else "встреча"})
     return _checkout(order_id, account)
+
+
+def accept_offer(seller: Account, listing_id: str, buyer_id: str, amount: int) -> OrderOut:
+    """The seller agreed to the buyer's price in the chat: an order for that buyer at that price, waiting for payment.
+    The listing price stays as it is for everyone else."""
+    listing, price = _buyable(listing_id)
+    if listing.owner_id != seller.id:
+        raise HTTPException(403, "Принять предложение может продавец")
+    if buyer_id == seller.id:
+        raise HTTPException(409, "Это ваше объявление")
+    if not 0 < amount <= price:
+        raise HTTPException(409, "Цена предложения выше цены объявления")
+    buyer = repo.account_by_id(buyer_id)
+    if buyer is None:
+        raise HTTPException(404, "Покупатель не найден")
+    mode = "remote" if listing.delivery else "meet"
+    with SessionLocal.begin() as s:
+        r = s.scalar(select(OrderRow).where(OrderRow.listing_id == listing.id, OrderRow.buyer_id == buyer_id,
+                                            OrderRow.status == "awaiting").order_by(OrderRow.created_at.desc()))
+        if r is None or _expired(r):
+            if r is not None:
+                r.status = "cancelled"
+            r = _new_order(listing, amount, "offer", mode, buyer_id, buyer.phone)
+            s.add(r)
+        else:
+            r.method, r.amount, r.payment_id = "offer", amount, None  # the old checkout was for another sum
+        s.flush()
+        order_id = r.id
+    pay.void_pending(order_id, "price agreed in chat")
+    repo.audit(seller.id, "order.offer_accept", "order", order_id, {"объявление": listing.id, "сумма": amount})
+    _tell(buyer_id, "Продавец согласился на вашу цену", f"«{listing.title}», {_money(amount)}. Оплатите заказ", order_id)
+    return get(order_id, seller)
 
 
 def _checkout(order_id: str, account: Account) -> OrderOut:
@@ -517,6 +550,8 @@ def staff_list(status: str = "", search: str = "", limit: int = 200) -> list[dic
     if status:
         q = q.where(OrderRow.status == status)
     search = search.strip()
+    if re.fullmatch(r"(?:№\s*)?[0-9A-Fa-f]{4}(?:-[0-9A-Fa-f]{4}){2}", search):
+        search = search.lstrip("№ ").replace("-", "").lower()  # the order number as the page shows it
     with SessionLocal() as s:
         if search:
             digits = "".join(ch for ch in search if ch.isdigit())

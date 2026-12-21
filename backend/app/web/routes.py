@@ -141,6 +141,8 @@ BRAND_HUES = (190, 196, 202, 208, 214, 182, 176, 220, 198, 38)
 templates.env.filters["brand_hue"] = lambda h: BRAND_HUES[int(h or 0) % len(BRAND_HUES)]
 templates.env.globals["public_url"] = settings.public_url.rstrip("/")
 templates.env.globals["hero_3d"] = settings.hero_3d
+# «№ FB90-D281-053A» instead of «fb90d281053a»: the same unguessable id, easy to read out to support
+templates.env.filters["order_no"] = lambda oid: "-".join(str(oid).upper()[i:i + 4] for i in range(0, len(str(oid)), 4))
 templates.env.globals["google_verification"] = settings.google_site_verification
 templates.env.globals["yandex_verification"] = settings.yandex_verification
 templates.env.globals["districts"] = geo.DISTRICTS
@@ -653,7 +655,7 @@ def listing_booking(request: Request, listing_id: str, check_in: str = Form(""),
                           int(guests) if guests.strip().isdigit() else 0, text[:500])
     except HTTPException as exc:
         return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}#stay", status_code=303)
-    return RedirectResponse(f"/chats/{conv.id}#end", status_code=303)
+    return RedirectResponse(f"/chats/{conv.id}", status_code=303)
 
 
 @router.post("/listing/{listing_id}/calendar")
@@ -1359,7 +1361,7 @@ AUDIT_NAMES = {
     "staff.bootstrap": "Администратор по SAUDA_ADMIN_PHONES", "staff.2fa_reset": "Сброс второго фактора",
     "auth.login": "Вход", "auth.login_failed": "Неверный код входа", "auth.login_blocked": "Вход заблокированного",
     "auth.logout": "Выход", "account.reactivate": "Аккаунт снова активен",
-    "order.create": "Заказ создан", "order.invoice": "Счёт по SMS", "order.paid": "Заказ оплачен",
+    "order.create": "Заказ создан", "order.offer_accept": "Продавец принял цену из чата", "order.invoice": "Счёт по SMS", "order.paid": "Заказ оплачен",
     "order.ship": "Продавец передал товар", "order.code_wrong": "Неверный код получения",
     "order.receive": "Товар получен", "order.cancel": "Заказ отменён", "order.auto_close": "Сделка закрыта сама",
     "order.late_payment": "Оплата после отмены, возврат", "order.taken": "Товар купил другой, возврат",
@@ -1600,7 +1602,8 @@ def _need_user(request: Request, back: str) -> Account | RedirectResponse:
 
 @router.post("/listing/{listing_id}/chat")
 def listing_chat(request: Request, listing_id: str, text: str = Form("")):
-    user = _need_user(request, f"/listing/{listing_id}")
+    # a guest comes back after signing in to the same message, ready to send: no hunting for the button again
+    user = _need_user(request, f"/listing/{listing_id}?write={quote(text[:200]) or '1'}#write")
     if isinstance(user, RedirectResponse):
         return user
     try:
@@ -1608,6 +1611,31 @@ def listing_chat(request: Request, listing_id: str, text: str = Form("")):
     except HTTPException as exc:
         return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}", status_code=303)
     return RedirectResponse(f"/chats/{conv.id}", status_code=303)
+
+
+OFFER_SUM = re.compile(r"^Предлагаю цену: ([\d\s\u00a0]+)\u00a0?₸")
+
+
+@router.post("/chats/{conversation_id}/offer/{message_id}/accept")
+def accept_offer(request: Request, conversation_id: int, message_id: int):
+    """«Принять»: the seller agrees to the buyer's price from an offer message; the buyer gets an order to pay."""
+    user = _need_user(request, f"/chats/{conversation_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    t = ch.thread(conversation_id, user)
+    conv = t.conversation
+    msg = next((m for m in t.messages if m.id == message_id and not m.mine and not m.deleted), None)
+    found = OFFER_SUM.match(msg.body) if msg else None
+    if conv.owner_id != user.id or not found:
+        return RedirectResponse(f"/chats/{conversation_id}?err={quote('Предложение не найдено')}", status_code=303)
+    amount = int("".join(ch_ for ch_ in found.group(1) if ch_.isdigit()) or 0)
+    try:
+        order = ords.accept_offer(user, conv.listing_id, conv.peer_id, amount)
+    except HTTPException as exc:
+        return RedirectResponse(f"/chats/{conversation_id}?err={quote(str(exc.detail))}", status_code=303)
+    ch.send(conversation_id, user, f"Согласен на {ch.money(Decimal(order.amount))}. Заказ ждёт оплаты в разделе "
+                                   "«Покупки и продажи».")
+    return RedirectResponse(f"/chats/{conversation_id}", status_code=303)
 
 
 @router.post("/listing/{listing_id}/offer")
@@ -1622,7 +1650,7 @@ def listing_offer(request: Request, listing_id: str, price: str = Form(""), text
         conv = ch.offer(listing_id, user, value, text[:500])
     except HTTPException as exc:
         return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}", status_code=303)
-    return RedirectResponse(f"/chats/{conv.id}#end", status_code=303)
+    return RedirectResponse(f"/chats/{conv.id}", status_code=303)
 
 
 @router.get("/chats", response_class=HTMLResponse)
@@ -1701,7 +1729,7 @@ def chat_send(request: Request, conversation_id: int, text: str = Form(""), acti
         return RedirectResponse(f"/chats/{conversation_id}?err={quote(str(exc.detail))}", status_code=303)
     if request.headers.get("x-requested-with") == "fetch":
         return JSONResponse({"ok": True})
-    return RedirectResponse(f"/chats/{conversation_id}#end", status_code=303)
+    return RedirectResponse(f"/chats/{conversation_id}", status_code=303)
 
 
 @router.post("/chats/{conversation_id}/messages/{message_id}")

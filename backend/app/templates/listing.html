@@ -166,6 +166,14 @@
           </form>
           {% endif %}
           {% if listing.status.value in ("active", "reserved") %}
+          {% set draft = request.query_params.get("write", "") %}
+          {% if draft and user and not is_owner %}
+          <form method="post" action="/listing/{{ listing.id }}/chat" class="form writebox" id="write">
+            <label class="field"><span>{{ _("Сообщение продавцу") if listing.direction.value != "buy" else _("Сообщение покупателю") }}</span>
+              <textarea name="text" rows="2" maxlength="1000" required autofocus>{{ "" if draft == "1" else draft }}</textarea></label>
+            <button class="btn btn--accent btn--lg btn--block">{{ icon("chat") }} {{ _("Отправить") }}</button>
+          </form>
+          {% endif %}
           <form method="post" action="/listing/{{ listing.id }}/chat">
             <button class="btn {{ 'btn--soft' if can_buy else 'btn--accent' }} btn--lg btn--block">{{ icon("chat") }} {{ _("Написать покупателю") if listing.direction.value == "buy" else _("Написать продавцу") }}</button>
           </form>

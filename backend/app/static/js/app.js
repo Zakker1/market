@@ -853,6 +853,14 @@
   async function toggleFav(btn) {
     const watch = btn.hasAttribute("data-watch");
     const id = btn.dataset.fav || btn.dataset.watch;
+    if (!document.body.hasAttribute("data-signed-in")) {
+      /* a guest: no request (it could only answer 401); the heart is kept in this browser (USER-001) */
+      if (watch) { location.href = `/login?next=${encodeURIComponent(location.pathname)}`; return; }
+      const on = toggleGuestFav(id);
+      $$(`[data-fav="${id}"]`).forEach((b) => setFav(b, on, tr("В избранном"), tr("В избранное")));
+      if (on) toast(tr("Сохранено на этом устройстве. Войдите, чтобы не потерять"));
+      return;
+    }
     btn.disabled = true;
     try {
       const r = await fetch(`/favorites/${id}`, {

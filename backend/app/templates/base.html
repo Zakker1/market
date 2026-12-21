@@ -31,9 +31,9 @@
   <link rel="stylesheet" href="/static/fonts/fonts.css?v=2">
   <script src="/static/js/theme-init.js?v=2"></script>
   <script src="/static/js/errors.js?v=1" defer></script>
-  <link rel="stylesheet" href="/static/css/app.css?v=70">
+  <link rel="stylesheet" href="/static/css/app.css?v=71">
   <link rel="stylesheet" href="/static/css/category-art.css?v=2">
-  <link rel="stylesheet" href="/static/css/home-blocks.css?v=3">
+  <link rel="stylesheet" href="/static/css/home-blocks.css?v=4">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -115,15 +115,15 @@
   <a href="/catalog" class="{% if request.url.path == '/catalog' %}is-on{% endif %}">{{ icon("grid") }}<span>{{ _("Каталог") }}</span></a>
   <a href="/post" class="tabbar__add" aria-label="{{ _("Подать объявление") }}">{{ icon("plus") }}</a>
   {% if user %}
-  <a href="/chats" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }}<span>{{ _("Чаты") }}{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</span></a>
+  <a href="/chats" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }}{% if unread %}<b class="count tabbar__count">{{ unread }}</b>{% endif %}<span>{{ _("Чаты") }}</span></a>
   {% else %}
   <a href="/bot" class="{% if request.url.path == '/bot' %}is-on{% endif %}">{{ icon("bot") }}<span>{{ _("Бот") }}</span></a>
   {% endif %}
-  <a href="{{ '/profile' if user else '/login' }}" class="{% if request.url.path in ['/profile','/login','/notifications'] %}is-on{% endif %}">{{ icon("user") }}<span>{{ _("Профиль") }}{% if bell %} <b class="count">{{ bell }}</b>{% endif %}</span></a>
+  <a href="{{ '/profile' if user else '/login' }}" class="{% if request.url.path in ['/profile','/login','/notifications'] %}is-on{% endif %}">{{ icon("user") }}{% if bell %}<b class="count tabbar__count">{{ bell }}</b>{% endif %}<span>{{ _("Профиль") }}</span></a>
 </nav>
 
 <button class="totop" type="button" data-totop aria-label="{{ _("Наверх") }}" hidden>{{ icon("arrow") }}</button>
 {% if js_i18n %}<script type="application/json" id="js-i18n">{{ js_i18n|tojson }}</script>
-{% endif %}<script src="/static/js/app.js?v=34" defer></script>
+{% endif %}<script src="/static/js/app.js?v=35" defer></script>
 </body>
 </html>
