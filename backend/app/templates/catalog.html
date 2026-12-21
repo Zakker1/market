@@ -9,7 +9,7 @@
 <div class="pagehead">
   <div class="wrap">
     <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/">{{ _("Главная") }}</a><span>/</span>{% if path %}<a href="/catalog">{{ _("Каталог") }}</a>{% for c in path %}<span>/</span>{% if loop.last %}<span>{{ c.name|t }}</span>{% else %}<a href="/catalog?category={{ c.slug }}">{{ c.name|t }}</a>{% endif %}{% endfor %}{% else %}<span>{{ _("Каталог") }}</span>{% endif %}</nav>
-    <h1>{{ current_category.name|t if current_category else (_("Результаты: «") ~ filters.q ~ "»" if filters.q else _("Все объявления")) }}</h1>
+    <h1>{{ current_category.name|t if current_category else (_("Результаты: «") ~ filters.q ~ "»" if filters.q else _("Все объявления")) }}{% if filters.city and not filters.q %} · {{ filters.city|t }}{% endif %}</h1>
     {% if understood %}
     <p class="understood small" aria-live="polite">{{ _("Поняли так:") }}
       {% for chip in understood %}<span class="chip chip--soft">{{ chip|t }}</span>{% endfor %}

@@ -5,7 +5,7 @@ import re
 from datetime import timedelta
 
 from app.core import channels
-from app.core.db import OrderRow, SessionLocal
+from app.core.db import ListingRow, OrderRow, SessionLocal
 from tests.test_app import API, _post, client, login_as
 from tests.test_tz_gaps import _h, _phone
 
@@ -184,3 +184,62 @@ def test_two_buyers_paying_at_once_second_gets_refund():
     assert _pay(second, b)["status"] == "cancelled"
     pays = client.get(f"{API}/payments", headers=_h(second)).json()
     assert [p["status"] for p in pays if p["order_id"] == b["id"]] == ["refunded"]
+
+
+def test_flats_and_cars_have_no_buy_button_and_animals_no_return():
+    seller, buyer = login_as(_phone()), login_as(_phone())
+    car = _post(seller, category="cars", price=9000000)["id"]
+    r = client.post(f"{API}/orders", json={"listing_id": car}, headers=_h(buyer))
+    assert r.status_code == 409  # a car changes owner at a registration office, not by the button
+    assert "/listing/" + car + "/buy" not in client.get(f"/listing/{car}").text
+
+    cat = _post(seller, category="cats", price=40000, delivery=True)["id"]
+    with SessionLocal.begin() as s:  # animals go to a moderator first; here the moderator has approved
+        s.get(ListingRow, cat).status = "active"
+    client.cookies.set("sauda_session", buyer)
+    try:
+        assert "Животных не возвращают" in client.get(f"/listing/{cat}").text
+    finally:
+        client.cookies.clear()
+    order = _pay(buyer, client.post(f"{API}/orders", json={"listing_id": cat}, headers=_h(buyer)).json())
+    client.post(f"{API}/orders/{order['id']}/ship", json={}, headers=_h(seller))
+    bad = client.post(f"{API}/orders/{order['id']}/dispute", json={"text": "Котёнок не понравился",
+                                                                    "reason": "not_as_described"}, headers=_h(buyer))
+    assert bad.status_code == 409 and "Животных не возвращают" in bad.json()["detail"]
+    ok = client.post(f"{API}/orders/{order['id']}/dispute", json={"text": "Котёнка так и не отдали",
+                                                                   "reason": "not_received"}, headers=_h(buyer))
+    assert ok.json()["status"] == "disputed"
+
+
+def test_journal_keeps_sign_ins_with_address_and_every_deal_step():
+    from app.core import repo
+
+    phone = _phone()
+    client.post(f"{API}/auth/start", json={"phone": phone})
+    assert client.post(f"{API}/auth/verify", json={"phone": phone, "code": "9999"},
+                       headers={"user-agent": "TestPhone/1"}).status_code == 400
+    buyer = login_as(phone)
+    seller = login_as(_phone())
+    lid = _post(seller, price=5000)["id"]
+    order = _pay(buyer, client.post(f"{API}/orders", json={"listing_id": lid}, headers=_h(buyer)).json())
+    client.post(f"{API}/orders/{order['id']}/ship", json={}, headers=_h(seller))
+
+    failed = repo.audit_entries(action="auth.login_failed", target_id=phone)
+    assert failed and failed[0].ip == "testclient" and failed[0].user_agent == "TestPhone/1"
+    assert repo.audit_entries(prefix="auth.", search=phone[-7:])  # found by the phone number
+    steps = [e.action for e in repo.audit_entries(target_id=order["id"])]
+    assert steps == ["order.ship", "order.paid", "order.create"]
+    assert repo.audit_entries(prefix="payment.", target_id=order["payment_id"])[0].action == "payment.paid"
+
+
+def test_seo_empty_pages_not_indexed_and_share_cards():
+    empty = client.get("/catalog?category=moto").text
+    assert 'name="robots" content="noindex' in empty
+    assert "category=moto<" not in client.get("/sitemap.xml").text  # no listings: not offered to search engines
+    home = client.get("/").text
+    assert 'property="og:image"' in home and 'name="twitter:card"' in home
+    missing = client.get("/no-such-page")
+    assert missing.status_code == 404 and 'rel="canonical"' not in missing.text and "noindex" in missing.text
+    from app.web.routes import ads_word
+    assert [ads_word(n, "ru") for n in (1, 3, 5, 11, 21, 112)] == [
+        "объявление", "объявления", "объявлений", "объявлений", "объявление", "объявлений"]

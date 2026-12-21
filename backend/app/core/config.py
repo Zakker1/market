@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     # then everyone has access. Month price 0 = the monthly plan is not offered yet.
     db_pool_size: int = 10  # per worker process; PostgreSQL max_connections must cover workers × (size + overflow)
     db_max_overflow: int = 20
+    # Search Console / Yandex Webmaster ownership checks: the content value of their <meta> tag
+    google_site_verification: str = ""
+    yandex_verification: str = ""
     hero_3d: bool = True  # live 3D background on the home hero; false keeps the plain CSS background
     vapid_private_key: str = ""  # Web Push key (PEM); made automatically in development
     vapid_subject: str = "mailto:support@sauda.kz"

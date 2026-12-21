@@ -522,7 +522,9 @@ p { margin: 0; }
 .modq__text { margin: 0; padding: 10px 12px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 8px; font-size: 14px; }
 .modq__desc { margin: 0; font-size: 14px; color: var(--muted); }
 .modq__form { display: grid; gap: 8px; }
-.adm__search { display: flex; gap: 8px; margin-bottom: 14px; max-width: 520px; }
+.adm__search { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; max-width: 720px; }
+.adm__search select { min-width: 160px; }
+.adm__pager { display: flex; gap: 16px; margin-top: 12px; }
 .adm__search input { flex: 1; }
 .adm__table-wrap { overflow-x: auto; padding: 8px; }
 .adm__table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -1336,7 +1338,7 @@ main { animation: page-in .3s ease-out; outline: none; }
 main > .wrap > .section__head:first-child { margin-top: 24px; }
 @media (max-width: 639px) { .section__head { flex-wrap: wrap; } }
 /* Admin and bulk-action fields had the browser's default look */
-.adm__search input, .adm__inline input, .adm__inline select, .bulk__bar select {
+.adm__search input, .adm__search select, .adm__inline input, .adm__inline select, .bulk__bar select {
   min-height: 40px; padding: 6px 12px; border: 0; border-radius: 12px; background: var(--card); color: inherit;
   box-shadow: inset 0 0 0 1px var(--line); font: inherit; font-size: 14px; outline: none;
 }

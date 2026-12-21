@@ -240,12 +240,22 @@
             "title": "Id",
             "type": "integer"
           },
+          "ip": {
+            "default": "",
+            "title": "Ip",
+            "type": "string"
+          },
           "target_id": {
             "title": "Target Id",
             "type": "string"
           },
           "target_type": {
             "title": "Target Type",
+            "type": "string"
+          },
+          "user_agent": {
+            "default": "",
+            "title": "User Agent",
             "type": "string"
           }
         },

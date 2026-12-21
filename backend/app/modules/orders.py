@@ -155,7 +155,7 @@ def _buyable(listing_id: str):
     listing = repo.listing_by_id(listing_id)
     if listing is None:
         raise HTTPException(404, "Объявление не найдено")
-    if listing.direction != Direction.sale or listing.items:
+    if listing.direction != Direction.sale or listing.items or listing.category in NO_BUTTON:
         raise HTTPException(409, "Это объявление нельзя оплатить через Sauda")
     if listing.status != ListingStatus.active:
         raise HTTPException(409, "Товар уже зарезервирован или продан")
@@ -196,6 +196,9 @@ def buy(account: Account, listing_id: str, method: str = "button", qr: str = "",
             r.method, r.mode, r.amount = method, mode, amount
         s.flush()
         order_id = r.id
+    repo.audit(account.id, "order.create", "order", order_id,
+               {"объявление": listing.id, "сумма": amount, "способ": "QR продавца" if method == "qr" else "«Купить»",
+                "передача": "доставка" if mode == "remote" else "встреча"})
     return _checkout(order_id, account)
 
 
@@ -243,6 +246,8 @@ def invoice(seller: Account, listing_id: str, phone: str, remote: bool | None = 
         s.add(r)
         s.flush()
         out = _out(r, seller.id)
+    repo.audit(seller.id, "order.invoice", "order", out.id, {"объявление": listing.id, "сумма": amount,
+                                                             "кому": _mask(phone)})
     link = f"{settings.public_url.rstrip('/')}/order/{out.id}"
     channels.sms.send(phone, f"{settings.app_name}: счёт {_money(amount)} за «{listing.title[:40]}». Оплатить: {link}")
     _tell(buyer, "Вам выставлен счёт", f"«{listing.title}», {_money(amount)}. Оплата в одно нажатие", out.id)
@@ -267,6 +272,7 @@ def on_paid(order_id: str, payment_id: str | None = None, paid_amount: int | Non
         elif payment_id is not None:
             r.payment_id = payment_id
     if stale:
+        repo.audit(None, "order.late_payment", "order", order_id, {"платёж": payment_id or ""})
         if payment_id:
             pay.refund(payment_id, "payment for an order that is no longer waiting")
             _tell(late_buyer, "Заказ уже закрыт, деньги вернутся", f"«{late_title}». Оплата пришла после отмены заказа", order_id)
@@ -284,6 +290,7 @@ def on_paid(order_id: str, payment_id: str | None = None, paid_amount: int | Non
         else:
             refund_id = None
     if refund_id is not None or taken:
+        repo.audit(buyer, "order.taken", "order", order_id, {"возврат": refund_id or ""})
         if refund_id:
             pay.refund(refund_id, "listing already paid by another buyer")
         _tell(buyer, "Товар уже купили", f"«{title}». Деньги вернутся на ваш счёт", order_id)
@@ -297,6 +304,7 @@ def on_paid(order_id: str, payment_id: str | None = None, paid_amount: int | Non
             r.status, r.completed_at = "completed", now
         listing_id, seller, buyer, title, amount = r.listing_id, r.seller_id, r.buyer_id, r.title, r.amount
         mode = r.mode
+    repo.audit(buyer, "order.paid", "order", order_id, {"сумма": amount, "платёж": payment_id or ""})
     listing = repo.listing_by_id(listing_id)
     if listing and listing.status == ListingStatus.active and listing.quantity <= 1:
         # held for the buyer until the deal ends; not the usual 72-hour reserve
@@ -343,6 +351,7 @@ def ship(seller: Account, order_id: str, tracking: str = "") -> OrderOut:
             raise HTTPException(409, "Отправить можно оплаченный заказ")
         r.status, r.shipped_at, r.tracking = "shipped", utcnow(), tracking.strip()[:60]
         title = r.title
+    repo.audit(seller.id, "order.ship", "order", order_id, {"трек": tracking.strip()[:60]} if tracking.strip() else {})
     _send_code(order_id)
     _tell(seller.id, "Отмечено: отправлено", f"«{title}». Деньги придут, когда покупатель введёт код", order_id)
     return get(order_id, seller)
@@ -367,7 +376,9 @@ def receive(buyer: Account, order_id: str, code: str) -> OrderOut:
             r.status, r.completed_at, r.code_hash = "completed", utcnow(), ""
         listing_id, seller, title, amount = r.listing_id, r.seller_id, r.title, r.amount
     if wrong:
+        repo.audit(buyer.id, "order.code_wrong", "order", order_id)
         raise HTTPException(422, wrong)
+    repo.audit(buyer.id, "order.receive", "order", order_id, {"сумма": amount})
     _finish(order_id, listing_id, seller, buyer.id, by_code=True)
     _tell(seller, "Покупатель получил товар", f"«{title}». {_money(amount)} переведены вам", order_id)
     _tell(buyer.id, "Сделка завершена", f"«{title}». Оставьте отзыв продавцу", order_id)
@@ -418,6 +429,8 @@ def cancel(account: Account, order_id: str) -> OrderOut:
         was_paid = r.status == "paid"
         r.status = "cancelled"
         listing_id, seller, buyer, title = r.listing_id, r.seller_id, r.buyer_id, r.title
+    repo.audit(account.id, "order.cancel", "order", order_id,
+               {"кто": "продавец" if role == "seller" else "покупатель", "возврат": "да" if refund_id else "нет"})
     if not was_paid:
         pay.void_pending(order_id, f"cancelled by {role}")
     if refund_id:
@@ -456,6 +469,7 @@ def auto_release() -> int:
                 continue
             r.status, r.completed_at = "completed", utcnow()
             args = (r.listing_id, r.seller_id, r.buyer_id, r.title, r.amount)
+        repo.audit(None, "order.auto_close", "order", oid, {"сумма": args[4]})
         _finish(oid, *args[:3])
         _tell(args[1], "Сделка закрыта автоматически", f"«{args[3]}». {_money(args[4])} переведены вам", oid)
         _tell(args[2], "Сделка закрыта автоматически", f"«{args[3]}»: прошло 14 дней после отправки", oid)
@@ -495,6 +509,34 @@ def mine(account: Account) -> list[OrderOut]:
         return [_out(r, account.id) for r in rows]
 
 
+def staff_list(status: str = "", search: str = "", limit: int = 200) -> list[dict]:
+    """Every order for the admin «Сделки» tab, newest first: both sides' phones, sum, step, dispute mark."""
+    from ..core.db import DisputeRow
+
+    q = select(OrderRow).order_by(OrderRow.created_at.desc()).limit(limit)
+    if status:
+        q = q.where(OrderRow.status == status)
+    search = search.strip()
+    with SessionLocal() as s:
+        if search:
+            digits = "".join(ch for ch in search if ch.isdigit())
+            people = select(AccountRow.id).where(AccountRow.phone.contains(digits)) if len(digits) >= 4 else None
+            cond = or_(OrderRow.id.startswith(search), OrderRow.listing_id.startswith(search),
+                       OrderRow.title.contains(search))
+            if people is not None:
+                cond = or_(cond, OrderRow.buyer_id.in_(people), OrderRow.seller_id.in_(people),
+                           OrderRow.buyer_phone.contains(digits))
+            q = q.where(cond)
+        rows = s.scalars(q).all()
+        ids = {i for r in rows for i in (r.buyer_id, r.seller_id) if i}
+        phones = dict(s.execute(select(AccountRow.id, AccountRow.phone).where(AccountRow.id.in_(ids))).all()) if ids else {}
+        disputed = set(s.scalars(select(DisputeRow.order_id).where(DisputeRow.order_id.in_([r.id for r in rows]))))
+        return [{"id": r.id, "title": r.title, "listing_id": r.listing_id, "amount": r.amount, "status": r.status,
+                 "method": r.method, "mode": r.mode, "created_at": r.created_at, "paid_at": r.paid_at,
+                 "completed_at": r.completed_at, "buyer": phones.get(r.buyer_id, r.buyer_phone),
+                 "seller": phones.get(r.seller_id, ""), "dispute": r.id in disputed} for r in rows]
+
+
 def latest_paid(listing_id: str, seller: Account, since: datetime) -> OrderOut | None:
     """For the seller's QR screen: the order paid on this listing after the QR was opened."""
     with SessionLocal() as s:
@@ -504,10 +546,22 @@ def latest_paid(listing_id: str, seller: Account, since: datetime) -> OrderOut |
         return _out(r, seller.id) if r else None
 
 
+# Not sold by the button: a flat, house or car changes owner at a notary or a registration office, and a daily
+# rental is booked through the calendar, so «Купить» would promise what the platform cannot do.
+NO_BUTTON = {"realty", "apartments", "houses", "land", "commercial", "garages", "transport", "cars", "moto", "trucks"}
+# Live animals are not taken back: a dispute covers only an animal that was never handed over.
+NO_RETURN = {"pets", "dogs", "cats", "farm", "other-pets"}
+NO_RETURN_REASONS = ("not_received", "other")
+
+
+def no_return(category: str | None) -> bool:
+    return (category or "") in NO_RETURN
+
+
 def can_buy(listing) -> bool:
     """Whether the listing page shows «Купить» (and the seller's QR and SMS invoice)."""
     return (listing.direction == Direction.sale and not listing.items and listing.status == ListingStatus.active
-            and int(listing.price) > 0 and bool(listing.owner_id))
+            and int(listing.price) > 0 and bool(listing.owner_id) and listing.category not in NO_BUTTON)
 
 
 def current_for(listing_id: str, account: Account) -> OrderOut | None:

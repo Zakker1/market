@@ -4,10 +4,10 @@
 {% block description %}{{ listing.price|money }} · {{ listing.city|t }} · {{ listing.description[:150] }}{% endblock %}
 {% block og %}<meta property="og:type" content="product">
   <meta property="og:title" content="{{ listing.title }}">
-  <meta property="og:description" content="{{ listing.price|money }} · {{ listing.city|t }}">
+  <meta property="og:description" content="{{ listing.price|money }} · {{ listing.city|t }} · {{ listing.description|truncate(140) }}">
   <meta property="og:url" content="{{ public_url }}/listing/{{ listing.id }}">
-  {% if listing.photos %}<meta property="og:image" content="{{ listing.photos[0].url if listing.photos[0].url.startswith('http') else public_url ~ listing.photos[0].url }}">{% endif %}
-  <script type="application/ld+json">{{ listing_jsonld(listing)|tojson }}</script>
+  {% if listing.photos %}<meta property="og:image" content="{{ listing.photos[0].url if listing.photos[0].url.startswith('http') else public_url ~ listing.photos[0].url }}">{% else %}<meta property="og:image" content="{{ public_url }}/static/og-image.png">{% endif %}
+  {% if listing.direction.value == "sale" %}<script type="application/ld+json">{{ listing_jsonld(listing)|tojson }}</script>{% endif %}
   <script type="application/ld+json">{{ breadcrumbs_jsonld(listing)|tojson }}</script>{% endblock %}
 {% block robots %}{% if listing.status.value not in ("active", "reserved") %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
 {% block content %}
@@ -162,6 +162,7 @@
           <form method="post" action="/listing/{{ listing.id }}/buy" class="buybox">
             <button class="btn btn--accent btn--lg btn--block">{{ icon("bag") }} {{ _("Купить") }} · {{ listing.price|money }}</button>
             <p class="buybox__note small">{{ icon("shield") }} {% if listing.delivery %}{{ _("Безопасная сделка: продавец получит деньги, когда вы введёте код из SMS при получении.") }}{% else %}{{ _("Безопасная сделка: деньги дойдут продавцу, когда вы получите товар и введёте код.") }}{% endif %}</p>
+            {% if no_return %}<p class="buybox__note small">{{ icon("paw") }} {{ _("Животных не возвращают. Деньги вернём, только если животное вам не передали.") }}</p>{% endif %}
           </form>
           {% endif %}
           {% if listing.status.value in ("active", "reserved") %}

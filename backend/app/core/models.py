@@ -205,6 +205,8 @@ class AuditEntry(BaseModel):
     target_type: str
     target_id: str
     data: dict = Field(default_factory=dict)
+    ip: str = ""
+    user_agent: str = ""
 
 
 class ChatMessage(BaseModel):

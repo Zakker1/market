@@ -310,7 +310,8 @@ class ModerationCaseRow(Base):
 
 
 class AuditRow(Base):
-    """Append-only journal of staff actions: who did what to which object, and when (design 6.5)."""
+    """Append-only journal: staff actions, sign-ins and every step of a deal; who did what, when, from which address
+    (design 6.5)."""
 
     __tablename__ = "audit_log"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -320,6 +321,8 @@ class AuditRow(Base):
     target_type: Mapped[str] = mapped_column(String(20))
     target_id: Mapped[str] = mapped_column(String(40), index=True)
     data: Mapped[dict] = mapped_column(JSON, default=dict)
+    ip: Mapped[str] = mapped_column(String(64), default="", server_default="", index=True)  # who: address
+    user_agent: Mapped[str] = mapped_column(String(200), default="", server_default="")
 
 
 class ConversationRow(Base):

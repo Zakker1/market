@@ -9,13 +9,21 @@
   {% set hl = request.query_params.get("hl") %}
   {# canon_path: the page's own address with only the parameters that make it a separate page (catalog: category, city) #}
   {% set canon = canon_path or request.url.path %}{% set sep = "&" if "?" in canon else "?" %}
-  <link rel="canonical" href="{{ public_url }}{{ canon }}{% if hl in langs and hl != "ru" %}{{ sep }}hl={{ hl }}{% endif %}">
+  {% set canon_url = public_url ~ canon ~ ((sep ~ "hl=" ~ hl) if hl in langs and hl != "ru" else "") %}
+  {% block canonical %}<link rel="canonical" href="{{ canon_url }}">
   {% for code in langs %}<link rel="alternate" hreflang="{{ code }}" href="{{ public_url }}{{ canon }}{% if code != "ru" %}{{ sep }}hl={{ code }}{% endif %}">
-  {% endfor %}<link rel="alternate" hreflang="x-default" href="{{ public_url }}{{ canon }}">
+  {% endfor %}<link rel="alternate" hreflang="x-default" href="{{ public_url }}{{ canon }}">{% endblock %}
   <meta property="og:site_name" content="{{ app_name }}">
   <meta property="og:locale" content="{{ 'kk_KZ' if lang == 'kk' else 'ru_RU' }}">
   {% block og %}<meta property="og:type" content="website">
-  <meta property="og:title" content="{{ app_name }}">{% endblock %}
+  <meta property="og:title" content="{{ self.title()|trim }}">
+  <meta property="og:description" content="{{ self.description()|trim }}">
+  <meta property="og:url" content="{{ canon_url }}">
+  <meta property="og:image" content="{{ public_url }}/static/og-image.png">
+  <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">{% endblock %}
+  <meta name="twitter:card" content="summary_large_image">
+  {% if google_verification %}<meta name="google-site-verification" content="{{ google_verification }}">{% endif %}
+  {% if yandex_verification %}<meta name="yandex-verification" content="{{ yandex_verification }}">{% endif %}
   {% block robots %}{% if noindex %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
   {% for block in page_jsonld or [] %}<script type="application/ld+json">{{ block|tojson }}</script>
   {% endfor %}

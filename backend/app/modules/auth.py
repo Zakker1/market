@@ -117,12 +117,15 @@ def verify(body: VerifyIn, request: Request):
     code_fail_limiter.check(f"phone:{body.phone}")
     if not repo.check_sms_code(body.phone, body.code.strip()[:12]):
         code_fail_limiter.hit(f"phone:{body.phone}")
+        known = repo.account_by_phone(body.phone)
+        repo.audit(known.id if known else None, "auth.login_failed", "phone", body.phone)
         raise HTTPException(400, "Неверный или просроченный код")
     account = repo.get_or_create_account(body.phone)
     if body.phone in admin_phones() and account.role != "admin" and not account.blocked:
         account = repo.set_role(body.phone, "admin")  # the owner's own numbers (ADR-0017)
         repo.audit(account.id, "staff.bootstrap", "account", account.id)
     if account.blocked:
+        repo.audit(account.id, "auth.login_blocked", "account", account.id)
         from .trust import appeal_token  # PROF-004: the SMS check proves the number, so the person may appeal
 
         token = appeal_token(account)
@@ -134,8 +137,9 @@ def verify(body: VerifyIn, request: Request):
     if restored:
         account = repo.account_by_id(account.id)
         repo.audit(account.id, "account.reactivate", "account", account.id)
-    return TokenOut(token=open_session(account, request.headers.get("user-agent", "")), account=account,
-                    restored=restored)
+    ua = request.headers.get("user-agent", "")
+    repo.audit(account.id, "auth.login", "account", account.id, {"устройство": device_name(ua)})
+    return TokenOut(token=open_session(account, ua), account=account, restored=restored)
 
 
 def admin_phones() -> set[str]:
@@ -176,6 +180,7 @@ def current_account(authorization: str = Header(default="")) -> Account:
 
 
 @router.post("/logout")
-def logout(authorization: str = Header(default=""), _: Account = Depends(current_account)):
+def logout(authorization: str = Header(default=""), account: Account = Depends(current_account)):
+    repo.audit(account.id, "auth.logout", "account", account.id)
     repo.delete_session(authorization.removeprefix("Bearer ").strip())
     return {"ok": True}

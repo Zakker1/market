@@ -786,9 +786,11 @@ def set_role_by_id(account_id: str, role: str) -> Account:
 
 
 def audit(actor_id: str | None, action: str, target_type: str, target_id: str, data: dict | None = None) -> None:
+    from . import reqctx
+
     with SessionLocal.begin() as s:
-        s.add(AuditRow(actor_id=actor_id, action=action, target_type=target_type, target_id=str(target_id),
-                       data=data or {}))
+        s.add(AuditRow(actor_id=actor_id, action=action, target_type=target_type, target_id=str(target_id)[:40],
+                       data=data or {}, ip=reqctx.ip(), user_agent=reqctx.user_agent()))
 
 
 def publications_since(owner_id: str, since) -> int:
@@ -804,15 +806,27 @@ def listing_event(listing_id: str, actor_id: str | None, kind: str, data: dict |
         s.add(ListingEventRow(listing_id=listing_id, actor_id=actor_id, kind=kind, data=data or {}))
 
 
-def audit_entries(*, action: str | None = None, target_id: str | None = None, limit: int = 200) -> list[AuditEntry]:
-    q = select(AuditRow).order_by(AuditRow.id.desc()).limit(limit)
+def audit_entries(*, action: str | None = None, target_id: str | None = None, limit: int = 200,
+                  prefix: str | None = None, search: str = "", offset: int = 0) -> list[AuditEntry]:
+    """Newest first. prefix: a group of actions ("auth." sign-ins, "order." deals); search: a phone number, an
+    address or an object id, the start of it is enough."""
+    q = select(AuditRow).order_by(AuditRow.id.desc()).limit(limit).offset(offset)
     if action:
         q = q.where(AuditRow.action == action)
+    if prefix:
+        q = q.where(AuditRow.action.startswith(prefix))
     if target_id:
         q = q.where(AuditRow.target_id == target_id)
+    search = search.strip()
+    if search:
+        digits = "".join(ch for ch in search if ch.isdigit())
+        actors = select(AccountRow.id).where(AccountRow.phone.contains(digits)) if len(digits) >= 4 else None
+        cond = or_(AuditRow.ip.startswith(search), AuditRow.target_id.startswith(search))
+        q = q.where(or_(cond, AuditRow.actor_id.in_(actors)) if actors is not None else cond)
     with SessionLocal() as s:
         return [AuditEntry(id=r.id, at=r.at, actor_id=r.actor_id, action=r.action, target_type=r.target_type,
-                           target_id=r.target_id, data=dict(r.data or {})) for r in s.scalars(q)]
+                           target_id=r.target_id, data=dict(r.data or {}), ip=r.ip or "",
+                           user_agent=r.user_agent or "") for r in s.scalars(q)]
 
 
 def add_category(slug: str, name: str, name_kk: str, icon: str, parent: str | None) -> Category:
@@ -1158,6 +1172,11 @@ def forget_views(account_id: str, listing_id: str | None = None) -> None:
 def purge_history() -> None:
     with SessionLocal.begin() as s:
         s.execute(delete(ViewHistoryRow).where(ViewHistoryRow.viewed_at < utcnow() - HISTORY_KEEP))
+        # sign-in records (address, browser) are kept a year: enough to look into a hacked account or fraud
+        s.execute(delete(AuditRow).where(AuditRow.action.startswith("auth."), AuditRow.at < utcnow() - SIGN_IN_KEEP))
+
+
+SIGN_IN_KEEP = timedelta(days=365)
 
 
 

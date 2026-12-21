@@ -427,7 +427,8 @@ def test_block_signs_out_hides_listings_and_is_audited():
     assert listing["id"] in [x["id"] for x in client.get(f"{API}/search").json()]
     actions = [e["action"] for e in client.get(f"{API}/admin/audit", params={"target_id": seller_id},
                                                headers=admin).json()]
-    assert actions == ["user.unblock", "user.block"]
+    assert [a for a in actions if a.startswith("user.")] == ["user.unblock", "user.block"]
+    assert "auth.login_blocked" in actions  # the blocked person tried to sign in: the journal has it
 
     me = client.get(f"{API}/profile/me", headers=admin).json()["id"]
     assert client.post(f"{API}/admin/users/{me}/block", json={"reason": "тест"}, headers=admin).status_code == 409

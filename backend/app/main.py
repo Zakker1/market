@@ -139,6 +139,16 @@ def map_tiles_origin() -> str:
 app.middleware("http")(observability.middleware)
 
 
+@app.middleware("http")
+async def remember_caller(request: Request, call_next):
+    """The caller's address and browser for the journal (core/reqctx.py). Behind Caddy uvicorn runs with
+    --proxy-headers, so request.client is the visitor, not the proxy."""
+    from .core import reqctx
+
+    reqctx.set_request(request.client.host if request.client else "", request.headers.get("user-agent", ""))
+    return await call_next(request)
+
+
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 
