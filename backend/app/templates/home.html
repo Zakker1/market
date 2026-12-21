@@ -185,10 +185,10 @@
       <a class="btn btn--primary btn--lg" href="/bot">{{ _("Попробовать умный поиск") }} {{ icon("arrow") }}</a>
     </div>
     <div class="types reveal">
-      <div class="type type--full"><i></i><b>{{ _("Полное") }}</b><span>{{ _("Все критерии совпали") }}</span></div>
-      <div class="type type--aggregate"><i></i><b>{{ _("Совокупное") }}</b><span>{{ _("Партия из нескольких продавцов") }}</span></div>
-      <div class="type type--partial"><i></i><b>{{ _("Частичное") }}</b><span>{{ _("Близко, отклонения показаны") }}</span></div>
-      <div class="type type--undetermined"><i></i><b>{{ _("Неопределённое") }}</b><span>{{ _("Данных мало, бот не обещает") }}</span></div>
+      <div class="type type--full"><i aria-hidden="true">{{ icon("check") }}</i><b>{{ _("Полное") }}</b><span>{{ _("Все критерии совпали") }}</span></div>
+      <div class="type type--aggregate"><i aria-hidden="true">{{ icon("layers") }}</i><b>{{ _("Совокупное") }}</b><span>{{ _("Партия из нескольких продавцов") }}</span></div>
+      <div class="type type--partial"><i aria-hidden="true">{{ icon("filter") }}</i><b>{{ _("Частичное") }}</b><span>{{ _("Близко, отклонения показаны") }}</span></div>
+      <div class="type type--undetermined"><i aria-hidden="true">{{ icon("search") }}</i><b>{{ _("Неопределённое") }}</b><span>{{ _("Данных мало, бот не обещает") }}</span></div>
     </div>
   </div>
 </section>
@@ -243,13 +243,13 @@
 </section>
 
 <section class="cta">
-  <div class="wrap cta__in reveal">
+  <div class="wrap"><div class="cta__in reveal">
     <h2>{{ _("Есть что продать?") }}</h2>
     <p>{{ _("Объявление подаётся за минуту, и бот сразу начинает предлагать его покупателям.") }}</p>
     <div class="cta__btns">
       <a class="btn btn--accent btn--lg" href="/post">{{ icon("plus") }} {{ _("Подать объявление") }}</a>
       <a class="btn btn--ghost btn--lg" href="/bot">{{ icon("bot") }} {{ _("Найти через бота") }}</a>
     </div>
-  </div>
+  </div></div>
 </section>
 {% endblock %}

@@ -1910,3 +1910,41 @@ fieldset.field { min-width: 0; }
 @media (min-width: 1760px) {
   .grid, .grid--catalog { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+
+/* ---------- Designer pass (Dec 2026): clean seams, aligned edges, no clipped text ---------- */
+/* Category strip sits fully on the page, not half over the hero's ornament band */
+.catstrip { margin-top: 0; padding-top: 18px; }
+@media (min-width: 900px) {
+  .catstrip { padding-top: 24px; }
+  .catstrip__row:not(.catstrip__row--one) .catchip { hyphens: manual; }
+}
+/* Section heads: the link sits on the title's baseline, not on the ornament under it; stays on one line on phones */
+.section__head > .link { white-space: nowrap; margin-left: auto; }
+.section__head:has(> h2 + .link) { align-items: baseline; } /* not on the ornament under the title */
+.section--fresh .section__head:has(> h2 + .link) { align-items: center; }
+/* Long city names no longer push the card text and the "i" past the card edge */
+.card__body { grid-template-columns: minmax(0, 1fr); }
+/* Call to action: same edges as the content column, clean blue-teal without the muddy middle */
+.cta__in { background: radial-gradient(55% 110% at 100% 0%, rgba(255, 255, 255, .16), transparent 65%),
+  linear-gradient(120deg, #0b3f7a, #0080a8 55%, #00a3b4); background-size: auto; animation: none; }
+/* Footer: four link columns in one row on desktop instead of a lonely «Языки» on a second row */
+@media (min-width: 1024px) { .foot__cols { grid-template-columns: repeat(4, 1fr); } }
+/* Hero demo: offers and verdict wait as faint outlines instead of leaving a big empty dark box for ~7 s of each loop */
+.stage .offer, .stage .verdict { opacity: .14; }
+.stage.is-picked .offer--dim { opacity: .45 !important; }
+@media (max-width: 479px) {
+  .section__head:has(> .link) { gap: 10px; }
+  .section__head > .link { font-size: 14px; }
+  .section--fresh .section__head h2 { font-size: 21px; }
+}
+/* Match types: a meaningful icon in each coloured dot, not an empty circle that reads as a placeholder */
+.type i { display: grid; place-items: center; margin-bottom: 18px; color: #fff; }
+.type i .ic { width: 18px; height: 18px; stroke-width: 2.6; }
+/* Catalog category row scrolls sideways: fade the cut edge so the clipped chip reads as "more", not as a bug */
+.catstrip__row--one { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); padding-right: 32px; }
+/* Narrow cards: time drops under the city instead of both being cut to «Шымкен… 10 ч наза…» */
+.card__meta { flex-wrap: wrap; row-gap: 2px; }
+.card__meta span:nth-child(2) { flex: none; }
+.card__meta .card__why { margin-left: auto; }
+/* Footer divider spans the content column, not the column plus its side padding */
+.foot__bottom { border-top: 0; background: linear-gradient(rgba(255, 255, 255, .1), rgba(255, 255, 255, .1)) content-box top / 100% 1px no-repeat; }
