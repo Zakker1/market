@@ -1,0 +1,54 @@
+/* Type scale (Dec 2026, ADR-0019). Loaded last, after app.css and home-blocks.css.
+   Before: ~30 different text sizes on the home page (10, 12.5, 12.8, 13, 13.76, 14.4, 15, 16.8, 17, 21, 26, 34, 38, 44 px...),
+   which reads as noise. Now every text uses one of seven steps. */
+:root {
+  --fs-xs: 12px;    /* badges on pictures: «2 ч назад», «цена снизилась» */
+  --fs-sm: 14px;    /* secondary: city, category, notes, captions under cards */
+  --fs-md: 16px;    /* body: titles of listings, paragraphs, buttons */
+  --fs-lg: 18px;    /* prices, list item titles, sub-headings inside a section */
+  --fs-xl: 22px;    /* card headings inside blocks */
+  --fs-h2: clamp(24px, 1.2vw + 14px, 32px); /* every section title, the same everywhere */
+  /* the hero title keeps its own display size: it is the one big accent on the page */
+}
+@media (max-width: 599px) { :root { --fs-sm: 13px; --fs-lg: 17px; --fs-xl: 20px; } }
+
+/* Section titles: one size for all of them (were 38 px, the CTA 44 px) */
+.section__head h2, .how h2, .app-promo h2, .cta h2 { font-size: var(--fs-h2); }
+.section--fresh .section__head h2 { font-size: var(--fs-h2); }
+.section__head--sub h2 { font-size: var(--fs-xl); }
+
+/* Block headings (were 34 / 26 / 21 px) */
+.dir2 h3, .dir2--sale h3, .perk2 h3 { font-size: var(--fs-xl); }
+@media (min-width: 1000px) { .dir2--sale h3 { font-size: var(--fs-h2); } }
+
+/* Text inside blocks (were 15 and 17 px) */
+.hero__lead { font-size: var(--fs-lg); }
+.steps b, .type b { font-size: var(--fs-lg); }
+.perk2 p, .dir2 p, .ticket b { font-size: var(--fs-md); }
+.want div span, .pill { font-size: var(--fs-sm); }
+
+/* Listing cards: price / title / meta / badge, four steps only */
+.fc__price, .fc--lead .fc__price { font-size: var(--fs-lg); }
+.fc__title, .fc--lead .fc__title { font-size: var(--fs-md); font-weight: 400; }
+.fc__price s { font-size: var(--fs-sm); }
+.fc__meta { font-size: var(--fs-sm); }
+.fc__when, .fc__drop, .fc__hist { font-size: var(--fs-xs); }
+
+/* «Для вас»: small recent cards use the same steps as the big ones (were 14.4 / 12.8 / 16.8 / 13.76 px) */
+.foryou__note { font-size: var(--fs-sm); }
+.foryou__note .link { font-size: var(--fs-sm); }
+.foryou__sub { font-size: var(--fs-lg); }
+.foryou__mini-price { font-size: var(--fs-md); }
+.foryou__mini-title { font-size: var(--fs-sm); }
+.foryou__why { font-size: var(--fs-sm); padding: 0 4px; }
+
+/* Category tiles: 14 px where the column is wide enough. Below 1600 px the 8-in-a-row tiles keep their
+   12.5-13 px from app.css, otherwise Kazakh names («Сұлулық және денсаулық») break into three lines */
+.catstrip__row--one .catchip { font-size: var(--fs-sm); }
+@media (min-width: 1600px) { .catstrip__row:not(.catstrip__row--one) .catchip { font-size: var(--fs-sm); letter-spacing: 0; } }
+.ticket em { font-size: var(--fs-sm); }
+.fc__price .card__unit { font-size: var(--fs-sm); }
+/* Recent mini cards: price and title stick to the picture (one-line titles used to push the price down) */
+.foryou__mini { align-content: start; }
+.foryou__note { line-height: 1.5; }
+.foryou__note .link { display: inline; min-height: 0; }
