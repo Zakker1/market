@@ -95,8 +95,17 @@ def init_db(with_demo: bool = True) -> None:
         empty = s.scalar(select(CategoryRow.slug).limit(1)) is None
         sync_categories(s)
         if empty and with_demo:
+            sellers: dict[str, str] = {}  # demo seller name -> account id, so buyers can write to and buy from them
             for x in seed.DEMO_LISTINGS:
-                s.add(_to_row(x))
+                if x.seller_name not in sellers:
+                    acc = AccountRow(id=str(uuid.uuid4()), phone=seed.demo_phone(len(sellers) + 1),
+                                     name=x.seller_name, city=x.city, seller_type=x.seller_type.value,
+                                     created_at=utcnow())
+                    s.add(acc)
+                    sellers[x.seller_name] = acc.id
+                row = _to_row(x)
+                row.owner_id = sellers[x.seller_name]
+                s.add(row)
 
 
 # ---------- catalog ----------

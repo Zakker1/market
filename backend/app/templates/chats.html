@@ -68,7 +68,7 @@
       </details>
     </header>
     {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err")|t }}</div>{% endif %}
-    <div class="chat__safety small">{{ icon("shield") }} {{ _("Не переводите предоплату и не переходите по ссылкам на оплату. Sauda не принимает деньги за товары.") }}</div>
+    <div class="chat__safety small">{{ icon("shield") }} {{ _("Не переводите деньги продавцу напрямую и не переходите по ссылкам на оплату. Платите только кнопкой «Купить» в объявлении: продавец получит деньги, когда вы получите товар.") }}</div>
     <div class="chat__msgs" data-chat="{{ current.id }}" data-after="{{ messages[-1].id if messages else 0 }}" aria-live="polite">
       {% for m in messages %}
       <div class="msg{% if m.mine %} msg--mine{% endif %}{% if m.warning %} msg--warn{% endif %}{% if m.deleted %} msg--deleted{% elif m.body.startswith("Предлагаю цену: ") %} msg--offer{% endif %}" id="m{{ m.id }}">

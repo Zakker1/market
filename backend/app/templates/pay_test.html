@@ -6,6 +6,7 @@
   <section class="panel paytest">
     <span class="pill">Тестовая касса, деньги не списываются</span>
     <h1>{{ payment.name }}</h1>
+    {% if item_title %}<p><b>{{ item_title }}</b></p>{% endif %}
     {% if payment.order_id %}<p class="muted">Так будет выглядеть оплата в Kaspi: одно подтверждение.</p>{% endif %}
     <p class="access__price">{{ payment.amount|money }}</p>
     {% if payment.status == "pending" %}

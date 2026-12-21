@@ -56,6 +56,7 @@
         <button class="btn btn--primary btn--block">{{ _("Отправить отзыв") }}</button>
       </form>
     {% elif o.status == "completed" and o.role == "buyer" %}<p class="muted small">{{ _("Отзыв оставляют по коду получения. Эта сделка закрыта без кода.") }}</p>{% endif %}
+    {% if o.role == "buyer" and o.status in ("awaiting", "paid", "shipped", "disputed") %}<form method="post" action="/listing/{{ o.listing_id }}/chat"><button class="btn btn--soft btn--sm btn--block">{{ icon("chat") }} {{ _("Написать продавцу") }}</button></form>{% endif %}
     {% if o.payment_id and o.status in ("paid", "shipped", "completed", "cancelled", "disputed") and o.role == "buyer" and o.paid_at %}<a class="btn btn--ghost-dark btn--sm" href="/access/receipt/{{ o.payment_id }}">{{ _("Квитанция") }}</a>{% endif %}
     {% if "dispute" in o.actions %}
       <details class="report"><summary>{{ _("Проблема с заказом") }}</summary>

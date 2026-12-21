@@ -55,7 +55,7 @@ def test_create_listing_and_ownership():
     lid = r.json()["id"]
     r = client.patch(f"{API}/listings/{lid}/price", json={"price": "90000"}, headers=h)
     assert len(r.json()["price_history"]) == 2
-    other = next(x["id"] for x in client.get(f"{API}/search").json() if x["owner_id"] is None)
+    other = next(x["id"] for x in client.get(f"{API}/search").json() if x["owner_id"] != r.json()["owner_id"])
     assert client.patch(f"{API}/listings/{other}/price", json={"price": "1"}, headers=h).status_code == 403
 
 
@@ -227,7 +227,7 @@ def test_transitions_copy_edit_and_bulk():
     assert [e["kind"] for e in events] == ["copied", "edit"]
     assert events[1]["data"]["fields"]["city"] == ["Астана", "Алматы"]
 
-    foreign = next(x["id"] for x in client.get(f"{API}/search").json() if x["owner_id"] is None)
+    foreign = next(x["id"] for x in client.get(f"{API}/search").json() if x["owner_id"] != copy["owner_id"])
     r = client.post(f"{API}/listings/bulk/status", json={"ids": [copy["id"], foreign], "status": "active"},
                     headers=auth)
     assert r.json()["updated"] == [copy["id"]] and foreign in r.json()["errors"]
@@ -552,7 +552,7 @@ def test_web_chat_flow():
         assert r.status_code == 303 and r.headers["location"].startswith("/chats/")
         url = r.headers["location"]
         page = client.get(url).text
-        assert "Добрый день" in page and "Не переводите предоплату" in page
+        assert "Добрый день" in page and "Не переводите деньги продавцу напрямую" in page
         r = client.post(url, data={"text": "Второе"}, headers={"x-requested-with": "fetch"})
         assert r.json() == {"ok": True}
         assert [m["body"] for m in client.get(f"{url}/poll").json()["messages"]] == ["Добрый день", "Второе"]

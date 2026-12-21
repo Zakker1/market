@@ -1,4 +1,5 @@
 {% from "partials/card.html" import icon with context %}
+{% from "partials/category_art.html" import cat_art %}
 {% from "partials/fresh_card.html" import fresh_card with context %}
 <section class="section section--fresh section--foryou" aria-labelledby="foryou-h">
   <div class="wrap">
@@ -11,7 +12,7 @@
     <div class="foryou__recent" role="list">
       {% for x in for_you.recent %}
       <a class="foryou__mini" role="listitem" href="/listing/{{ x.id }}" style="--h:{{ x.hue }}">
-        <span class="foryou__mini-pic">{% if x.photos %}<img src="{{ x.photos[0].thumb_url }}" alt="" loading="lazy" decoding="async">{% endif %}</span>
+        <span class="foryou__mini-pic">{% if x.photos %}<img src="{{ x.photos[0].thumb_url }}" alt="" loading="lazy" decoding="async">{% else %}<span class="foryou__mini-art">{{ cat_art(top_slug(x.category)) }}</span>{% endif %}</span>
         <span class="foryou__mini-price">{{ x.price|money }}</span>
         <span class="foryou__mini-title">{{ x.title }}</span>
       </a>

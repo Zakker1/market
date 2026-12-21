@@ -1120,8 +1120,9 @@ FAQ = [
                                                 "совпадения с запросом и свежести.")),
     ]),
     ("Безопасность", [
-        ("Продавец просит предоплату. Что делать?", ("Не переводите деньги заранее и не переходите по ссылкам на оплату. "
-                                                    "Sauda не принимает деньги за товары. Пожаловаться можно на странице объявления.")),
+        ("Продавец просит предоплату. Что делать?", ("Не переводите деньги продавцу напрямую и не переходите по ссылкам на оплату. "
+                                                    "Если в объявлении есть кнопка «Купить», платите только ею: продавец получит "
+                                                    "деньги, когда вы получите товар. Пожаловаться можно на странице объявления.")),
         ("Как увидеть, где выполнен вход?", ("Откройте профиль, раздел «Безопасность»: там список устройств, и любой сеанс "
                                             "можно завершить.")),
         ("Как сменить номер или email?", ("В разделе «Безопасность». Номер меняется только с подтверждённым email: код "
@@ -2002,7 +2003,9 @@ def test_checkout(request: Request, payment_id: str):
     user = user_of(request)
     if not user or settings.payment_provider != "test" or settings.environment != "development":
         raise HTTPException(404)
-    return render(request, "pay_test.html", payment=pay.payment_of(payment_id, user.id))
+    payment = pay.payment_of(payment_id, user.id)
+    item_title = ords.get(payment.order_id, user).title if payment.order_id else ""  # the buyer sees what they pay for
+    return render(request, "pay_test.html", payment=payment, item_title=item_title)
 
 
 @router.post("/pay/test/{payment_id}")
