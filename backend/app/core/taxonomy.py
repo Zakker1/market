@@ -60,6 +60,8 @@ CAR_MODELS: dict[str, list[str]] = {
     "Geely": ["Coolray", "Monjaro", "Atlas", "Tugella", "Emgrand", "Okavango"],
 }
 # Free-text characteristic → (the characteristic it depends on, suggestions per value of that one).
+# Characteristics shown in the listing but not offered as catalog filters
+NOT_FILTERED = {"VIN"}
 SUGGEST: dict[str, tuple[str, dict[str, list[str]]]] = {"Модель": ("Марка", CAR_MODELS)}
 
 # (slug, name, name_kk, icon, attributes); attributes: {name: options or None}; children follow their section.
@@ -128,7 +130,7 @@ TREE: list[tuple[str, str, str, str, dict, list]] = [
           "Топливо": ["Бензин", "Дизель", "Газ-бензин", "Гибрид", "Электро"],
           "Кузов": ["Седан", "Хэтчбек", "Универсал", "Кроссовер", "Внедорожник", "Минивэн", "Пикап", "Купе"],
           "Привод": ["Передний", "Задний", "Полный"], "Руль": ["Слева", "Справа"],
-          "Растаможен в РК": ["Да", "Нет"]}),
+          "Растаможен в РК": ["Да", "Нет"], "VIN": None}),
         ("moto", "Мотоциклы и мототехника", "Мотоциклдер мен мототехника", "bike",
          {"Тип": ["Мотоцикл", "Скутер и мопед", "Квадроцикл", "Снегоход", "Электросамокат"], "Марка": None,
           "Год": None}),

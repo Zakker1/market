@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon with context %}
+{% block title %}{{ _("Вход для сотрудников") }} · {{ app_name }}{% endblock %}
+{% block body_class %}page-auth{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<section class="auth">
+  <div class="hero__bg" aria-hidden="true"><span class="blob blob--1"></span><span class="blob blob--3"></span></div>
+  <form method="post" action="/admin/2fa" class="panel auth__card rise" style="--d:0">
+    <svg class="auth__logo" aria-hidden="true"><use href="#i-logo"/></svg>
+    <input type="hidden" name="next" value="{{ next }}">
+    {% if step == "no_admin" %}
+      <h1>{{ _("Администратора пока нет") }}</h1>
+      <p class="muted">{{ _("Это новая установка. Чтобы войти в админку, сделайте свой номер администратором одним из способов:") }}</p>
+      <p class="small">{{ _("1. В файл backend/.env добавьте строку") }} <code>SAUDA_ADMIN_PHONES={{ phone }}</code> {{ _("и перезапустите сервер, затем войдите заново.") }}</p>
+      <p class="small">{{ _("2. Или выполните в папке backend:") }} <code>.venv\Scripts\python -m app.cli role {{ phone }} admin</code></p>
+      <p class="fine">{{ _("Эта подсказка видна только в режиме разработки.") }}</p>
+    {% elif step == "backup" %}
+      <h1>{{ _("Резервные коды") }}</h1>
+      <p class="muted">{{ _("Сохраните их в надёжном месте. Каждый код срабатывает один раз, если телефона с приложением нет под рукой. Больше они не покажутся.") }}</p>
+      <ul class="otp-backup">{% for c in backup %}<li><code>{{ c }}</code></li>{% endfor %}</ul>
+      <a class="btn btn--accent btn--lg btn--block" href="{{ next }}">{{ _("Я сохранил коды, продолжить") }}</a>
+    {% else %}
+      <h1>{{ _("Вход для сотрудников") }}</h1>
+      {% if step == "enrol" %}
+        <p class="muted">{{ _("Для админки и модерации нужен второй шаг. Отсканируйте QR в приложении-аутентификаторе (Google Authenticator, Microsoft Authenticator, Aegis) и введите шестизначный код.") }}</p>
+        <div class="otp-qr">{{ qr }}</div>
+        <details class="small"><summary>{{ _("Не получается отсканировать") }}</summary>
+          <p>{{ _("Введите ключ вручную:") }} <code class="otp-secret">{{ secret }}</code></p></details>
+      {% else %}
+        <p class="muted">{{ _("Откройте приложение-аутентификатор и введите код Sauda. Если телефона нет, подойдёт резервный код.") }}</p>
+      {% endif %}
+      <label class="field"><span>{{ _("Код из приложения") }}</span>
+        <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" class="otp" required autofocus>
+      </label>
+      {% if error %}<div class="alert">{{ error|t }}</div>{% endif %}
+      <button class="btn btn--accent btn--lg btn--block" type="submit">{{ _("Подтвердить") }}</button>
+      <p class="fine">{{ _("Без этого шага аккаунт работает как обычный: объявления, чаты и заказы доступны.") }}</p>
+    {% endif %}
+  </form>
+</section>
+{% endblock %}

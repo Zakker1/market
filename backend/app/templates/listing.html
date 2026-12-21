@@ -4,10 +4,10 @@
 {% block description %}{{ listing.price|money }} · {{ listing.city|t }} · {{ listing.description[:150] }}{% endblock %}
 {% block og %}<meta property="og:type" content="product">
   <meta property="og:title" content="{{ listing.title }}">
-  <meta property="og:description" content="{{ listing.price|money }} · {{ listing.city|t }}">
+  <meta property="og:description" content="{{ listing.price|money }} · {{ listing.city|t }} · {{ listing.description|truncate(140) }}">
   <meta property="og:url" content="{{ public_url }}/listing/{{ listing.id }}">
-  {% if listing.photos %}<meta property="og:image" content="{{ listing.photos[0].url if listing.photos[0].url.startswith('http') else public_url ~ listing.photos[0].url }}">{% endif %}
-  <script type="application/ld+json">{{ listing_jsonld(listing)|tojson }}</script>
+  {% if listing.photos %}<meta property="og:image" content="{{ listing.photos[0].url if listing.photos[0].url.startswith('http') else public_url ~ listing.photos[0].url }}">{% else %}<meta property="og:image" content="{{ public_url }}/static/og-image.png">{% endif %}
+  {% if listing.direction.value == "sale" %}<script type="application/ld+json">{{ listing_jsonld(listing)|tojson }}</script>{% endif %}
   <script type="application/ld+json">{{ breadcrumbs_jsonld(listing)|tojson }}</script>{% endblock %}
 {% block robots %}{% if listing.status.value not in ("active", "reserved") %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
 {% block content %}
@@ -162,11 +162,20 @@
           <form method="post" action="/listing/{{ listing.id }}/buy" class="buybox">
             <button class="btn btn--accent btn--lg btn--block">{{ icon("bag") }} {{ _("Купить") }} · {{ listing.price|money }}</button>
             <p class="buybox__note small">{{ icon("shield") }} {% if listing.delivery %}{{ _("Безопасная сделка: продавец получит деньги, когда вы введёте код из SMS при получении.") }}{% else %}{{ _("Безопасная сделка: деньги дойдут продавцу, когда вы получите товар и введёте код.") }}{% endif %}</p>
+            {% if no_return %}<p class="buybox__note small">{{ icon("paw") }} {{ _("Животных не возвращают. Деньги вернём, только если животное вам не передали.") }}</p>{% endif %}
           </form>
           {% endif %}
           {% if listing.status.value in ("active", "reserved") %}
+          {% set draft = request.query_params.get("write", "") %}
+          {% if draft and user and not is_owner %}
+          <form method="post" action="/listing/{{ listing.id }}/chat" class="form writebox" id="write">
+            <label class="field"><span>{{ _("Сообщение продавцу") if listing.direction.value != "buy" else _("Сообщение покупателю") }}</span>
+              <textarea name="text" rows="2" maxlength="1000" required autofocus>{{ "" if draft == "1" else draft }}</textarea></label>
+            <button class="btn btn--accent btn--lg btn--block">{{ icon("chat") }} {{ _("Отправить") }}</button>
+          </form>
+          {% endif %}
           <form method="post" action="/listing/{{ listing.id }}/chat">
-            <button class="btn {{ 'btn--soft' if can_buy else 'btn--accent' }} btn--lg btn--block">{{ icon("chat") }} {{ _("Написать") }} {{ _("покупателю") if listing.direction.value == "buy" else _("продавцу") }}</button>
+            <button class="btn {{ 'btn--soft' if can_buy else 'btn--accent' }} btn--lg btn--block">{{ icon("chat") }} {{ _("Написать покупателю") if listing.direction.value == "buy" else _("Написать продавцу") }}</button>
           </form>
           {% if listing.direction.value != "buy" %}
           <form method="post" action="/listing/{{ listing.id }}/chat" class="quickq" aria-label="{{ _("Быстрый вопрос") }}">
@@ -244,7 +253,8 @@
         <p class="small">{{ listing.city|t }}{% if listing.district %}, {{ listing.district }}{% endif %}. {{ _("Точный адрес не показывается: продавец сообщит его в чате, когда договоритесь о встрече.") }}</p>
         <b>{{ icon("check") }} {{ _("Как купить безопасно") }}</b>
         <ul class="small">
-          <li>{{ _("Не вносите предоплату и не переводите деньги до встречи.") }}</li>
+          {% if can_buy %}<li>{{ _("Платите только кнопкой «Купить»: продавец получит деньги, когда вы получите товар и введёте код.") }}</li>
+          {% else %}<li>{{ _("Не вносите предоплату и не переводите деньги до встречи.") }}</li>{% endif %}
           <li>{{ _("Не переходите по ссылкам на «доставку» и оплату от продавца.") }}</li>
           <li>{{ _("Встречайтесь в людном месте и проверяйте товар до оплаты.") }}</li>
           <li>{{ _("Переписывайтесь здесь: при обмане переписку увидит модератор.") }}</li>
@@ -304,6 +314,22 @@
           {% if listing.exchange_for %}<div><dt>{{ _("Хочу взамен") }}</dt><dd>{{ listing.exchange_for }}</dd></div>{% endif %}
         </dl>
       </section>
+      {% if vin %}
+      <section class="panel reveal vincheck" id="vin">
+        <h2>{{ icon("shield") }} {{ _("Проверка по VIN") }}</h2>
+        <p class="vincheck__vin"><code>{{ vin.vin }}</code></p>
+        <dl class="specs">
+          <div><dt>{{ _("Производитель по VIN") }}</dt><dd>{{ vin.maker or _("не определён") }}</dd></div>
+          {% if vin.year %}<div><dt>{{ _("Модельный год по VIN") }}</dt><dd>{{ vin.year }}</dd></div>{% endif %}
+        </dl>
+        {% for w in vin.warnings %}
+        <div class="alert">{% if w.kind == "make" %}{{ _("По VIN это") }} {{ w.vin }}, {{ _("а в объявлении") }} {{ w.listing }}.{% elif w.kind == "year" %}{{ _("По VIN модельный год") }} {{ w.vin }}, {{ _("а в объявлении") }} {{ w.listing }}.{% else %}{{ _("Контрольная цифра VIN не сходится: номер мог быть набран с ошибкой.") }}{% endif %} {{ _("Уточните у продавца.") }}</div>
+        {% else %}
+        <p class="small muted">{{ _("VIN совпадает с маркой и годом в объявлении.") if vin.maker else _("Номер записан правильно.") }}</p>
+        {% endfor %}
+        <p class="small muted">{{ _("Историю владения, залоги и ограничения проверьте бесплатно в eGov Mobile: «Услуги» → «Вождение и транспорт» → «История владения авто». Понадобятся госномер и номер техпаспорта, попросите их у продавца. Сравните VIN в техпаспорте и на машине.") }}</p>
+      </section>
+      {% endif %}
       {% if realty and realty.kind == "mortgage" %}
       <section class="panel reveal mortgage" id="mortgage" data-mortgage data-price="{{ listing.price|int }}">
         <h2>{{ _("Ипотечный калькулятор") }}</h2>
@@ -424,4 +450,19 @@
   <p class="picker__empty" data-picker-empty {% if cmp_candidates %}hidden{% endif %}>{{ _("Похожих объявлений пока нет. Товар добавлен в сравнение, второй можно выбрать позже.") }}</p>
   <button class="btn btn--ghost-dark btn--block" type="button" data-picker-close>{{ _("Выбрать позже") }}</button>
 </dialog>
+{% if not is_owner and listing.status.value in ("active", "reserved") %}
+{# One-hand bar on phones: the main actions sit under the thumb, above the tab bar (hidden from 900px) #}
+<div class="thumbbar" aria-label="{{ _("Действия") }}">
+  <button class="thumbbar__ic{% if listing.id in fav_ids %} is-on{% endif %}" type="button" data-fav="{{ listing.id }}" aria-pressed="{{ 'true' if listing.id in fav_ids else 'false' }}" aria-label="{{ _("В избранное") }}">{{ icon("heart") }}</button>
+  <button class="thumbbar__ic" type="button" data-compare="{{ listing.id }}" aria-pressed="false" aria-label="{{ _("Сравнить") }}">{{ icon("layers") }}</button>
+  <form method="post" action="/listing/{{ listing.id }}/chat" class="thumbbar__main">
+    <button class="btn {{ 'btn--soft' if can_buy and not order else 'btn--accent' }} btn--block">{{ icon("chat") }} {{ _("Написать") }}</button>
+  </form>
+  {% if can_buy and not order %}
+  <form method="post" action="/listing/{{ listing.id }}/buy" class="thumbbar__main">
+    <button class="btn btn--accent btn--block">{{ icon("bag") }} {{ _("Купить") }}</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
 {% endblock %}

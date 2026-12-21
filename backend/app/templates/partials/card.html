@@ -1,12 +1,17 @@
+{% from "partials/category_art.html" import cat_art %}
 {% macro icon(name, cls="") -%}
 <svg class="ic {{ cls }}" aria-hidden="true"><use href="#i-{{ name }}"/></svg>
 {%- endmacro %}
 
 {% macro thumb(item, big=False) -%}
 {% set cat = category_by_slug(item.category) %}
-<div class="thumb{% if big %} thumb--big{% endif %}" style="--h: {{ item.hue|brand_hue }}">
+{# no photo: the category drawing on a soft tint, the same as in the home feed #}
+{% set art = "" if item.photos else cat_art(top_slug(item.category)) %}
+<div class="thumb{% if big %} thumb--big{% endif %}{% if art|trim %} thumb--art{% endif %}" style="--h: {{ item.hue if art|trim else item.hue|brand_hue }}">
   {% if item.photos %}
   <img class="thumb__img" src="{{ item.photos[0].url if big else item.photos[0].thumb_url }}" alt="{{ item.title }}" loading="lazy" decoding="async">
+  {% elif art|trim %}
+  <span class="thumb__art">{{ art }}</span>
   {% else %}
   <svg class="thumb__ic" aria-hidden="true"><use href="#i-{{ cat.icon if cat else 'box' }}"/></svg>
   {% endif %}

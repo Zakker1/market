@@ -5,10 +5,12 @@
 <section class="section">
   <div class="wrap">
     <h1 class="rise" style="--d:0">{{ _("Поиск по фото") }}</h1>
-    <p class="muted rise" style="--d:1">{{ _("Загрузите снимок вещи, и мы покажем объявления с похожими фото. Сравнивается внешний вид снимка, поэтому лучше всего находятся те же модели на похожем фоне.") }}</p>
+    <p class="muted rise" style="--d:1">{{ _("Загрузите снимок вещи, и мы покажем объявления с похожими фото.") }}</p>
     <form method="post" action="/photo-search" enctype="multipart/form-data" class="panel form photosearch rise" style="--d:2">
-      <label class="field"><span>{{ _("Фото") }}</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></label>
+      <label class="dropzone">{{ icon("camera") }}<b data-file-name>{{ _("Выберите фото") }}</b><small>JPG, PNG, WebP</small>
+        <input class="sr" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required data-file></label>
       <button class="btn btn--accent" type="submit">{{ icon("search") }} {{ _("Найти похожие") }}</button>
+      <p class="muted small">{{ _("Сравнивается внешний вид снимка, поэтому лучше всего находятся те же модели на похожем фоне.") }}</p>
       {% if error %}<p class="err" role="alert">{{ error|t }}</p>{% endif %}
     </form>
     {% if searched %}

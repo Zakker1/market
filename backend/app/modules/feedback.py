@@ -3,13 +3,14 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from ..core import observability, repo
 from ..core.db import FeedbackRow, SessionLocal, utcnow
 from ..core.models import Account
+from ..core.ratelimit import client_ip
 from ..core.rbac import Perm, require
 
 router = APIRouter(prefix="/feedback", tags=["feedback"])
@@ -49,9 +50,11 @@ def send(body: FeedbackIn, account_id: str | None, client: str) -> int:
 
 
 @router.post("", status_code=201)
-def create(body: FeedbackIn, authorization: str = Header(default=""), x_forwarded_for: str = Header(default="")):
+def create(body: FeedbackIn, request: Request, authorization: str = Header(default="")):
     account = repo.account_for_token(authorization.removeprefix("Bearer ").strip())
-    client = account.id if account else (x_forwarded_for.split(",")[0].strip() or "anon")[:40]
+    # The address comes from the connection (the proxy's, set by uvicorn), never from a header the caller writes:
+    # with X-Forwarded-For read here, a new made-up value on every request stepped around the daily limit.
+    client = account.id if account else client_ip(request)[:40]
     return {"id": send(body, account.id if account else None, client)}
 
 

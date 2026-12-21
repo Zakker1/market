@@ -1,4 +1,4 @@
-"""eGov identity adapter for the «Проверенный продавец» badge (ID-001, ID-002, ADR-0013).
+"""eGov identity adapter for the «Проверенный продавец» badge (ID-001, ID-002, ADR-0016).
 
 The person confirms who they are in eGov Mobile (or a bank app with eGov ID). The provider returns the IIN from
 the signed certificate; Sauda checks it and keeps only the result and an HMAC of the IIN, so one IIN can verify

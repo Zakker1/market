@@ -148,6 +148,11 @@
             "title": "Role",
             "type": "string"
           },
+          "role_pending": {
+            "default": "",
+            "title": "Role Pending",
+            "type": "string"
+          },
           "seller_type": {
             "$ref": "#/components/schemas/SellerType",
             "default": "private"
@@ -235,12 +240,22 @@
             "title": "Id",
             "type": "integer"
           },
+          "ip": {
+            "default": "",
+            "title": "Ip",
+            "type": "string"
+          },
           "target_id": {
             "title": "Target Id",
             "type": "string"
           },
           "target_type": {
             "title": "Target Type",
+            "type": "string"
+          },
+          "user_agent": {
+            "default": "",
+            "title": "User Agent",
             "type": "string"
           }
         },
@@ -2322,6 +2337,7 @@
           "price": {
             "anyOf": [
               {
+                "maximum": 1000000000000.0,
                 "minimum": 0.0,
                 "type": "number"
               },
@@ -3204,6 +3220,7 @@
           "price": {
             "anyOf": [
               {
+                "maximum": 1000000000000.0,
                 "minimum": 0.0,
                 "type": "number"
               },
@@ -4098,6 +4115,21 @@
           "account_id"
         ],
         "title": "ShopOut",
+        "type": "object"
+      },
+      "StaffCodeIn": {
+        "properties": {
+          "code": {
+            "maxLength": 12,
+            "minLength": 6,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "StaffCodeIn",
         "type": "object"
       },
       "Stats": {
@@ -5925,6 +5957,58 @@
         ]
       }
     },
+    "/api/v1/auth/staff-2fa": {
+      "post": {
+        "description": "The app's version of /admin/2fa: confirms this session for staff work with a code from the authenticator.\nThe app does not set up the authenticator: the first time is on the site, where the QR is shown.",
+        "operationId": "staff_2fa_api_v1_auth_staff_2fa_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Staff 2Fa",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/start": {
       "post": {
         "operationId": "start_api_v1_auth_start_post",
@@ -7469,16 +7553,6 @@
               "title": "Authorization",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-forwarded-for",
-            "required": false,
-            "schema": {
-              "default": "",
-              "title": "X-Forwarded-For",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -8292,6 +8366,16 @@
             "required": true,
             "schema": {
               "title": "Listing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
               "type": "string"
             }
           }

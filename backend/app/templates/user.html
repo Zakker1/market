@@ -30,7 +30,7 @@
 
   <div class="section__head"><h2>{{ _("Объявления") }}</h2><span class="muted">{{ active|length }}</span></div>
   {% if shop and p.active|length > 6 %}
-  <form class="shopsearch" action="/user/{{ p.id }}"><input name="q" value="{{ q }}" placeholder="{{ _("Поиск в этом магазине") }}" aria-label="{{ _("Поиск в этом магазине") }}"><button class="btn btn--soft">{{ icon("search") }}</button></form>
+  <form class="shopsearch" action="/user/{{ p.id }}"><input name="q" enterkeyhint="search" value="{{ q }}" placeholder="{{ _("Поиск в этом магазине") }}" aria-label="{{ _("Поиск в этом магазине") }}"><button class="btn btn--soft">{{ icon("search") }}</button></form>
   {% endif %}
   {% if active %}<div class="grid">{% for x in active %}{{ listing_card(x) }}{% endfor %}</div>{% else %}<p class="muted">{{ _("Активных объявлений нет") }}</p>{% endif %}
 

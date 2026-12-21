@@ -14,7 +14,7 @@ from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
 from ..core import geo, i18n, photohash, query, realty, repo, search_index
 from ..core.db import utcnow
 from ..core.models import Condition, Direction, Listing, SellerType
-from ..core.taxonomy import DEAL, DEAL_DAILY, NUMERIC, SUGGEST
+from ..core.taxonomy import DEAL, DEAL_DAILY, NOT_FILTERED, NUMERIC, SUGGEST
 from . import ranking
 
 router = APIRouter(prefix="/search", tags=["search"])
@@ -199,6 +199,7 @@ def api_search(
     speech (see `/search/understand`): a city, price or condition in it filters unless the field says otherwise."""
     if sort not in SORTS:
         raise HTTPException(422, "Unknown sort")
+    q = q[:300] if q else q  # a query is a phrase; a page of text only burns CPU in the query parser
     point = geo.parse(near) or geo.point(city or "")
     items = search_listings(q, direction, category, city, price_min, price_max, condition, sort, parse_attrs(attr),
                             near=point, seller_type=seller_type, with_photo=with_photo, delivery=delivery,
@@ -221,6 +222,9 @@ def filter_spec(category: str | None, city: str | None = None, lang: str = "ru")
         options.update(c.options)
     attrs = []
     for n in names:
+        if n in NOT_FILTERED:  # entered in the listing form, never a catalog filter
+            attrs.append({"name": n, "label": t(n), "type": "text", "options": [], "filter": False})
+            continue
         if n in options:
             attrs.append({"name": n, "label": t(n), "type": "select",
                           "options": [{"value": v, "label": t(v)} for v in options[n]]})

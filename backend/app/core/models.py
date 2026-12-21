@@ -131,6 +131,7 @@ class Account(BaseModel):
     city: str = "Алматы"
     seller_type: SellerType = SellerType.private
     role: str = "user"  # user | support | moderator | admin (see core/rbac.py)
+    role_pending: str = ""  # staff role waiting for the second factor in this session; until then role is "user"
     blocked: bool = False
     blocked_reason: str = ""
     email: str = ""
@@ -204,6 +205,8 @@ class AuditEntry(BaseModel):
     target_type: str
     target_id: str
     data: dict = Field(default_factory=dict)
+    ip: str = ""
+    user_agent: str = ""
 
 
 class ChatMessage(BaseModel):

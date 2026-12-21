@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     # then everyone has access. Month price 0 = the monthly plan is not offered yet.
     db_pool_size: int = 10  # per worker process; PostgreSQL max_connections must cover workers × (size + overflow)
     db_max_overflow: int = 20
+    # Search Console / Yandex Webmaster ownership checks: the content value of their <meta> tag
+    google_site_verification: str = ""
+    yandex_verification: str = ""
     hero_3d: bool = True  # live 3D background on the home hero; false keeps the plain CSS background
     vapid_private_key: str = ""  # Web Push key (PEM); made automatically in development
     vapid_subject: str = "mailto:support@sauda.kz"
@@ -93,6 +96,18 @@ class Settings(BaseSettings):
     watermark_text: str = "Sauda"  # put on every listing photo and video; empty turns it off
     ffmpeg_path: str = "ffmpeg"  # video is converted to H.264 MP4 with the watermark when ffmpeg is installed
     pow_after: int = 3  # sign-in codes from one address in 15 minutes before a proof of work is asked (0: never)
+    # Staff sign-in (ADR-0017). Phones listed here become admins when they sign in (comma separated).
+    admin_phones: str = ""
+    # Second factor for support, moderators and admins: a code from an authenticator app after the SMS code.
+    # auto = required everywhere except development; on / off force it.
+    staff_2fa: str = "auto"
+    staff_otp_key: str = ""  # encrypts TOTP secrets; empty = derived from SAUDA_PAYMENT_WEBHOOK_SECRET
+    # Map search (/map). Tiles: OpenStreetMap is fine for development and small traffic (its usage policy forbids
+    # heavy use); for launch point this to own tiles (Protomaps/OpenMapTiles in KZ) or a paid provider.
+    map_tiles_url: str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    map_attribution: str = "© OpenStreetMap"
+    # Shared rate-limit counters for several workers or servers, e.g. redis://redis:6379/0; empty = memory
+    redis_url: str = ""
     metrics_token: str = ""  # bearer token for /metrics; empty = only in development
     search_backend: str = "sql"  # sql | opensearch (ADR-0003)
     opensearch_url: str = "http://localhost:9200"
@@ -114,7 +129,7 @@ class Settings(BaseSettings):
     payment_provider: str = "test"       # test = built-in checkout page for development only
     payment_webhook_secret: str = "dev-webhook-secret"  # HMAC key of provider callbacks; set a real one
 
-    # Launch prep (ADR-0013). Error monitoring: DSN of GlitchTip (our server in KZ) or Sentry; empty = off.
+    # Launch prep (ADR-0014). Error monitoring: DSN of GlitchTip (our server in KZ) or Sentry; empty = off.
     sentry_dsn: str = ""
     sentry_traces_rate: float = 0.0  # share of requests traced for performance; 0 keeps only errors
     release: str = ""  # image version, set by the deploy (git commit); errors are grouped by it

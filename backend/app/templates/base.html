@@ -9,13 +9,21 @@
   {% set hl = request.query_params.get("hl") %}
   {# canon_path: the page's own address with only the parameters that make it a separate page (catalog: category, city) #}
   {% set canon = canon_path or request.url.path %}{% set sep = "&" if "?" in canon else "?" %}
-  <link rel="canonical" href="{{ public_url }}{{ canon }}{% if hl in langs and hl != "ru" %}{{ sep }}hl={{ hl }}{% endif %}">
+  {% set canon_url = public_url ~ canon ~ ((sep ~ "hl=" ~ hl) if hl in langs and hl != "ru" else "") %}
+  {% block canonical %}<link rel="canonical" href="{{ canon_url }}">
   {% for code in langs %}<link rel="alternate" hreflang="{{ code }}" href="{{ public_url }}{{ canon }}{% if code != "ru" %}{{ sep }}hl={{ code }}{% endif %}">
-  {% endfor %}<link rel="alternate" hreflang="x-default" href="{{ public_url }}{{ canon }}">
+  {% endfor %}<link rel="alternate" hreflang="x-default" href="{{ public_url }}{{ canon }}">{% endblock %}
   <meta property="og:site_name" content="{{ app_name }}">
   <meta property="og:locale" content="{{ 'kk_KZ' if lang == 'kk' else 'ru_RU' }}">
   {% block og %}<meta property="og:type" content="website">
-  <meta property="og:title" content="{{ app_name }}">{% endblock %}
+  <meta property="og:title" content="{{ self.title()|trim }}">
+  <meta property="og:description" content="{{ self.description()|trim }}">
+  <meta property="og:url" content="{{ canon_url }}">
+  <meta property="og:image" content="{{ public_url }}/static/og-image.png">
+  <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">{% endblock %}
+  <meta name="twitter:card" content="summary_large_image">
+  {% if google_verification %}<meta name="google-site-verification" content="{{ google_verification }}">{% endif %}
+  {% if yandex_verification %}<meta name="yandex-verification" content="{{ yandex_verification }}">{% endif %}
   {% block robots %}{% if noindex %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
   {% for block in page_jsonld or [] %}<script type="application/ld+json">{{ block|tojson }}</script>
   {% endfor %}
@@ -23,9 +31,9 @@
   <link rel="stylesheet" href="/static/fonts/fonts.css?v=2">
   <script src="/static/js/theme-init.js?v=2"></script>
   <script src="/static/js/errors.js?v=1" defer></script>
-  <link rel="stylesheet" href="/static/css/app.css?v=62">
+  <link rel="stylesheet" href="/static/css/app.css?v=73">
   <link rel="stylesheet" href="/static/css/category-art.css?v=2">
-  <link rel="stylesheet" href="/static/css/home-blocks.css?v=2">
+  <link rel="stylesheet" href="/static/css/home-blocks.css?v=5">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -45,14 +53,14 @@
     </a>
     <form class="top__search" action="/catalog" role="search">
       {{ icon("search") }}
-      <input name="q" placeholder="{{ _("Поиск объявлений") }}" aria-label="{{ _("Поиск по объявлениям") }}" value="{{ filters.q if filters else '' }}">
+      <input name="q" enterkeyhint="search" placeholder="{{ _("Поиск объявлений") }}" aria-label="{{ _("Поиск по объявлениям") }}" value="{{ filters.q if filters else '' }}">
     </form>
     <nav class="top__nav{% if user %} top__nav--full{% endif %}{% if user and (can(user, Perm.moderate) or can(user, Perm.users_view) or can(user, Perm.audit_view)) %} top__nav--staff{% endif %}" aria-label="{{ _("Основное меню") }}">
       <a href="/catalog" title="{{ _("Каталог") }}" class="{% if request.url.path == '/catalog' %}is-on{% endif %}">{{ icon("grid") }} <span class="lbl">{{ _("Каталог") }}</span></a>
       <a href="/bot" title="{{ _("Умный поиск") }}" class="{% if request.url.path == '/bot' %}is-on{% endif %}">{{ icon("magic") }} <span class="lbl">{{ _("Умный поиск") }}</span></a>
       {% if user %}
         {% if can(user, Perm.moderate) %}<a href="/moderation" title="{{ _("Модерация") }}" class="{% if request.url.path == '/moderation' %}is-on{% endif %}">{{ icon("shield") }} <span class="lbl">{{ _("Модерация") }}</span></a>{% endif %}
-        {% if can(user, Perm.users_view) or can(user, Perm.audit_view) or can(user, Perm.categories_manage) %}<a href="/admin" title="{{ _("Админка") }}" class="{% if request.url.path == '/admin' %}is-on{% endif %}">{{ icon("chart") }} <span class="lbl">{{ _("Админка") }}</span></a>{% endif %}
+        {% if user.role_pending or can(user, Perm.users_view) or can(user, Perm.audit_view) or can(user, Perm.categories_manage) %}<a href="/admin" title="{{ _("Админка") }}" class="{% if request.url.path == '/admin' %}is-on{% endif %}">{{ icon("chart") }} <span class="lbl">{{ _("Админка") }}</span></a>{% endif %}
         <a href="/notifications" class="top__bell{% if request.url.path == '/notifications' %} is-on{% endif %}" aria-label="{{ _("Уведомления") }}{% if bell %}: {{ bell }} {{ _("новых") }}{% endif %}">{{ icon("bell") }}{% if bell %}<b class="count">{{ bell }}</b>{% endif %}</a>
         <a href="/favorites" class="{% if request.url.path == '/favorites' %}is-on{% endif %}" aria-label="{{ _("Избранное") }}">{{ icon("heart") }}</a>
         <a href="/chats" title="{{ _("Сообщения") }}" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }} <span class="lbl">{{ _("Сообщения") }}</span>{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</a>
@@ -107,15 +115,15 @@
   <a href="/catalog" class="{% if request.url.path == '/catalog' %}is-on{% endif %}">{{ icon("grid") }}<span>{{ _("Каталог") }}</span></a>
   <a href="/post" class="tabbar__add" aria-label="{{ _("Подать объявление") }}">{{ icon("plus") }}</a>
   {% if user %}
-  <a href="/chats" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }}<span>{{ _("Чаты") }}{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</span></a>
+  <a href="/chats" class="{% if request.url.path.startswith('/chats') %}is-on{% endif %}">{{ icon("chat") }}{% if unread %}<b class="count tabbar__count">{{ unread }}</b>{% endif %}<span>{{ _("Чаты") }}</span></a>
   {% else %}
   <a href="/bot" class="{% if request.url.path == '/bot' %}is-on{% endif %}">{{ icon("bot") }}<span>{{ _("Бот") }}</span></a>
   {% endif %}
-  <a href="{{ '/profile' if user else '/login' }}" class="{% if request.url.path in ['/profile','/login','/notifications'] %}is-on{% endif %}">{{ icon("user") }}<span>{{ _("Профиль") }}{% if bell %} <b class="count">{{ bell }}</b>{% endif %}</span></a>
+  <a href="{{ '/profile' if user else '/login' }}" class="{% if request.url.path in ['/profile','/login','/notifications'] %}is-on{% endif %}">{{ icon("user") }}{% if bell %}<b class="count tabbar__count">{{ bell }}</b>{% endif %}<span>{{ _("Профиль") }}</span></a>
 </nav>
 
 <button class="totop" type="button" data-totop aria-label="{{ _("Наверх") }}" hidden>{{ icon("arrow") }}</button>
 {% if js_i18n %}<script type="application/json" id="js-i18n">{{ js_i18n|tojson }}</script>
-{% endif %}<script src="/static/js/app.js?v=30" defer></script>
+{% endif %}<script src="/static/js/app.js?v=35" defer></script>
 </body>
 </html>

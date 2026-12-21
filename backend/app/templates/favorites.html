@@ -4,11 +4,11 @@
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
 <div class="wrap">
-  <div class="section__head reveal"><h1>{{ _("Избранное") }}</h1><span class="muted" data-fav-total>{{ favorites|length }}</span></div>
+  <div class="section__head reveal"><h1>{{ _("Избранное") }}</h1><span class="favcount" data-fav-total{% if not favorites %} hidden{% endif %}>{{ favorites|length }}</span></div>
   {% if guest %}
-  <p class="muted" style="margin-bottom:24px">{{ _("Избранное хранится на этом устройстве. Войдите, и оно перейдёт в аккаунт и появится в приложении.") }} <a href="/login?next=/favorites">{{ _("Войти") }}</a></p>
+  <div class="favnote"><p class="muted">{{ _("Избранное хранится на этом устройстве. Войдите, и оно перейдёт в аккаунт и появится в приложении.") }}</p><a class="btn btn--soft btn--sm" href="/login?next=/favorites">{{ icon("user") }} {{ _("Войти") }}</a></div>
   <div class="grid" data-guest-favs></div>
-  <div class="panel empty" data-guest-empty>{{ icon("heart") }}<p>{{ _("Нажмите на сердечко в объявлении, и оно появится здесь.") }}</p><a class="btn btn--primary" href="/catalog">{{ _("В каталог") }}</a></div>
+  <div class="panel empty" data-guest-empty><span class="empty__ic">{{ icon("heart") }}</span><p>{{ _("Нажмите на сердечко в объявлении, и оно появится здесь.") }}</p><a class="btn btn--primary" href="/catalog">{{ _("В каталог") }}</a></div>
   {% elif favorites %}
   <div class="grid">
     {% for f in favorites %}

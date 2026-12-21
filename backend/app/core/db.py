@@ -86,6 +86,12 @@ class AccountRow(Base):
     business_verified: Mapped[bool] = mapped_column(default=False, server_default=false())
     identity_verified_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)  # ID-001
     delete_after: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True, index=True)
+    # Staff second factor (ADR-0017): TOTP secret encrypted with the app key, on after the first right code,
+    # the last used time step (a code works once) and hashes of one-time backup codes
+    totp_secret: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    totp_on: Mapped[bool] = mapped_column(default=False, server_default=false())
+    totp_step: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    totp_backup: Mapped[list | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
 
@@ -97,6 +103,7 @@ class SessionRow(Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
     device: Mapped[str] = mapped_column(String(120), default="", server_default="")  # AUTH-005: "Chrome, Windows"
     last_seen: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow, server_default=func.now())
+    staff_ok: Mapped[bool] = mapped_column(default=False, server_default=false())  # second factor passed
 
 
 class ConsentRow(Base):
@@ -303,7 +310,8 @@ class ModerationCaseRow(Base):
 
 
 class AuditRow(Base):
-    """Append-only journal of staff actions: who did what to which object, and when (design 6.5)."""
+    """Append-only journal: staff actions, sign-ins and every step of a deal; who did what, when, from which address
+    (design 6.5)."""
 
     __tablename__ = "audit_log"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -313,6 +321,8 @@ class AuditRow(Base):
     target_type: Mapped[str] = mapped_column(String(20))
     target_id: Mapped[str] = mapped_column(String(40), index=True)
     data: Mapped[dict] = mapped_column(JSON, default=dict)
+    ip: Mapped[str] = mapped_column(String(64), default="", server_default="", index=True)  # who: address
+    user_agent: Mapped[str] = mapped_column(String(200), default="", server_default="")
 
 
 class ConversationRow(Base):

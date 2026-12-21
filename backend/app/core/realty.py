@@ -1,4 +1,4 @@
-"""Real estate depth: deal type, mortgage calculator, daily rental calendar (ADR-0013).
+"""Real estate depth: deal type, mortgage calculator, daily rental calendar (ADR-0015).
 
 - «Тип сделки» of a flat or house: sale, rent by the month, rent by the night. A listing without it is a sale,
   as all listings were before. The price of a rental is per month or per night, cards and the listing say so.

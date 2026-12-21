@@ -12,7 +12,15 @@ import '../theme.dart';
 /// Safe deal in the app: «Купить» in one tap, the seller's QR, an SMS invoice, «Отправлено» and the receipt code.
 
 /// Whether a listing can be bought through Sauda: an active sale with a price and a seller.
-bool canPayInApp(Listing x) => x.direction == 'sale' && x.status == 'active' && x.price > 0 && x.ownerId != null;
+// Same rules as can_buy on the server: flats, houses and cars change owner at a notary or registration office.
+const _noButton = {'realty', 'apartments', 'houses', 'land', 'commercial', 'garages', 'transport', 'cars', 'moto', 'trucks'};
+// Live animals are not taken back.
+const _noReturn = {'pets', 'dogs', 'cats', 'farm', 'other-pets'};
+
+bool canPayInApp(Listing x) =>
+    x.direction == 'sale' && x.status == 'active' && x.price > 0 && x.ownerId != null && !_noButton.contains(x.category);
+
+bool noReturn(Listing x) => _noReturn.contains(x.category);
 
 void _snack(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
