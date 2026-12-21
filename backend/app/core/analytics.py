@@ -20,7 +20,6 @@ from .db import (
     FeedbackRow,
     ListingEventRow,
     ListingRow,
-    OrderRow,
     PaymentRow,
     SearchLogRow,
     SearchTaskRow,
@@ -42,7 +41,8 @@ def _pct(a: int, b: int) -> float | None:
 def log_search(q: str, results: int, source: str = "catalog") -> int | None:
     from . import nlp
 
-    text = nlp.normalize(q.replace("\x00", ""))[:80]  # PostgreSQL text cannot hold NUL bytes
+    # PostgreSQL text cannot hold NUL, and no control character belongs in a search log
+    text = "".join(ch for ch in nlp.normalize(q) if ch.isprintable())[:80]
     if not text:
         return None
     with SessionLocal.begin() as s:
@@ -108,13 +108,8 @@ def report(days: int = 30) -> dict:
         support = s.scalar(select(func.count()).select_from(FeedbackRow).where(FeedbackRow.at >= since)) or 0
         chats = s.scalar(select(func.count()).select_from(ConversationRow).where(ConversationRow.created_at >= since)) or 0
         deals = s.scalar(select(func.count()).select_from(DealRow).where(DealRow.confirmed_at >= since)) or 0
-        # the platform's own income (access, shop, packages, closing fees); money for goods only passes through
         paid = s.execute(select(func.count(), func.coalesce(func.sum(PaymentRow.amount), 0)).where(
-            PaymentRow.status == "paid", PaymentRow.plan != "order", PaymentRow.paid_at >= since)).one()
-        goods = s.execute(select(func.count(), func.coalesce(func.sum(OrderRow.amount), 0)).where(
-            OrderRow.paid_at.is_not(None), OrderRow.paid_at >= since)).one()
-        goods_done = s.scalar(select(func.count()).select_from(OrderRow).where(
-            OrderRow.status == "completed", OrderRow.completed_at >= since)) or 0
+            PaymentRow.status == "paid", PaymentRow.paid_at >= since)).one()
         cities = s.execute(select(ListingRow.city, func.count()).where(ListingRow.status == "active")
                            .group_by(ListingRow.city).order_by(func.count().desc()).limit(8)).all()
         categories = s.execute(select(ListingRow.category, func.count()).where(ListingRow.status == "active")
@@ -137,7 +132,6 @@ def report(days: int = 30) -> dict:
         "support": support,
         "chats": chats, "deals": deals, "chat_to_deal": _pct(deals, chats),
         "payments": paid[0], "revenue": int(paid[1]),
-        "orders_paid": goods[0], "orders_turnover": int(goods[1]), "orders_done": goods_done,
         "retention_7d": _pct(len(cohort & back), len(cohort)), "cohort": len(cohort),
         "cities": [tuple(r) for r in cities], "categories": [tuple(r) for r in categories],
         "search": search_quality(since),
