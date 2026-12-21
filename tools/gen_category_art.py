@@ -512,12 +512,13 @@ def write_dart() -> None:
            "  final double ox, oy, dur, delay, amp, dx;",
            "}", "",
            "class ArtSpec {",
-           "  const ArtSpec(this.base, this.parts, {this.width = 120, this.height = 90});",
+           "  const ArtSpec(this.base, this.parts, {this.width = 120, this.height = 90, this.x = 0, this.y = 0});",
            "  final String base;",
-           "  final double width, height;",
+           "  /// View box: x, y, width, height (category drawings are fitted to the same optical size).",
+           "  final double width, height, x, y;",
            "  final List<ArtPart> parts;",
            "}", "",
-           "String artSvg(String body, double w, double h) => '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 $w $h\">$body</svg>';", ""]
+           "String artSvg(String body, double w, double h, [double x = 0, double y = 0]) => '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"$x $y $w $h\">$body</svg>';", ""]
 
     def dump(name: str, art: dict, size: str) -> None:
         out.append(f"const {name} = <String, ArtSpec>{{")
@@ -530,7 +531,8 @@ def write_dart() -> None:
                 dx = p.get("dx", p.get("sx", 0))
                 out.append(f"      ArtPart('{p['kind']}', {dart_str(p['svg'])}, {float(p['ox'])}, {float(p['oy'])}, {float(p['dur'])}, "
                            f"delay: {float(p['delay'])}, amp: {float(amp)}, dx: {float(dx)}),")
-            out.append(f"    ]{size},")
+            fit = "" if size else ", width: {2}, height: {3}, x: {0}, y: {1}".format(*fit_view(slug).split())
+            out.append(f"    ]{size}{fit},")
             out.append("  ),")
         out.append("};")
         out.append("")

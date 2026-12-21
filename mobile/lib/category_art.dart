@@ -90,7 +90,7 @@ class CategoryArtState extends State<CategoryArt> with SingleTickerProviderState
     final w = widget.width, h = w * spec.height / spec.width, k = w / spec.width;
     // Outlines and the ground shadow follow the text colour, as on the website (currentColor)
     final theme = SvgTheme(currentColor: context.pal.text);
-    Widget layer(String body) => SvgPicture.string(artSvg(body, spec.width, spec.height), width: w, height: h, theme: theme, allowDrawingOutsideViewBox: true);
+    Widget layer(String body) => SvgPicture.string(artSvg(body, spec.width, spec.height, spec.x, spec.y), width: w, height: h, theme: theme, allowDrawingOutsideViewBox: true);
     return ExcludeSemantics(
       child: SizedBox(
         width: w,
@@ -117,7 +117,7 @@ class CategoryArtState extends State<CategoryArt> with SingleTickerProviderState
     }
     final f = (((t - p.delay) / p.dur) % 1 + 1) % 1;
     final m = _Motion.of(p.kind, f, p.amp, p.dx);
-    final ox = p.ox * k, oy = p.oy * k;
+    final ox = (p.ox - _spec.x) * k, oy = (p.oy - _spec.y) * k; // pivot inside the fitted view box
     final matrix = Matrix4.identity()
       ..translateByDouble(ox + m.dx * k, oy + m.dy * k, 0, 1)
       ..rotateZ(m.angle * math.pi / 180)

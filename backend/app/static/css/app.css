@@ -1965,3 +1965,7 @@ fieldset.field { min-width: 0; }
 .card__meta span:first-child { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card__meta span:first-child .ic { display: inline-block; vertical-align: -2px; margin-right: 3px; }
 .card__price { height: 26px; line-height: 26px; }
+/* Long words never push the page sideways on 320 px phones («конфиденциальности», Kazakh table heads) */
+h1, h2, h3 { overflow-wrap: break-word; hyphens: auto; }
+.notif__table th { overflow-wrap: anywhere; hyphens: auto; }
+@media (max-width: 379px) { .notif__table { font-size: 13px; } .notif__table th { font-size: 10.5px; } }

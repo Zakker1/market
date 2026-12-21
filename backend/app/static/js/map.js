@@ -19,7 +19,7 @@
   };
   const popup = (p) => {
     const box = node("div", "mappop");
-    box.append(node("strong", "", p.district ? `${p.city}, ${p.district}` : p.city));
+    box.append(node("strong", "", p.place || p.city));
     const ul = node("ul", "mappop__items");
     for (const it of p.items) {
       const li = node("li");
@@ -60,13 +60,13 @@
       const size = Math.round(34 + 26 * Math.sqrt(p.count / max));
       const icon = L.divIcon({ className: "mapdot", html: `<span>${p.count > 999 ? "999+" : p.count}</span>`,
                                iconSize: [size, size] });
-      const m = L.marker([p.lat, p.lng], { icon, title: p.district || p.city, keyboard: true })
+      const m = L.marker([p.lat, p.lng], { icon, title: p.place || p.city, keyboard: true })
         .bindPopup(() => popup(p), { maxWidth: 300 }).addTo(layer);
       bounds.push([p.lat, p.lng]);
       const li = node("li");
       const b = node("button", "mapplaces__b");
       b.type = "button";
-      b.append(node("span", "", p.district ? `${p.city}, ${p.district}` : p.city), node("b", "", String(p.count)));
+      b.append(node("span", "", p.place || p.city), node("b", "", String(p.count)));
       b.addEventListener("click", () => { map.setView([p.lat, p.lng], Math.max(map.getZoom(), 11)); m.openPopup(); });
       li.append(b);
       list.append(li);

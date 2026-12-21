@@ -8,7 +8,7 @@
     <aside class="panel profile__card reveal">
       <span class="seller__ava seller__ava--xl" style="--h:200">{{ (user.name or _("П"))[:1] }}</span>
       <h1>{{ user.name or _("Новый пользователь") }}</h1>
-      <p class="muted">{{ user.phone[:5] }} ••• •• {{ user.phone[-2:] }} · {{ user.city }}</p>
+      <p class="muted">{{ user.phone[:5] }} ••• •• {{ user.phone[-2:] }} · {{ user.city|t }}</p>
       <p class="muted">{{ _("На {app} с {date}").format(app=app_name, date=user.created_at|local("%d.%m.%Y")) }}</p>
       {% if request.query_params.get("saved") %}<div class="toast toast--in">{{ icon("check") }} {{ _("Сохранено") }}</div>{% endif %}
       <form method="post" class="form">

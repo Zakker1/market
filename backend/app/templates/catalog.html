@@ -57,7 +57,7 @@
       </div>
       {% for f in attr_filters if f.filter is not defined or f.filter %}
       {% if f.type == "select" %}
-      <fieldset class="field facet"><legend>{{ f.label }}</legend>
+      <fieldset class="field facet"><legend>{{ f.label|t }}</legend>
         {% set picked = chosen.get(f.name, []) %}
         <div class="facet__list">
         {% for o in f.options %}
@@ -77,7 +77,7 @@
       {% set picked = chosen.get(f.name, []) %}
       {% set opts = suggest_for(f, makes) %}
       {% if opts %}
-      <fieldset class="field facet"><legend>{{ f.label }}</legend>
+      <fieldset class="field facet"><legend>{{ f.label|t }}</legend>
         <div class="facet__list">
         {% for o in opts %}
           {% if loop.index == 7 %}<details class="facet__more"{% if picked|select("in", opts[6:])|list %} open{% endif %}><summary>{{ _("Показать все") }} ({{ opts|length }})</summary>{% endif %}
