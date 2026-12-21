@@ -39,7 +39,7 @@
     {% for d in disputes %}
     <article class="panel modq__item">
       <div class="modq__head"><span class="modq__kind modq__kind--report">{{ d.reason_name }}</span>
-        <span class="muted small">Заказ {{ d.order_id }} · {{ d.created_at|local }} · {{ d.status_name }}</span></div>
+        <span class="muted small">Заказ № {{ d.order_id|order_no }} · {{ d.created_at|local }} · {{ d.status_name }}</span></div>
       <p class="modq__title">{{ d.title }} · {{ d.amount|money }}</p>
       <p class="muted small"><a href="/user/{{ d.buyer_id }}" target="_blank" rel="noopener">покупатель</a> · <a href="/user/{{ d.seller_id }}" target="_blank" rel="noopener">продавец</a> · деньги заморожены</p>
       <ol class="dispute__log">{% for m in d.messages %}<li class="dispute__msg dispute__msg--{{ m.role }}"><b>{{ {"buyer": "Покупатель", "seller": "Продавец", "moderator": "Модератор"}[m.role] }}</b><p>{{ m.text }}</p><small class="muted">{{ m.at|local }}</small></li>{% endfor %}</ol>

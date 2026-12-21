@@ -5,7 +5,7 @@
 <div class="wrap">
   <div class="section__head reveal"><h1>Администрирование</h1><span class="muted">{{ role_names[user.role] }}</span></div>
   <nav class="tabs" aria-label="Разделы">
-    {% for t in tabs %}<a class="tabs__item{% if tab == t %} is-on{% endif %}" href="/admin?tab={{ t }}">{{ {"users": "Пользователи", "categories": "Категории", "dicts": "Справочники и тарифы", "audit": "Журнал действий", "analytics": "Аналитика"}[t] }}</a>{% endfor %}
+    {% for t in tabs %}<a class="tabs__item{% if tab == t %} is-on{% endif %}" href="/admin?tab={{ t }}">{{ {"users": "Пользователи", "categories": "Категории", "dicts": "Справочники и тарифы", "orders": "Сделки", "audit": "Журнал действий", "analytics": "Аналитика"}[t] }}</a>{% endfor %}
   </nav>
   {% if request.query_params.get("done") %}<div class="toast toast--in">{{ icon("check") }} {{ request.query_params.get("done") }}</div>{% endif %}
   {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
@@ -121,26 +121,61 @@
     {% endfor %}
     </tbody></table>
   </div>
-  {% elif tab == "audit" %}
+  {% elif tab == "orders" %}
+  <form class="adm__search" method="get" action="/admin">
+    <input type="hidden" name="tab" value="orders">
+    <input name="q" value="{{ q }}" placeholder="Телефон, номер заказа или название" aria-label="Поиск сделок">
+    <select name="status" aria-label="Статус"><option value="">Все статусы</option>{% for k, v in status_names.items() %}<option value="{{ k }}"{% if status == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <button class="btn btn--primary btn--sm">Найти</button>
+  </form>
   <div class="panel adm__table-wrap">
     <table class="adm__table">
-      <thead><tr><th>Когда</th><th>Кто</th><th>Действие</th><th>Объект</th><th>Подробности</th></tr></thead>
+      <thead><tr><th>Создан</th><th>Заказ</th><th>Товар</th><th>Сумма</th><th>Покупатель</th><th>Продавец</th><th>Статус</th></tr></thead>
+      <tbody>
+      {% for o in orders %}
+        <tr>
+          <td>{{ o.created_at|local }}</td>
+          <td><a href="/admin?tab=audit&q={{ o.id }}" title="Все шаги заказа в журнале">{{ o.id|order_no }}</a></td>
+          <td><a href="/listing/{{ o.listing_id }}">{{ o.title }}</a><br><small class="muted">{{ {"button": "кнопка «Купить»", "qr": "QR продавца", "sms": "счёт по SMS", "offer": "принятая цена из чата"}.get(o.method, o.method) }} · {{ "доставка" if o.mode == "remote" else "встреча" }}</small></td>
+          <td>{{ o.amount|money }}</td>
+          <td>{{ o.buyer or "—" }}</td>
+          <td>{{ o.seller or "—" }}</td>
+          <td>{{ status_names.get(o.status, o.status) }}{% if o.dispute %} · <a href="/moderation#disputes">спор</a>{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="muted">Сделок пока нет</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif tab == "audit" %}
+  <form class="adm__search" method="get" action="/admin">
+    <input type="hidden" name="tab" value="audit">
+    <input name="q" value="{{ q }}" placeholder="Телефон, IP-адрес или номер объекта" aria-label="Поиск в журнале">
+    <select name="group" aria-label="Что показать">{% for k, v in groups.items() %}<option value="{{ k }}"{% if group == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <button class="btn btn--primary btn--sm">Найти</button>
+  </form>
+  <div class="panel adm__table-wrap">
+    <table class="adm__table">
+      <thead><tr><th>Когда</th><th>Кто</th><th>Действие</th><th>Объект</th><th>IP и устройство</th><th>Подробности</th></tr></thead>
       <tbody>
       {% for e in entries %}
         {% set who = actors.get(e.actor_id) %}
         <tr>
           <td>{{ e.at|local }}</td>
-          <td>{{ (who.name or who.phone) if who else "система" }}</td>
+          <td>{% if who %}<a href="/admin?tab=audit&q={{ who.phone|urlencode }}">{{ who.name or who.phone }}</a>{% if who.name %}<br><small class="muted">{{ who.phone }}</small>{% endif %}{% else %}{{ "гость" if e.ip else "система" }}{% endif %}</td>
           <td>{{ audit_names.get(e.action, e.action) }}</td>
-          <td>{% if e.target_type == "listing" %}<a href="/listing/{{ e.target_id }}">{{ e.target_id }}</a>{% else %}{{ e.target_id }}{% endif %}</td>
+          <td>{% if e.target_type == "listing" %}<a href="/listing/{{ e.target_id }}">{{ e.target_id }}</a>{% elif e.target_type == "order" %}<a href="/admin?tab=orders&q={{ e.target_id }}">{{ e.target_id }}</a>{% else %}{{ e.target_id }}{% endif %}</td>
+          <td class="small">{% if e.ip %}<a href="/admin?tab=audit&q={{ e.ip|urlencode }}">{{ e.ip }}</a>{% else %}—{% endif %}{% if e.user_agent %}<br><span class="muted" title="{{ e.user_agent }}">{{ e.user_agent|truncate(48) }}</span>{% endif %}</td>
           <td class="small">{% for k, v in e.data.items() %}{{ k }}: {{ v }}{% if not loop.last %}; {% endif %}{% endfor %}</td>
         </tr>
       {% else %}
-        <tr><td colspan="5" class="muted">Записей пока нет</td></tr>
+        <tr><td colspan="6" class="muted">Записей пока нет</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
+  <nav class="adm__pager small">{% if page > 1 %}<a href="/admin?tab=audit&group={{ group|urlencode }}&q={{ q|urlencode }}&page={{ page - 1 }}">← Новее</a>{% endif %}{% if more %} <a href="/admin?tab=audit&group={{ group|urlencode }}&q={{ q|urlencode }}&page={{ page + 1 }}">Старее →</a>{% endif %}</nav>
   {% elif tab == "analytics" %}
   {% macro kpi(label, value, hint="") %}<div class="kpi"><span>{{ label }}</span><b>{{ value if value is not none else "—" }}</b>{% if hint %}<small>{{ hint }}</small>{% endif %}</div>{% endmacro %}
   <p class="muted">За последние {{ a.days }} дней. Только счётчики, без данных о конкретных людях.</p>
@@ -152,7 +187,9 @@
     {{ kpi("Публикации", a.published, "активных " ~ a.active_listings) }}
     {{ kpi("Задания бота", a.tasks_new, "активных " ~ a.tasks_active) }}
     {{ kpi("Чаты → сделки", (a.chat_to_deal ~ " %") if a.chat_to_deal is not none else none, a.chats ~ " чатов, " ~ a.deals ~ " сделок") }}
-    {{ kpi("Оплаты доступа", a.payments, (a.revenue|money) if a.revenue else "") }}
+    {{ kpi("Платные услуги", a.payments, (a.revenue|money) if a.revenue else "") }}
+    {{ kpi("Безопасные сделки", a.orders_paid, (a.orders_turnover|money) if a.orders_turnover else "оплачено") }}
+    {{ kpi("Сделки завершены", a.orders_done, "товар получен") }}
     {{ kpi("Обращения", a.support) }}
     {{ kpi("Поиски", a.search.searches) }}
     {{ kpi("Поиски без результатов", (a.search.zero_share ~ " %") if a.search.zero_share is not none else none) }}

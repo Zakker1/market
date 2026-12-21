@@ -1,6 +1,6 @@
 # Боевой запуск: пошаговый план
 
-Что уже готово в коде (18.12.2026, ADR-0013): сервер в Docker (`deploy/`), HTTPS, проверка настроек при старте,
+Что уже готово в коде (18.12.2026, ADR-0014): сервер в Docker (`deploy/`), HTTPS, проверка настроек при старте,
 резервные копии с проверкой и копией на вторую площадку, мониторинг ошибок (GlitchTip) и оповещения в Telegram,
 сборка Android и iOS в GitHub Actions с выгрузкой в магазины, тексты и анкеты магазинов (`mobile/store/`),
 вход для проверяющих магазина, публичная страница удаления аккаунта.
@@ -36,8 +36,11 @@ PS.kz, Hoster.kz, Pro-Data.
 - [ ] `sh deploy/deploy.sh`. Если настройки опасные (демо-данные, SQLite, нет https, тестовый ключ платежей),
   сервер не стартует и пишет причину: `docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env logs app`.
 - [ ] Проверить: `https://<домен>/api/v1/health/ready` отвечает `{"status":"ready"}`.
-- [ ] Войти на сайт своим номером, затем сделать себя администратором:
-  `docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec app python -m app.cli role +77XXXXXXXXX admin`.
+- [ ] Админка: впишите свой номер в `deploy/.env` (`SAUDA_ADMIN_PHONES=+77XXXXXXXXX`), откройте
+  `https://<домен>/admin` и войдите по SMS. Второй шаг: отсканируйте QR в Google Authenticator (или Aegis,
+  Microsoft Authenticator), введите код и сохраните 10 резервных кодов (ADR-0017).
+  Другой способ назначить роль: `docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec app python -m app.cli role +77XXXXXXXXX admin`.
+  Потеряли телефон с приложением: `... exec app python -m app.cli reset-2fa +77XXXXXXXXX`.
 - [ ] Обновления дальше: GitHub → Actions → Deploy (секреты `DEPLOY_HOST`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`)
   или `sh deploy/deploy.sh` на сервере. Откат: `sh deploy/deploy.sh <прошлый коммит>`.
 

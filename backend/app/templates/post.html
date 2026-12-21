@@ -104,8 +104,8 @@
 
     <p class="muted small">{{ _("За сутки можно опубликовать до") }} {{ daily_publications }} {{ _("объявлений. Черновики в лимит не входят.") }}</p>
     <div class="postactions">
-      <button class="btn btn--soft btn--lg" type="button" data-preview>{{ icon("eye") }} {{ _("Предпросмотр") }}</button>
-      <button class="btn btn--soft btn--lg" type="submit" name="draft" value="1">{{ _("Сохранить черновик") }}</button>
+      <button class="btn btn--soft btn--lg" type="button" data-preview aria-label="{{ _("Предпросмотр") }}">{{ icon("eye") }} <span class="postactions__lbl">{{ _("Предпросмотр") }}</span></button>
+      <button class="btn btn--soft btn--lg" type="submit" name="draft" value="1"><span class="postactions__lbl">{{ _("Сохранить черновик") }}</span><span class="postactions__short">{{ _("Черновик") }}</span></button>
       <button class="btn btn--accent btn--lg" type="submit">{{ _("Опубликовать") }}</button>
     </div>
   </form>

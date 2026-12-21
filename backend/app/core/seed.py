@@ -29,6 +29,11 @@ OLD_NAMES = {"clothes": "Одежда и вещи"}  # built-in names that the n
 _NOW = datetime.now(UTC)
 
 
+def demo_phone(n: int) -> str:
+    """Phone of the n-th demo seller (+77000000001, ...): sign in with it and the dev code to answer buyers."""
+    return f"+770000000{n:02d}"
+
+
 def _l(i, direction, title, category, price, city, seller, hours_ago, *, desc="", qty=1,
        cond=Condition.used, stype=SellerType.private, attrs=None, hue=210, old_price=None,
        exchange_for=None, status=ListingStatus.active) -> Listing:

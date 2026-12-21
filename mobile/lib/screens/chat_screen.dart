@@ -179,7 +179,7 @@ class _ChatScreenState extends State<ChatScreen> {
           width: double.infinity,
           color: AppColors.amberTint,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Text(tr('Не переводите предоплату и не переходите по ссылкам на оплату. Sauda не принимает деньги за товары.'), style: TextStyle(fontSize: 12, color: AppColors.amber)),
+          child: Text(tr('Не переводите деньги продавцу напрямую и не переходите по ссылкам на оплату. Платите только кнопкой «Купить» в объявлении: продавец получит деньги, когда вы получите товар.'), style: TextStyle(fontSize: 12, color: AppColors.amber)),
         ),
         if (_error != null) Padding(padding: const EdgeInsets.all(8), child: Text(_error!)),
         Expanded(

@@ -258,6 +258,13 @@ def create_for_order(account_id: str, order_id: str, amount: int) -> PaymentOut:
     with SessionLocal.begin() as s:
         waiting = s.scalar(select(PaymentRow).where(PaymentRow.target_id == order_id, PaymentRow.plan == "order",
                                                     PaymentRow.status.in_(["pending", "paid"])).limit(1))
+        if waiting is not None and waiting.status == "pending" and (waiting.amount != amount
+                                                                    or waiting.account_id != account_id):
+            # the order's sum changed (a new price) or another person pays it: the old checkout must not be
+            # payable any more, or the order would be closed with a sum that is not the order's
+            waiting.status = "failed"
+            _event(s, waiting.id, "failed", {"source": "replaced", "amount": waiting.amount, "new": amount})
+            waiting = None
         if waiting is not None:
             return _out(waiting, prov.checkout_url(waiting))
         row = PaymentRow(id=str(uuid.uuid4()), account_id=account_id, plan="order", amount=amount,
@@ -267,6 +274,16 @@ def create_for_order(account_id: str, order_id: str, amount: int) -> PaymentOut:
         _event(s, row.id, "created", {"plan": "order", "amount": amount, "order": order_id})
         s.flush()
         return _out(row, prov.checkout_url(row))
+
+
+def void_pending(order_id: str, reason: str) -> None:
+    """The order was cancelled before payment: its waiting checkout is closed, so it cannot be paid afterwards."""
+    with SessionLocal.begin() as s:
+        rows = s.scalars(select(PaymentRow).where(PaymentRow.target_id == order_id, PaymentRow.plan == "order",
+                                                  PaymentRow.status == "pending").with_for_update()).all()
+        for row in rows:
+            row.status = "failed"
+            _event(s, row.id, "failed", {"source": "order", "reason": reason})
 
 
 def refund(payment_id: str, reason: str, amount: int | None = None) -> None:
@@ -283,6 +300,8 @@ def refund(payment_id: str, reason: str, amount: int | None = None) -> None:
             return
         row.status = "refunded"
         _event(s, row.id, "refunded", {"reason": reason})
+        who, total = row.account_id, row.amount
+    repo.audit(who, "payment.refund", "payment", payment_id, {"сумма": total, "причина": reason})
 
 
 def confirm(payment_id: str, ok: bool, provider_ref: str = "", source: str = "webhook") -> PaymentOut:
@@ -298,41 +317,50 @@ def confirm(payment_id: str, ok: bool, provider_ref: str = "", source: str = "we
         if not ok:
             row.status = "failed"
             _event(s, row.id, "failed", {"source": source, "ref": provider_ref})
-            return _out(row)
-        row.status, row.paid_at, row.provider_ref = "paid", now, provider_ref
-        kind = KINDS[row.plan]
-        if row.plan == "shop_month":  # tools for a shop; nothing here changes the search
-            from .shops import extend
-
-            row.period_start, row.period_end = extend(s, row.account_id, PLANS[row.plan][1].days)
-        elif kind == "pack":  # only the daily publication limit; search, moderation and badges stay as they are
-            acc = s.get(AccountRow, row.account_id, with_for_update=True)
-            daily = pack_daily(row.plan)
-            same = acc.package_until and acc.package_until > now and acc.package_daily == daily
-            start = acc.package_until if same else now  # another size starts now and replaces the current one
-            row.period_start, row.period_end = start, start + PLANS[row.plan][1]
-            acc.package_daily, acc.package_until = daily, row.period_end
-        elif kind in ("close", "order"):
-            row.period_start = row.period_end = now
         else:
-            acc = s.get(AccountRow, row.account_id, with_for_update=True)
-            start = max(now, acc.access_until) if acc.access_until else now
-            row.period_start, row.period_end = start, start + PLANS[row.plan][1]
-            acc.access_until = row.period_end
-        _event(s, row.id, "paid", {"source": source, "ref": provider_ref, "until": row.period_end.isoformat()})
+            _apply_paid(s, row, now, provider_ref, source)
         out, account_id = _out(row), row.account_id
+    # the journal is written after the commit: on SQLite a second writer inside this transaction would wait forever
+    repo.audit(account_id, "payment.paid" if ok else "payment.failed", "payment", payment_id,
+               {"сумма": out.amount, "что": out.name})
+    if not ok:
+        return out
     if out.kind == "close":
         _close_paid(out, account_id)
         return out
     if out.kind == "order":
         from . import orders
 
-        orders.on_paid(out.order_id or "")
+        orders.on_paid(out.order_id or "", out.id, out.amount)
         return out
     title = "Оплата прошла, пакет включён" if out.kind == "pack" else "Оплата прошла, доступ включён"
     notify.notify(account_id, "listing", title,
                   f"{out.name}, {out.amount} ₸. Действует до {out.period_end:%d.%m.%Y %H:%M} UTC", "/access")
     return out
+
+
+def _apply_paid(s, row: PaymentRow, now, provider_ref: str, source: str) -> None:
+    row.status, row.paid_at, row.provider_ref = "paid", now, provider_ref
+    kind = KINDS[row.plan]
+    if row.plan == "shop_month":  # tools for a shop; nothing here changes the search
+        from .shops import extend
+
+        row.period_start, row.period_end = extend(s, row.account_id, PLANS[row.plan][1].days)
+    elif kind == "pack":  # only the daily publication limit; search, moderation and badges stay as they are
+        acc = s.get(AccountRow, row.account_id, with_for_update=True)
+        daily = pack_daily(row.plan)
+        same = acc.package_until and acc.package_until > now and acc.package_daily == daily
+        start = acc.package_until if same else now  # another size starts now and replaces the current one
+        row.period_start, row.period_end = start, start + PLANS[row.plan][1]
+        acc.package_daily, acc.package_until = daily, row.period_end
+    elif kind in ("close", "order"):
+        row.period_start = row.period_end = now
+    else:
+        acc = s.get(AccountRow, row.account_id, with_for_update=True)
+        start = max(now, acc.access_until) if acc.access_until else now
+        row.period_start, row.period_end = start, start + PLANS[row.plan][1]
+        acc.access_until = row.period_end
+    _event(s, row.id, "paid", {"source": source, "ref": provider_ref, "until": row.period_end.isoformat()})
 
 
 def _close_paid(out: PaymentOut, account_id: str) -> None:

@@ -13,6 +13,7 @@ from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile  # request.form() returns the Starlette class
 
@@ -140,6 +141,10 @@ BRAND_HUES = (190, 196, 202, 208, 214, 182, 176, 220, 198, 38)
 templates.env.filters["brand_hue"] = lambda h: BRAND_HUES[int(h or 0) % len(BRAND_HUES)]
 templates.env.globals["public_url"] = settings.public_url.rstrip("/")
 templates.env.globals["hero_3d"] = settings.hero_3d
+# «№ FB90-D281-053A» instead of «fb90d281053a»: the same unguessable id, easy to read out to support
+templates.env.filters["order_no"] = lambda oid: "-".join(str(oid).upper()[i:i + 4] for i in range(0, len(str(oid)), 4))
+templates.env.globals["google_verification"] = settings.google_site_verification
+templates.env.globals["yandex_verification"] = settings.yandex_verification
 templates.env.globals["districts"] = geo.DISTRICTS
 
 
@@ -195,6 +200,17 @@ def site_jsonld() -> list[dict]:
     ]
 
 
+def ads_word(n: int, lang: str) -> str:
+    """«1 объявление», «3 объявления», «5 объявлений»; Kazakh has one form after a number."""
+    if lang == "kk":
+        return "хабарландыру"
+    if n % 10 == 1 and n % 100 != 11:
+        return "объявление"
+    if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+        return "объявления"
+    return "объявлений"
+
+
 def catalog_seo(current, city: str, items: list, lang: str) -> tuple[str, str, list[dict]]:
     """Title, description and structured data of a category (× city) page, from what is really on it."""
     base = settings.public_url.rstrip("/")
@@ -202,7 +218,7 @@ def catalog_seo(current, city: str, items: list, lang: str) -> tuple[str, str, l
     where = i18n.gettext(city) if city else i18n.gettext("Казахстан")
     title = f"{name}: {i18n.gettext('купить новые и б/у')} ({where})"
     prices = sorted(x.price for x in items if x.price > 0 and x.direction.value == "sale")
-    desc = f"{len(items)} {i18n.gettext('объявлений')} · {name} · {where}."
+    desc = f"{len(items)} {ads_word(len(items), lang)} · {name} · {where}."
     if prices:
         desc += f" {i18n.gettext('Цены от')} {money(prices[0])}."
     desc += " " + i18n.gettext("Свежие сверху, без платного поднятия. История цены у каждого объявления.")
@@ -342,6 +358,48 @@ def for_you_cards(request: Request, seed: str = "", seen: str = ""):
 PAGE = 24
 
 
+# ---------- map search: listings by district centre, never the exact address ----------
+
+MAP_ITEMS = 6  # listings shown in a marker's popup; the rest open in the catalog
+
+
+@router.get("/map", response_class=HTMLResponse)
+def map_page(request: Request, q: str = "", category: str = "", city: str = "", direction: str = "sale"):
+    return render(request, "map.html", q=q[:300], category=category, city=city if city in geo.CITIES else "",
+                  direction=direction if direction in Direction._value2member_map_ else "",
+                  tiles=settings.map_tiles_url, attribution=settings.map_attribution,
+                  centre=geo.point(city) if city in geo.CITIES else None)
+
+
+@router.get("/map/points")
+def map_points(q: str = "", category: str = "", city: str = "", direction: str = "sale",
+               price_min: str = "", price_max: str = ""):
+    """Listings grouped by district (or city) centre: one point per place with the count and a few cards."""
+    d = Direction(direction) if direction in Direction._value2member_map_ else None
+    items = search_listings(q[:300] or None, d, category or None, city or None, _dec(price_min), _dec(price_max))
+    places: dict[tuple[str, str], dict] = {}
+    for x in items:
+        district = x.district if x.district in geo.DISTRICTS.get(x.city, {}) else ""
+        where = geo.point(x.city, district or None)
+        if where is None:
+            continue
+        p = places.setdefault((x.city, district), {"lat": where[0], "lng": where[1], "city": x.city,
+                                                    "district": district, "count": 0, "items": []})
+        p["count"] += 1
+        if len(p["items"]) < MAP_ITEMS:
+            p["items"].append({"id": x.id, "title": x.title, "price": int(x.price),
+                               "thumb": x.photos[0].thumb_url if x.photos else None})
+    out = []
+    for p in places.values():
+        link = {"city": p["city"], **({"district": p["district"]} if p["district"] else {}),
+                **({"q": q} if q else {}), **({"category": category} if category else {}),
+                **({"direction": direction} if direction else {})}
+        p["href"] = f"/catalog?{urlencode(link)}"
+        out.append(p)
+    out.sort(key=lambda p: -p["count"])
+    return JSONResponse({"total": len(items), "places": out}, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/catalog", response_class=HTMLResponse)
 def catalog(request: Request, q: str = "", direction: str = "", category: str = "", city: str = "",
             price_min: str = "", price_max: str = "", condition: str = "", sort: str = "new",
@@ -350,6 +408,7 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
             seller_type: str = "", with_photo: str = "", delivery: str = "", district: str = "", posted: str = "",
             group: str = "", nogroup: str = "", exact: str = "", page: int = Query(1, ge=1, le=1000),
             check_in: str = Query("", max_length=10), check_out: str = Query("", max_length=10)):
+    q = q[:300]  # a query is a phrase; a page of text only burns CPU in the query parser
     # The filter form sends free-text characteristics as `t.Модель` and number ranges as `rmin.Год`/`rmax.Год`;
     # links and the API use the canonical `attr=Модель:…` and `range=Год:2015-2020`.
     attr, range_ = list(attr), list(range_)
@@ -428,7 +487,7 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
     canon = "/catalog" + (f"?{urlencode(canon_q)}" if canon_q else "")
     extra = {k for k, v in filters.items() if v and k not in ("category", "city") and not (k == "sort" and v == "new")}
     seo_title, seo_description, seo_ld = catalog_seo(current, city if city in repo.CITIES else "", items, i18n.current())
-    return render(request, "catalog.html", canon_path=canon, noindex=bool(extra or chosen or spans or page > 1),
+    return render(request, "catalog.html", canon_path=canon, noindex=bool(extra or chosen or spans or page > 1 or not items),
                   seo_title=seo_title, seo_description=seo_description, page_jsonld=seo_ld,
                   items=shown, more=len(items) > len(shown), page=page, found=len(items),
                   filters=filters, sorts=SORTS, current_category=current, why=why,
@@ -555,8 +614,10 @@ def listing_page(request: Request, listing_id: str):
     seller = rep.profile(listing.owner_id) if listing.owner_id else None
     deal_id, reviewed = rep.deal_for(listing.id, user.id) if user and not is_owner else (None, False)
     can_confirm = False  # a chat confirmation no longer gives a review: only the receipt code does
+    from ..core import vin as vin_mod
+
     return render(request, "listing.html", listing=listing, similar=similar, is_owner=is_owner, price_note=price_note, market=market,
-                  translate_to=translate_to,
+                  translate_to=translate_to, vin=vin_mod.decode(listing.attributes.get("VIN"), listing.attributes),
                   history=repo.events_of(listing.id)[-12:][::-1] if is_owner else [],
                   moderation=moderation_info, can_report=can_report, report_reasons=mod.REPORT_REASONS,
                   category=repo.category_by_slug(listing.category), watching=watching,
@@ -564,7 +625,7 @@ def listing_page(request: Request, listing_id: str):
                   stats=rep.stats(listing.id) if is_owner else None, seller=seller, deal_id=deal_id,
                   reviewed=reviewed, can_confirm=can_confirm, cmp_candidates=_compare_candidates(listing),
                   order=ords.current_for(listing.id, user) if user else None,
-                  can_buy=ords.can_buy(listing),
+                  can_buy=ords.can_buy(listing), no_return=ords.no_return(listing.category),
                   close_plan=(close_plan := pay.closing_plan(listing) if is_owner else None),
                   close_price=pay.price_of(close_plan) if close_plan else 0, realty=_realty_view(listing))
 
@@ -594,7 +655,7 @@ def listing_booking(request: Request, listing_id: str, check_in: str = Form(""),
                           int(guests) if guests.strip().isdigit() else 0, text[:500])
     except HTTPException as exc:
         return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}#stay", status_code=303)
-    return RedirectResponse(f"/chats/{conv.id}#end", status_code=303)
+    return RedirectResponse(f"/chats/{conv.id}", status_code=303)
 
 
 @router.post("/listing/{listing_id}/calendar")
@@ -663,6 +724,8 @@ def moderation_page(request: Request):
     user = user_of(request)
     if not user:
         return RedirectResponse("/login?next=/moderation", status_code=303)
+    if user.role_pending:
+        return RedirectResponse("/admin/2fa?next=/moderation", status_code=303)
     if not can(user, Perm.moderate):
         raise HTTPException(404)
     items = [(c, repo.listing_by_id(c.listing_id)) for c in repo.cases(status="open")]
@@ -1072,8 +1135,9 @@ FAQ = [
                                                 "совпадения с запросом и свежести.")),
     ]),
     ("Безопасность", [
-        ("Продавец просит предоплату. Что делать?", ("Не переводите деньги заранее и не переходите по ссылкам на оплату. "
-                                                    "Sauda не принимает деньги за товары. Пожаловаться можно на странице объявления.")),
+        ("Продавец просит предоплату. Что делать?", ("Не переводите деньги продавцу напрямую и не переходите по ссылкам на оплату. "
+                                                    "Если в объявлении есть кнопка «Купить», платите только ею: продавец получит "
+                                                    "деньги, когда вы получите товар. Пожаловаться можно на странице объявления.")),
         ("Как увидеть, где выполнен вход?", ("Откройте профиль, раздел «Безопасность»: там список устройств, и любой сеанс "
                                             "можно завершить.")),
         ("Как сменить номер или email?", ("В разделе «Безопасность». Номер меняется только с подтверждённым email: код "
@@ -1201,6 +1265,9 @@ def security_phone(request: Request, step: str = Form(""), phone: str = Form("")
 
 @router.post("/logout")
 def logout(request: Request):
+    user = user_of(request)
+    if user:
+        repo.audit(user.id, "auth.logout", "account", user.id)
     repo.delete_session(request.cookies.get(COOKIE, ""))
     resp = RedirectResponse("/", status_code=303)
     resp.delete_cookie(COOKIE)
@@ -1290,8 +1357,23 @@ AUDIT_NAMES = {
     "category.rename": "Переименование категории", "moderation.approve": "Модерация: одобрено",
     "moderation.reject": "Модерация: отклонено", "moderation.dismiss": "Жалоба отклонена",
     "category.attributes": "Характеристики категории", "category.attributes_reset": "Характеристики: как было",
-    "tariff.set": "Изменение тарифа",
+    "tariff.set": "Изменение тарифа", "staff.2fa": "Вход сотрудника с кодом из приложения",
+    "staff.bootstrap": "Администратор по SAUDA_ADMIN_PHONES", "staff.2fa_reset": "Сброс второго фактора",
+    "auth.login": "Вход", "auth.login_failed": "Неверный код входа", "auth.login_blocked": "Вход заблокированного",
+    "auth.logout": "Выход", "account.reactivate": "Аккаунт снова активен",
+    "order.create": "Заказ создан", "order.offer_accept": "Продавец принял цену из чата", "order.invoice": "Счёт по SMS", "order.paid": "Заказ оплачен",
+    "order.ship": "Продавец передал товар", "order.code_wrong": "Неверный код получения",
+    "order.receive": "Товар получен", "order.cancel": "Заказ отменён", "order.auto_close": "Сделка закрыта сама",
+    "order.late_payment": "Оплата после отмены, возврат", "order.taken": "Товар купил другой, возврат",
+    "order.dispute": "Проблема с заказом", "order.dispute_withdraw": "Проблема отозвана",
+    "order.dispute_decide": "Решение по проблеме",
+    "payment.paid": "Платёж прошёл", "payment.failed": "Платёж отклонён", "payment.refund": "Возврат денег",
 }
+# journal groups on the admin page: the action names start with these
+AUDIT_GROUPS = {"": "Все записи", "auth.": "Входы и выходы", "order.": "Сделки", "payment.": "Платежи",
+                "staff.": "Сотрудники", "user.": "Пользователи", "moderation.": "Модерация"}
+ORDER_STATUS_NAMES = {"awaiting": "Ждёт оплаты", "paid": "Оплачен", "shipped": "Передан", "completed": "Завершён",
+                      "cancelled": "Отменён", "disputed": "Проблема"}
 DICT_ACTIONS = ("category.create", "category.rename", "category.attributes", "category.attributes_reset", "tariff.set")
 
 
@@ -1318,15 +1400,28 @@ def _staff(request: Request, perm: Perm) -> Account:
     return user
 
 
+@router.get("/admin/", include_in_schema=False)
+def admin_slash():
+    return RedirectResponse("/admin", status_code=308)
+
+
 @router.get("/admin", response_class=HTMLResponse)
-def admin_page(request: Request, tab: str = "users", q: str = ""):
+def admin_page(request: Request, tab: str = "users", q: str = "", group: str = "", status: str = "",
+               page: int = 1):
     user = user_of(request)
     if not user:
         return RedirectResponse("/login?next=/admin", status_code=303)
+    if user.role_pending:  # staff: the code from the authenticator app first (ADR-0017)
+        return RedirectResponse("/admin/2fa?next=/admin", status_code=303)
     tabs = [t for t, p in (("users", Perm.users_view), ("categories", Perm.categories_manage),
-                           ("dicts", Perm.categories_manage), ("audit", Perm.audit_view),
-                           ("analytics", Perm.analytics_view)) if can(user, p)]
+                           ("dicts", Perm.categories_manage), ("orders", Perm.audit_view),
+                           ("audit", Perm.audit_view), ("analytics", Perm.analytics_view)) if can(user, p)]
+    if not tabs and can(user, Perm.moderate):
+        return RedirectResponse("/moderation", status_code=303)
     if not tabs:
+        if settings.environment == "development" and not repo.has_admin():
+            # a fresh local install: say how to make the first admin instead of a bare 404
+            return render(request, "staff_2fa.html", step="no_admin", phone=user.phone, next="/admin")
         raise HTTPException(404)
     tab = tab if tab in tabs else tabs[0]
     ctx: dict = {"tab": tab, "tabs": tabs, "q": q}
@@ -1342,8 +1437,17 @@ def admin_page(request: Request, tab: str = "users", q: str = ""):
         ctx["history"] = history
         ctx["actors"] = {a: repo.account_by_id(a) for a in {e.actor_id for e in history if e.actor_id}}
         ctx["audit_names"] = AUDIT_NAMES
+    elif tab == "orders":
+        ctx["status"] = status if status in ORDER_STATUS_NAMES else ""
+        ctx["orders"] = ords.staff_list(ctx["status"], q[:60])
+        ctx["status_names"] = ORDER_STATUS_NAMES
     elif tab == "audit":
-        entries = repo.audit_entries()
+        group = group if group in AUDIT_GROUPS else ""
+        page = max(1, min(page, 500))
+        per = 100
+        entries = repo.audit_entries(prefix=group or None, search=q[:60], limit=per + 1, offset=(page - 1) * per)
+        ctx.update(group=group, groups=AUDIT_GROUPS, page=page, more=len(entries) > per)
+        entries = entries[:per]
         actors = {e.actor_id for e in entries if e.actor_id}
         ctx["entries"] = entries
         ctx["actors"] = {a: repo.account_by_id(a) for a in actors}
@@ -1354,6 +1458,55 @@ def admin_page(request: Request, tab: str = "users", q: str = ""):
         ctx["a"] = analytics.report()
         ctx["cat_names"] = {c.slug: c.name for c in repo.categories()}
     return render(request, "admin.html", **ctx)
+
+
+def _staff_next(path: str) -> str:
+    return path if path in ("/admin", "/moderation") else "/admin"
+
+
+@router.get("/admin/2fa", response_class=HTMLResponse)
+def staff_2fa_page(request: Request, next: str = "/admin"):
+    from ..core import staff2fa
+
+    user = user_of(request)
+    if not user:
+        return RedirectResponse(f"/login?next={quote(_staff_next(next))}", status_code=303)
+    if not user.role_pending:
+        return RedirectResponse(_staff_next(next), status_code=303)
+    e = staff2fa.enrolment(user)
+    return render(request, "staff_2fa.html", step="code" if e["on"] else "enrol", next=_staff_next(next),
+                  secret=e.get("secret", ""), qr=_otp_qr(e["uri"]) if e.get("uri") else "", error="")
+
+
+def _otp_qr(uri: str) -> Markup:
+    import segno
+
+    return Markup(segno.make(uri, error="m").svg_inline(scale=5, border=2, dark="#111", light="#fff"))
+
+
+@router.post("/admin/2fa", response_class=HTMLResponse)
+def staff_2fa_submit(request: Request, code: str = Form(""), next: str = Form("/admin")):
+    from ..core import staff2fa
+
+    user = user_of(request)
+    nxt = _staff_next(next)
+    if not user or not user.role_pending:
+        return RedirectResponse(nxt if user else f"/login?next={quote(nxt)}", status_code=303)
+    try:
+        backup = staff2fa.verify(user, code)
+    except HTTPException as exc:
+        backup, error = None, exc.detail
+    else:
+        error = "Неверный код. Возьмите свежий код из приложения." if backup is None else ""
+    if backup is None:
+        e = staff2fa.enrolment(user)
+        return render(request, "staff_2fa.html", step="code" if e["on"] else "enrol", next=nxt,
+                      secret=e.get("secret", ""), qr=_otp_qr(e["uri"]) if e.get("uri") else "", error=error)
+    repo.confirm_staff_session(request.cookies.get(COOKIE, ""))
+    repo.audit(user.id, "staff.2fa", "account", user.id, {"setup": bool(backup)})
+    if backup:  # first sign-in with the app: the backup codes are shown once
+        return render(request, "staff_2fa.html", step="backup", backup=backup, next=nxt)
+    return RedirectResponse(nxt, status_code=303)
 
 
 def _back(tab: str, msg: str | None = None, err: str | None = None) -> RedirectResponse:
@@ -1449,7 +1602,8 @@ def _need_user(request: Request, back: str) -> Account | RedirectResponse:
 
 @router.post("/listing/{listing_id}/chat")
 def listing_chat(request: Request, listing_id: str, text: str = Form("")):
-    user = _need_user(request, f"/listing/{listing_id}")
+    # a guest comes back after signing in to the same message, ready to send: no hunting for the button again
+    user = _need_user(request, f"/listing/{listing_id}?write={quote(text[:200]) or '1'}#write")
     if isinstance(user, RedirectResponse):
         return user
     try:
@@ -1457,6 +1611,31 @@ def listing_chat(request: Request, listing_id: str, text: str = Form("")):
     except HTTPException as exc:
         return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}", status_code=303)
     return RedirectResponse(f"/chats/{conv.id}", status_code=303)
+
+
+OFFER_SUM = re.compile(r"^Предлагаю цену: ([\d\s\u00a0]+)\u00a0?₸")
+
+
+@router.post("/chats/{conversation_id}/offer/{message_id}/accept")
+def accept_offer(request: Request, conversation_id: int, message_id: int):
+    """«Принять»: the seller agrees to the buyer's price from an offer message; the buyer gets an order to pay."""
+    user = _need_user(request, f"/chats/{conversation_id}")
+    if isinstance(user, RedirectResponse):
+        return user
+    t = ch.thread(conversation_id, user)
+    conv = t.conversation
+    msg = next((m for m in t.messages if m.id == message_id and not m.mine and not m.deleted), None)
+    found = OFFER_SUM.match(msg.body) if msg else None
+    if conv.owner_id != user.id or not found:
+        return RedirectResponse(f"/chats/{conversation_id}?err={quote('Предложение не найдено')}", status_code=303)
+    amount = int("".join(ch_ for ch_ in found.group(1) if ch_.isdigit()) or 0)
+    try:
+        order = ords.accept_offer(user, conv.listing_id, conv.peer_id, amount)
+    except HTTPException as exc:
+        return RedirectResponse(f"/chats/{conversation_id}?err={quote(str(exc.detail))}", status_code=303)
+    ch.send(conversation_id, user, f"Согласен на {ch.money(Decimal(order.amount))}. Заказ ждёт оплаты в разделе "
+                                   "«Покупки и продажи».")
+    return RedirectResponse(f"/chats/{conversation_id}", status_code=303)
 
 
 @router.post("/listing/{listing_id}/offer")
@@ -1471,7 +1650,7 @@ def listing_offer(request: Request, listing_id: str, price: str = Form(""), text
         conv = ch.offer(listing_id, user, value, text[:500])
     except HTTPException as exc:
         return RedirectResponse(f"/listing/{listing_id}?err={quote(str(exc.detail))}", status_code=303)
-    return RedirectResponse(f"/chats/{conv.id}#end", status_code=303)
+    return RedirectResponse(f"/chats/{conv.id}", status_code=303)
 
 
 @router.get("/chats", response_class=HTMLResponse)
@@ -1550,7 +1729,7 @@ def chat_send(request: Request, conversation_id: int, text: str = Form(""), acti
         return RedirectResponse(f"/chats/{conversation_id}?err={quote(str(exc.detail))}", status_code=303)
     if request.headers.get("x-requested-with") == "fetch":
         return JSONResponse({"ok": True})
-    return RedirectResponse(f"/chats/{conversation_id}#end", status_code=303)
+    return RedirectResponse(f"/chats/{conversation_id}", status_code=303)
 
 
 @router.post("/chats/{conversation_id}/messages/{message_id}")
@@ -1601,7 +1780,7 @@ async def push_subscribe(request: Request):
         p256dh, auth_key = str(keys["p256dh"]), str(keys["auth"])
     except (ValueError, KeyError, TypeError) as exc:
         raise HTTPException(422, "Неверная подписка") from exc
-    if not endpoint.startswith("https://") or len(endpoint) > 500 or len(p256dh) > 120 or len(auth_key) > 40:
+    if not webpush.allowed_endpoint(endpoint) or len(p256dh) > 120 or len(auth_key) > 40:
         raise HTTPException(422, "Неверная подписка")
     webpush.subscribe(user.id, endpoint, p256dh, auth_key)
     return Response(status_code=204)
@@ -1892,7 +2071,11 @@ def test_checkout(request: Request, payment_id: str):
     user = user_of(request)
     if not user or settings.payment_provider != "test" or settings.environment != "development":
         raise HTTPException(404)
-    return render(request, "pay_test.html", payment=pay.payment_of(payment_id, user.id))
+    payment = pay.payment_of(payment_id, user.id)
+    order = ords.get(payment.order_id, user) if payment.order_id else None  # the buyer sees what they pay for
+    listing = repo.listing_by_id(order.listing_id) if order else None
+    return render(request, "pay_test.html", payment=payment, item_title=order.title if order else "",
+                  no_return=bool(listing) and ords.no_return(listing.category))
 
 
 @router.post("/pay/test/{payment_id}")
@@ -2013,8 +2196,11 @@ def order_page(request: Request, order_id: str):
 
     order = ords.get(order_id, user)
     dispute = disputes.get(order_id, user) if order.dispute_id else None
-    return render(request, "order.html", order=order, listing=repo.listing_by_id(order.listing_id), dispute=dispute,
-                  reasons=disputes.REASONS, seller_verified=rep.verified_seller(order.seller_id))
+    listing = repo.listing_by_id(order.listing_id)
+    no_return = bool(listing) and ords.no_return(listing.category)
+    reasons = {k: v for k, v in disputes.REASONS.items() if not no_return or k in ords.NO_RETURN_REASONS}
+    return render(request, "order.html", order=order, listing=listing, dispute=dispute, no_return=no_return,
+                  reasons=reasons, seller_verified=rep.verified_seller(order.seller_id))
 
 
 @router.post("/order/{order_id}/{action}")
@@ -2269,9 +2455,11 @@ def sitemap():
 
     base = settings.public_url.rstrip("/")
     items = search_listings(direction=None)
-    urls = [(f"{base}/", None), (f"{base}/catalog", None), (f"{base}/bot", None)]
+    urls = [(f"{base}/", None), (f"{base}/catalog", None), (f"{base}/bot", None), (f"{base}/help", None)]
     pairs = sorted({(x.category, x.city) for x in items})
-    urls += [(f"{base}/catalog?category={c.slug}", None) for c in repo.categories()]
+    # an empty category page is thin content for a search engine (and is noindex): only categories with listings
+    filled = {c.slug for x in items for c in repo.category_path(x.category)}
+    urls += [(f"{base}/catalog?category={c.slug}", None) for c in repo.categories() if c.slug in filled]
     urls += [(f"{base}/catalog?category={cat}&city={quote(city)}", None) for cat, city in pairs]
     active = [x for x in items if x.status.value == "active"]
     urls += [(f"{base}/listing/{x.id}", x.created_at.date().isoformat()) for x in active]
@@ -2316,7 +2504,9 @@ def feedback_submit(request: Request, kind: str = Form("other"), text: str = For
     from ..modules import feedback as fb
 
     user = user_of(request)
-    client = user.id if user else (request.client.host if request.client else "anon")
+    from ..core.ratelimit import client_ip
+
+    client = user.id if user else client_ip(request)
     try:
         body = fb.FeedbackIn(kind=kind if kind in fb.KINDS else "other", text=text[:2000], page=page[:200])
         fb.send(body, user.id if user else None, client[:40])

@@ -135,7 +135,9 @@ def stats_csv(account: Account) -> str:
     w.writerow(["id", "Название", "Статус", "Цена", "Просмотры", "В избранном", "Следят за ценой", "Чаты"])
     for x in repo.listings_of(account.id):
         st = stats(x.id)
-        w.writerow([x.id, x.title, x.status.value, f"{x.price:.0f}", st.views_total, st.favorites, st.watching_price, st.chats])
+        # a title starting with = + - @ would run as a formula when the file is opened in Excel
+        title = "'" + x.title if x.title[:1] in ("=", "+", "-", "@", "\t", "\r") else x.title
+        w.writerow([x.id, title, x.status.value, f"{x.price:.0f}", st.views_total, st.favorites, st.watching_price, st.chats])
     return out.getvalue()
 
 

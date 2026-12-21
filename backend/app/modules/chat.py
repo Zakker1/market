@@ -21,7 +21,7 @@ router = APIRouter(prefix="/chats", tags=["chat"])
 
 OPEN = (ListingStatus.active, ListingStatus.reserved)  # a new dialog starts only on these
 MAX_LEN = 2000
-message_limiter = RateLimiter(limit=30, window_seconds=60)  # per account: stops flooding and spam bots
+message_limiter = RateLimiter(limit=30, window_seconds=60, name="chat")  # per account: stops flooding and spam bots
 RISKY = re.compile(r"предоплат|аванс|переведи|переведите|скинь(те)? на карт|номер карт|kaspi\s*gold|каспи голд"
                    r"|оплат\w* (на|по) ссылк|доставк\w* через|алдын ала төле", re.IGNORECASE)
 # Links (fake «delivery» and payment pages are the usual scam) and invitations to leave the platform's chat.

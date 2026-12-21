@@ -222,6 +222,12 @@ class _ListingView extends StatelessWidget {
                 icon: const Icon(LucideIcons.shoppingBag, size: 18),
                 label: Text('${tr('Купить')} · ${money(x.price)}'),
               ),
+              if (noReturn(x))
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(tr('Животных не возвращают. Деньги вернём, только если животное вам не передали.'),
+                      style: Theme.of(context).textTheme.bodySmall),
+                ),
               const SizedBox(height: 8),
             ],
             if (!canPayInApp(x) && x.direction == 'sale' && x.price > 0 && x.ownerId != Api.instance.account.value?.id &&

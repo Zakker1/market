@@ -1,4 +1,4 @@
-"""Disputes on safe-deal orders: «Проблема с заказом» (ADR-0013).
+"""Disputes on safe-deal orders: «Проблема с заказом» (ADR-0016).
 
 1. The buyer presses «Проблема с заказом» on a paid or shipped order and picks a reason. The order becomes
    `disputed`: the money stays frozen, the 14-day auto-close does not apply.
@@ -106,6 +106,13 @@ def open_dispute(buyer: Account, order_id: str, reason: str, text: str) -> Dispu
     if reason not in REASONS:
         reason = "other"
     text = text.strip()[:1000]
+    from . import orders  # late import: orders imports this module
+
+    with SessionLocal() as s:
+        o = s.get(OrderRow, order_id)
+        listing = repo.listing_by_id(o.listing_id) if o else None
+    if listing and orders.no_return(listing.category) and reason not in orders.NO_RETURN_REASONS:
+        raise HTTPException(409, "Животных не возвращают: сообщить можно, только если животное не передали")
     if len(text) < 3:
         raise HTTPException(422, "Опишите проблему в паре слов")
     with SessionLocal.begin() as s:

@@ -20,3 +20,6 @@ backend/secrets/
 deploy/monitoring/metrics_token
 deploy/monitoring/telegram_token
 deploy/monitoring/alertmanager.yml
+
+# screenshots of tools/e2e scripts
+tools/e2e/out/

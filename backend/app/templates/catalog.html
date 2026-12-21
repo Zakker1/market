@@ -9,7 +9,7 @@
 <div class="pagehead">
   <div class="wrap">
     <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/">{{ _("Главная") }}</a><span>/</span>{% if path %}<a href="/catalog">{{ _("Каталог") }}</a>{% for c in path %}<span>/</span>{% if loop.last %}<span>{{ c.name|t }}</span>{% else %}<a href="/catalog?category={{ c.slug }}">{{ c.name|t }}</a>{% endif %}{% endfor %}{% else %}<span>{{ _("Каталог") }}</span>{% endif %}</nav>
-    <h1>{{ current_category.name|t if current_category else (_("Результаты: «") ~ filters.q ~ "»" if filters.q else _("Все объявления")) }}</h1>
+    <h1>{{ current_category.name|t if current_category else (_("Результаты: «") ~ filters.q ~ "»" if filters.q else _("Все объявления")) }}{% if filters.city and not filters.q %} · {{ filters.city|t }}{% endif %}</h1>
     {% if understood %}
     <p class="understood small" aria-live="polite">{{ _("Поняли так:") }}
       {% for chip in understood %}<span class="chip chip--soft">{{ chip|t }}</span>{% endfor %}
@@ -44,7 +44,7 @@
     <form action="/catalog" class="filters__form">
       <div class="filters__head"><h2>{{ _("Фильтры") }}</h2><button type="button" class="iconbtn" data-drawer-close aria-label="{{ _("Закрыть") }}">{{ icon("x") }}</button></div>
       <input type="hidden" name="direction" value="{{ filters.direction }}">
-      <label class="field"><span>{{ _("Поиск") }}</span><input name="q" data-voice value="{{ filters.q }}" placeholder="{{ _("Название или модель") }}"></label>
+      <label class="field"><span>{{ _("Поиск") }}</span><input name="q" data-voice enterkeyhint="search" value="{{ filters.q }}" placeholder="{{ _("Название или модель") }}"></label>
       <label class="field"><span>{{ _("Категория") }}</span>
         <select name="category">
           <option value="">{{ _("Все категории") }}</option>
@@ -55,7 +55,7 @@
       <div class="field"><span>{{ _("Цена, ₸") }}</span>
         <div class="range"><input name="price_min" inputmode="numeric" aria-label="{{ _("Цена от, ₸") }}" placeholder="{{ _("от") }}" value="{{ filters.price_min }}"><input name="price_max" inputmode="numeric" aria-label="{{ _("Цена до, ₸") }}" placeholder="{{ _("до") }}" value="{{ filters.price_max }}"></div>
       </div>
-      {% for f in attr_filters %}
+      {% for f in attr_filters if f.filter is not defined or f.filter %}
       {% if f.type == "select" %}
       <fieldset class="field facet"><legend>{{ f.label }}</legend>
         {% set picked = chosen.get(f.name, []) %}
@@ -140,8 +140,10 @@
         <label class="check"><input type="checkbox" name="delivery" value="1" {% if filters.delivery %}checked{% endif %}> {{ _("С доставкой в другой город") }}</label>
       </div>
       <input type="hidden" name="sort" value="{{ filters.sort }}">
-      <button class="btn btn--primary btn--block" type="submit">{{ _("Показать") }}</button>
-      <a class="btn btn--ghost-dark btn--block" href="/catalog">{{ _("Сбросить") }}</a>
+      <div class="filters__actions">
+        <button class="btn btn--primary btn--block" type="submit">{{ _("Показать") }}</button>
+        <a class="btn btn--ghost-dark btn--block" href="/catalog">{{ _("Сбросить") }}</a>
+      </div>
     </form>
   </aside>
   <div class="drawer-shade" data-drawer-close></div>
@@ -172,6 +174,7 @@
           </select>
         </label>
       </form>
+      <a class="iconbtn iconbtn--map" href="/map?{{ {"q": filters.q, "category": filters.category, "city": filters.city, "direction": filters.direction or "sale"}|urlencode }}" title="{{ _("На карте") }}" aria-label="{{ _("На карте") }}">{{ icon("pin") }}</a>
       <div class="viewtoggle" role="group" aria-label="{{ _("Вид выдачи") }}">
         <button type="button" class="iconbtn{% if view != 'list' %} is-on{% endif %}" data-view="grid" aria-pressed="{{ 'false' if view == 'list' else 'true' }}" aria-label="{{ _("Плиткой") }}" title="{{ _("Плиткой") }}">{{ icon("grid") }}</button>
         <button type="button" class="iconbtn{% if view == 'list' %} is-on{% endif %}" data-view="list" aria-pressed="{{ 'true' if view == 'list' else 'false' }}" aria-label="{{ _("Списком") }}" title="{{ _("Списком") }}">{{ icon("list") }}</button>
@@ -233,5 +236,18 @@
     </div>
     {% endif %}
   </section>
+</div>
+{# One-hand bar on phones: filters and sorting under the thumb, above the tab bar (hidden from 900px) #}
+<div class="thumbbar thumbbar--catalog" aria-label="{{ _("Фильтры") }}">
+  <button class="btn btn--accent" type="button" data-drawer-open>{{ icon("filter") }} {{ _("Фильтры") }}{% if active %} <b class="count">{{ active|length }}</b>{% endif %}</button>
+  <form action="/catalog" class="thumbbar__sort">
+    {% for k, v in filters.items() if k != "sort" and v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    {{ attr_hidden() }}
+    <label><span class="sr">{{ _("Сортировка") }}</span>
+      <select name="sort" data-submit>
+        {% for k, v in sorts.items() %}<option value="{{ k }}" {% if filters.sort == k %}selected{% endif %}>{{ v|t }}</option>{% endfor %}
+      </select>
+    </label>
+  </form>
 </div>
 {% endblock %}

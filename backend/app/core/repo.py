@@ -6,6 +6,7 @@ web code never hold ORM objects.
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 import time
 import uuid
@@ -16,6 +17,7 @@ from pathlib import Path
 from sqlalchemy import and_, delete, func, inspect, or_, select
 
 from . import media, seed
+from .config import settings
 from .db import (
     AccountRow,
     AuditRow,
@@ -94,8 +96,17 @@ def init_db(with_demo: bool = True) -> None:
         empty = s.scalar(select(CategoryRow.slug).limit(1)) is None
         sync_categories(s)
         if empty and with_demo:
+            sellers: dict[str, str] = {}  # demo seller name -> account id, so buyers can write to and buy from them
             for x in seed.DEMO_LISTINGS:
-                s.add(_to_row(x))
+                if x.seller_name not in sellers:
+                    acc = AccountRow(id=str(uuid.uuid4()), phone=seed.demo_phone(len(sellers) + 1),
+                                     name=x.seller_name, city=x.city, seller_type=x.seller_type.value,
+                                     created_at=utcnow())
+                    s.add(acc)
+                    sellers[x.seller_name] = acc.id
+                row = _to_row(x)
+                row.owner_id = sellers[x.seller_name]
+                s.add(row)
 
 
 # ---------- catalog ----------
@@ -516,7 +527,51 @@ def account_for_token(token: str) -> Account | None:
             if s.get(DailyActiveRow, (day, sess.account_id)) is None:
                 s.add(DailyActiveRow(day=day, account_id=sess.account_id))
         r = s.get(AccountRow, sess.account_id)
-        return _account(r) if r and not r.blocked else None  # a blocked account is signed out everywhere
+        if not r or r.blocked:
+            return None  # a blocked account is signed out everywhere
+        acc = _account(r)
+        if acc.role != "user" and not sess.staff_ok and staff_2fa_required():
+            # ADR-0017: staff powers start only after the second factor; the person is an ordinary user until then
+            acc = acc.model_copy(update={"role": "user", "role_pending": acc.role})
+        return acc
+
+
+def staff_2fa_required() -> bool:
+    mode = (settings.staff_2fa or "auto").lower()
+    return mode == "on" or (mode == "auto" and settings.environment != "development")
+
+
+def confirm_staff_session(token: str) -> None:
+    with SessionLocal.begin() as s:
+        sess = s.get(SessionRow, _hash(token))
+        if sess:
+            sess.staff_ok = True
+
+
+def totp_state(account_id: str) -> dict:
+    with SessionLocal() as s:
+        r = s.get(AccountRow, account_id)
+        return {"secret": r.totp_secret, "on": bool(r.totp_on), "step": r.totp_step or 0,
+                "backup": list(r.totp_backup or [])}
+
+
+def save_totp(account_id: str, **fields) -> None:
+    with SessionLocal.begin() as s:
+        r = s.get(AccountRow, account_id)
+        for k, v in fields.items():
+            setattr(r, f"totp_{k}", v)
+
+
+def reset_totp(phone: str) -> Account | None:
+    """Lost phone: the next staff sign-in sets up a new authenticator; every staff session must pass again."""
+    with SessionLocal.begin() as s:
+        r = s.scalar(select(AccountRow).where(AccountRow.phone == phone))
+        if r is None:
+            return None
+        r.totp_secret, r.totp_on, r.totp_step, r.totp_backup = "", False, 0, None
+        for sess in s.scalars(select(SessionRow).where(SessionRow.account_id == r.id)):
+            sess.staff_ok = False
+        return _account(r)
 
 
 def sessions_of(account_id: str, current_token: str = "") -> list[dict]:
@@ -674,6 +729,11 @@ def category_prices(category: str, direction: str) -> list[Decimal]:
             ListingRow.status.in_([ListingStatus.active.value, ListingStatus.reserved.value]), ListingRow.price > 0)))
 
 
+def has_admin() -> bool:
+    with SessionLocal() as s:
+        return s.scalar(select(AccountRow.id).where(AccountRow.role == "admin").limit(1)) is not None
+
+
 def set_role(phone: str, role: str) -> Account | None:
     with SessionLocal.begin() as s:
         r = s.scalar(select(AccountRow).where(AccountRow.phone == phone))
@@ -727,9 +787,11 @@ def set_role_by_id(account_id: str, role: str) -> Account:
 
 
 def audit(actor_id: str | None, action: str, target_type: str, target_id: str, data: dict | None = None) -> None:
+    from . import reqctx
+
     with SessionLocal.begin() as s:
-        s.add(AuditRow(actor_id=actor_id, action=action, target_type=target_type, target_id=str(target_id),
-                       data=data or {}))
+        s.add(AuditRow(actor_id=actor_id, action=action, target_type=target_type, target_id=str(target_id)[:40],
+                       data=data or {}, ip=reqctx.ip(), user_agent=reqctx.user_agent()))
 
 
 def publications_since(owner_id: str, since) -> int:
@@ -745,15 +807,29 @@ def listing_event(listing_id: str, actor_id: str | None, kind: str, data: dict |
         s.add(ListingEventRow(listing_id=listing_id, actor_id=actor_id, kind=kind, data=data or {}))
 
 
-def audit_entries(*, action: str | None = None, target_id: str | None = None, limit: int = 200) -> list[AuditEntry]:
-    q = select(AuditRow).order_by(AuditRow.id.desc()).limit(limit)
+def audit_entries(*, action: str | None = None, target_id: str | None = None, limit: int = 200,
+                  prefix: str | None = None, search: str = "", offset: int = 0) -> list[AuditEntry]:
+    """Newest first. prefix: a group of actions ("auth." sign-ins, "order." deals); search: a phone number, an
+    address or an object id, the start of it is enough."""
+    q = select(AuditRow).order_by(AuditRow.id.desc()).limit(limit).offset(offset)
     if action:
         q = q.where(AuditRow.action == action)
+    if prefix:
+        q = q.where(AuditRow.action.startswith(prefix))
     if target_id:
         q = q.where(AuditRow.target_id == target_id)
+    search = search.strip()
+    if re.fullmatch(r"(?:№\s*)?[0-9A-Fa-f]{4}(?:-[0-9A-Fa-f]{4}){2}", search):
+        search = search.lstrip("№ ").replace("-", "").lower()  # an order number as the pages show it
+    if search:
+        digits = "".join(ch for ch in search if ch.isdigit())
+        actors = select(AccountRow.id).where(AccountRow.phone.contains(digits)) if len(digits) >= 4 else None
+        cond = or_(AuditRow.ip.startswith(search), AuditRow.target_id.startswith(search))
+        q = q.where(or_(cond, AuditRow.actor_id.in_(actors)) if actors is not None else cond)
     with SessionLocal() as s:
         return [AuditEntry(id=r.id, at=r.at, actor_id=r.actor_id, action=r.action, target_type=r.target_type,
-                           target_id=r.target_id, data=dict(r.data or {})) for r in s.scalars(q)]
+                           target_id=r.target_id, data=dict(r.data or {}), ip=r.ip or "",
+                           user_agent=r.user_agent or "") for r in s.scalars(q)]
 
 
 def add_category(slug: str, name: str, name_kk: str, icon: str, parent: str | None) -> Category:
@@ -1099,6 +1175,11 @@ def forget_views(account_id: str, listing_id: str | None = None) -> None:
 def purge_history() -> None:
     with SessionLocal.begin() as s:
         s.execute(delete(ViewHistoryRow).where(ViewHistoryRow.viewed_at < utcnow() - HISTORY_KEEP))
+        # sign-in records (address, browser) are kept a year: enough to look into a hacked account or fraud
+        s.execute(delete(AuditRow).where(AuditRow.action.startswith("auth."), AuditRow.at < utcnow() - SIGN_IN_KEEP))
+
+
+SIGN_IN_KEEP = timedelta(days=365)
 
 
 

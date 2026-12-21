@@ -16,7 +16,8 @@
 | `docs/adr/` | Архитектурные решения (ADR) |
 
 Данные пока хранятся в памяти: это демо-набор, при перезапуске он сбрасывается.
-SMS не отправляются: в режиме разработки код входа `1234`.
+SMS не отправляются: в режиме разработки код входа `1234`. У демо-продавцов есть аккаунты: +77000000001, +77000000002 и далее
+(по порядку продавцов в `core/seed.py`), через них можно ответить покупателю или отметить «Передал товар».
 
 ## Запуск сайта и API
 
@@ -55,6 +56,7 @@ cd backend
 backend\.venv\Scripts\pip install playwright
 backend\.venv\Scripts\python tools\e2e\smoke_web.py http://127.0.0.1:8010
 backend\.venv\Scripts\python tools\e2e\perf_web.py http://127.0.0.1:8010
+backend\.venv\Scripts\python tools\e2e\buyer_journey.py http://127.0.0.1:8010
 ```
 
 ## Запуск мобильного приложения (Flutter)

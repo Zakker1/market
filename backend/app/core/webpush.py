@@ -51,7 +51,28 @@ def public_key() -> str | None:
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
 
 
+# The server later sends a POST to the subscription's address, so it must be a real browser push service:
+# any other address would let a signed-in person make our server call hosts inside the network (SSRF).
+PUSH_HOSTS = ("fcm.googleapis.com", "android.googleapis.com", ".push.services.mozilla.com", ".notify.windows.com",
+              ".push.apple.com")
+
+
+def allowed_endpoint(endpoint: str) -> bool:
+    from urllib.parse import urlsplit
+
+    try:
+        u = urlsplit(endpoint)
+        host, port = (u.hostname or "").lower(), u.port
+    except ValueError:
+        return False
+    if u.scheme != "https" or u.username or u.password or port not in (None, 443) or len(endpoint) > 500:
+        return False
+    return any(host == h or (h.startswith(".") and host.endswith(h)) for h in PUSH_HOSTS)
+
+
 def subscribe(account_id: str, endpoint: str, p256dh: str, auth: str) -> None:
+    if not allowed_endpoint(endpoint):
+        raise ValueError("not a browser push service")
     with SessionLocal.begin() as s:
         row = s.get(WebPushRow, endpoint)
         if row is None:
@@ -86,6 +107,9 @@ def send(account_id: str, title: str, body: str, link: str) -> int:
     sent = 0
     payload = json.dumps({"title": title, "body": body[:200], "link": link or "/notifications"}, ensure_ascii=False)
     for endpoint, p256dh, auth in subs:
+        if not allowed_endpoint(endpoint):  # saved before the check existed
+            unsubscribe(endpoint)
+            continue
         try:
             webpush({"endpoint": endpoint, "keys": {"p256dh": p256dh, "auth": auth}}, payload, vapid_private_key=v,
                     vapid_claims={"sub": settings.vapid_subject}, ttl=24 * 3600, timeout=10)

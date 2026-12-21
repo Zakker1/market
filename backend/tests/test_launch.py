@@ -1,4 +1,4 @@
-"""Launch prep (ADR-0013): production start-up check, error reports with masked personal data, store review login."""
+"""Launch prep (ADR-0014): production start-up check, error reports with masked personal data, store review login."""
 import pytest
 
 from app.core import errors, prodcheck
@@ -9,8 +9,8 @@ from tests.test_app import API, client
 @pytest.fixture
 def prod(monkeypatch):
     good = {"environment": "production", "database_url": "postgresql+psycopg://u:p@db/sauda", "seed_demo_data": False,
-            "public_url": "https://sauda.kz", "payment_webhook_secret": "x" * 32, "review_phone": "",
-            "review_code": "", "metrics_token": "m", "sentry_dsn": "https://k@errors.sauda.kz/1"}
+            "public_url": "https://sauda.kz", "payment_webhook_secret": "9f2c7a1be4d85036a7c19e02bd4f6a88", "review_phone": "",
+            "review_code": "", "metrics_token": "4be1c07d9a2f6e35", "sentry_dsn": "https://k@errors.sauda.kz/1"}
     for key, value in good.items():
         monkeypatch.setattr(settings, key, value)
     return monkeypatch
@@ -27,6 +27,7 @@ def test_good_production_settings_pass(prod):
 @pytest.mark.parametrize("key,value", [("database_url", "sqlite:///x.db"), ("seed_demo_data", True),
                                        ("public_url", "http://127.0.0.1:8010"),
                                        ("payment_webhook_secret", "dev-webhook-secret"),
+                                       ("payment_webhook_secret", "change-me"), ("metrics_token", "change-me"),
                                        ("review_phone", "+77000000000")])
 def test_dangerous_production_settings_stop_the_start(prod, key, value):
     prod.setattr(settings, key, value)

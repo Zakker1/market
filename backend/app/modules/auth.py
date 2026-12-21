@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field, field_validator
 from ..core import channels, legal, otp, pow, privacy, repo
 from ..core.config import settings
 from ..core.models import Account
-from ..core.ratelimit import client_ip, ip_limiter, sms_limiter
+from ..core.ratelimit import client_ip, code_fail_limiter, ip_limiter, sms_limiter
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 log = logging.getLogger("sauda.auth")
@@ -113,10 +113,19 @@ def open_session(account: Account, user_agent: str) -> str:
 
 @router.post("/verify", response_model=TokenOut)
 def verify(body: VerifyIn, request: Request):
-    if not repo.check_sms_code(body.phone, body.code.strip()):
+    ip_limiter.hit(f"verify:{client_ip(request)}")  # guessing codes across many numbers from one place
+    code_fail_limiter.check(f"phone:{body.phone}")
+    if not repo.check_sms_code(body.phone, body.code.strip()[:12]):
+        code_fail_limiter.hit(f"phone:{body.phone}")
+        known = repo.account_by_phone(body.phone)
+        repo.audit(known.id if known else None, "auth.login_failed", "phone", body.phone)
         raise HTTPException(400, "Неверный или просроченный код")
     account = repo.get_or_create_account(body.phone)
+    if body.phone in admin_phones() and account.role != "admin" and not account.blocked:
+        account = repo.set_role(body.phone, "admin")  # the owner's own numbers (ADR-0017)
+        repo.audit(account.id, "staff.bootstrap", "account", account.id)
     if account.blocked:
+        repo.audit(account.id, "auth.login_blocked", "account", account.id)
         from .trust import appeal_token  # PROF-004: the SMS check proves the number, so the person may appeal
 
         token = appeal_token(account)
@@ -128,8 +137,38 @@ def verify(body: VerifyIn, request: Request):
     if restored:
         account = repo.account_by_id(account.id)
         repo.audit(account.id, "account.reactivate", "account", account.id)
-    return TokenOut(token=open_session(account, request.headers.get("user-agent", "")), account=account,
-                    restored=restored)
+    ua = request.headers.get("user-agent", "")
+    repo.audit(account.id, "auth.login", "account", account.id, {"устройство": device_name(ua)})
+    return TokenOut(token=open_session(account, ua), account=account, restored=restored)
+
+
+def admin_phones() -> set[str]:
+    return {normalize_phone(raw) for raw in settings.admin_phones.split(",") if raw.strip()}
+
+
+class StaffCodeIn(BaseModel):
+    code: str = Field(min_length=6, max_length=12)
+
+
+@router.post("/staff-2fa")
+def staff_2fa(body: StaffCodeIn, authorization: str = Header(default="")):
+    """The app's version of /admin/2fa: confirms this session for staff work with a code from the authenticator.
+    The app does not set up the authenticator: the first time is on the site, where the QR is shown."""
+    from ..core import staff2fa
+
+    token = authorization.removeprefix("Bearer ").strip()
+    account = repo.account_for_token(token)
+    if account is None:
+        raise HTTPException(401, "Требуется вход")
+    if not account.role_pending:
+        return {"ok": True, "role": account.role}
+    if not repo.totp_state(account.id)["on"]:
+        raise HTTPException(409, "Сначала подключите приложение-аутентификатор на сайте: /admin")
+    if staff2fa.verify(account, body.code) is None:
+        raise HTTPException(400, "Неверный код")
+    repo.confirm_staff_session(token)
+    repo.audit(account.id, "staff.2fa", "account", account.id, {"setup": False})
+    return {"ok": True, "role": account.role_pending}
 
 
 def current_account(authorization: str = Header(default="")) -> Account:
@@ -141,6 +180,7 @@ def current_account(authorization: str = Header(default="")) -> Account:
 
 
 @router.post("/logout")
-def logout(authorization: str = Header(default=""), _: Account = Depends(current_account)):
+def logout(authorization: str = Header(default=""), account: Account = Depends(current_account)):
+    repo.audit(account.id, "auth.logout", "account", account.id)
     repo.delete_session(authorization.removeprefix("Bearer ").strip())
     return {"ok": True}

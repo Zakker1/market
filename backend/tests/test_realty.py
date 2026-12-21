@@ -1,4 +1,4 @@
-"""Real estate and cars in depth: mortgage, daily rental calendar and booking, make → model suggestions (ADR-0013)."""
+"""Real estate and cars in depth: mortgage, daily rental calendar and booking, make → model suggestions (ADR-0015)."""
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal

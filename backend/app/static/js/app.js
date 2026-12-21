@@ -19,10 +19,21 @@
   /* Live 3D background of the home hero: fetched only after the page has loaded and the browser is idle,
      never on a slow or metered connection or a very weak device (the CSS background stays there) */
   const hero3d = $("[data-hero3d]");
-  if (hero3d && !slowNet && !weak && window.WebGLRenderingContext) {
+  /* phones and narrow tablets keep the drawn background: there the scene is a faint ribbon that costs ~170 KB
+     and over a second of a busy main thread */
+  if (hero3d && !slowNet && !weak && window.WebGLRenderingContext && matchMedia("(min-width: 820px)").matches) {
     const go = () => import("/static/js/hero3d.js?v=18").catch(() => {});
     const idle = () => ("requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 600));
     if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true });
+  }
+
+  /* Listing on a phone: the floating action bar steps aside while the page's own «Написать продавцу» is in
+     clear view, so the same button is not shown twice on one screen */
+  const actBar = $(".thumbbar:not(.thumbbar--catalog)");
+  const ownCta = actBar && $$('form[action$="/chat"] button').find((b) => !actBar.contains(b));
+  if (ownCta && "IntersectionObserver" in window) {
+    new IntersectionObserver(([e]) => { actBar.classList.toggle("is-away", e.isIntersecting); actBar.inert = e.isIntersecting; },
+      { rootMargin: "0px 0px -170px 0px", threshold: 1 }).observe(ownCta);
   }
 
   /* Light or dark theme: the attribute switches at once, the cookie keeps the choice for the server-rendered pages */
@@ -75,6 +86,18 @@
       });
     });
   }
+
+  /* Smart search: Enter sends the query (Shift+Enter makes a new line), so the keyboard's «Search» key works */
+  $$("textarea[data-enter-submit]").forEach((t) => t.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && t.value.trim()) { e.preventDefault(); t.form.requestSubmit(); }
+  }));
+
+  /* Photo upload zone: show the chosen file's name in place of the prompt */
+  $$("input[data-file]").forEach((inp) => inp.addEventListener("change", () => {
+    const name = inp.closest("label")?.querySelector("[data-file-name]");
+    if (name && inp.files.length) name.textContent = inp.files[0].name;
+    inp.closest("label")?.classList.toggle("is-set", inp.files.length > 0);
+  }));
 
   /* Proof of work on sign-in (ADR-0006): find n so that sha256("salt:n") starts with `bits` zero bits, then send */
   const powField = $("[data-pow]");
@@ -331,6 +354,26 @@
 
   /* Rotating headline word */
   const rot = $("[data-rotator]");
+  if (rot) {
+    // Each word stays on one line; a word longer than the title (Kazakh «айырбастағанды табамыз») gets a smaller
+    // font instead of a second line, so the title no longer keeps an empty line under the shorter words.
+    const fit = () => {
+      const avail = rot.parentElement.clientWidth;
+      for (const w of rot.children) {
+        w.style.fontSize = "";
+        const probe = w.cloneNode(true);  // the word on one line, outside the layout
+        probe.style.cssText = "position:absolute;left:0;top:0;white-space:nowrap;visibility:hidden;transform:none";
+        rot.append(probe);
+        const width = probe.getBoundingClientRect().width;
+        probe.remove();
+        if (width > avail) w.style.fontSize = `${Math.max(0.6, (avail - 2) / width).toFixed(3)}em`;
+      }
+    };
+    fit();
+    document.fonts?.ready.then(fit);
+    let fitT;
+    addEventListener("resize", () => { clearTimeout(fitT); fitT = setTimeout(fit, 150); });
+  }
   if (rot && !reduced) {
     const words = [...rot.children];
     let i = 0;
@@ -810,6 +853,14 @@
   async function toggleFav(btn) {
     const watch = btn.hasAttribute("data-watch");
     const id = btn.dataset.fav || btn.dataset.watch;
+    if (!document.body.hasAttribute("data-signed-in")) {
+      /* a guest: no request (it could only answer 401); the heart is kept in this browser (USER-001) */
+      if (watch) { location.href = `/login?next=${encodeURIComponent(location.pathname)}`; return; }
+      const on = toggleGuestFav(id);
+      $$(`[data-fav="${id}"]`).forEach((b) => setFav(b, on, tr("В избранном"), tr("В избранное")));
+      if (on) toast(tr("Сохранено на этом устройстве. Войдите, чтобы не потерять"));
+      return;
+    }
     btn.disabled = true;
     try {
       const r = await fetch(`/favorites/${id}`, {
@@ -867,7 +918,7 @@
             box.querySelectorAll(".reveal").forEach((el) => io.observe(el));
             box.querySelectorAll("[data-fav]").forEach((b) => setFav(b, true, tr("В избранном"), tr("В избранное")));
             const total = $("[data-fav-total]");
-            if (total) total.textContent = box.children.length;
+            if (total) { total.textContent = box.children.length; total.hidden = !box.children.length; }
           }
         } catch (_) { /* offline: the empty note stays */ }
       }
