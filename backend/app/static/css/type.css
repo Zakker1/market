@@ -40,7 +40,7 @@
 .foryou__sub { font-size: var(--fs-lg); }
 .foryou__mini-price { font-size: var(--fs-md); }
 .foryou__mini-title { font-size: var(--fs-sm); }
-.foryou__why { font-size: var(--fs-sm); padding: 0 4px; }
+.fc__why { font-size: var(--fs-sm); }
 
 /* Category tiles: 14 px where the column is wide enough. Below 1600 px the 8-in-a-row tiles keep their
    12.5-13 px from app.css, otherwise Kazakh names («Сұлулық және денсаулық») break into three lines */

@@ -257,6 +257,25 @@ VIEW = "0 0 120 90"
 # ---------------------------------------------------------------------------------------------------------------
 # Scenes of the home page blocks (directions and perks), 160x110 view box, same style and motion kinds.
 SCENE_VIEW = "0 0 160 110"
+
+
+# Optical size (Dec 2026): the drawings fill their 120x90 box differently (the cat is 58x73, the car 92x55),
+# so side by side some looked bigger than others. Each one gets its own view box so that every drawing has the
+# same visual weight (same sqrt(width*height)) and stays centred. Boxes measured with SVG getBBox() in Chromium
+# (shadow included); re-measure after changing a drawing: tools/gen_category_art.py --measure is not automated,
+# see docs/JOURNAL.md 21.12.2026.
+BBOX: dict[str, tuple[float, float, float, float]] = {k: tuple(v) for k, v in __import__("json").loads('{"electronics":[34,8,71,78],"appliances":[32,12,56,74],"transport":[16,31,92,55],"realty":[24,6,76,80],"home":[36,15,48,71],"furniture":[12,32,96,54],"repair":[20,26.6,80,59.4],"clothes":[23,10.5,74,75.5],"beauty":[21,9.5,79,76.5],"kids":[24,14,78,74],"sport":[18,29,82,57],"hobby":[20,14,80,72],"pets":[32,13,58,73],"services":[22,16,76,70],"business":[24,12,72,74],"free":[30,25,69,61],"other":[30,28,60,58]}').items()}
+OPTICAL = 68.0  # target sqrt(width*height) in view-box units
+
+
+def fit_view(slug: str) -> str:
+    if slug not in BBOX:
+        return VIEW
+    x, y, w, h = BBOX[slug]
+    k = min(OPTICAL / (w * h) ** .5, 106 / w, 80 / h)
+    vw, vh = 120 / k, 90 / k
+    cx, cy = x + w / 2, y + h / 2
+    return f"{cx - vw / 2:.1f} {cy - vh / 2:.1f} {vw:.1f} {vh:.1f}"
 TXT = 'font-family="Onest, sans-serif" font-weight="800" text-anchor="middle"'
 
 
@@ -407,9 +426,9 @@ def write_web() -> None:
              "{% macro cat_art(slug) -%}"]
     first = True
     for slug in ART:
-        lines.append(("{%- if" if first else "{%- elif") + f' slug == "{slug}" -%}}' + web_svg(slug))
+        lines.append(("{%- if" if first else "{%- elif") + f' slug == "{slug}" -%}}' + web_svg(slug, view=fit_view(slug)))
         first = False
-    lines.append('{%- else -%}' + web_svg("other") + "{%- endif -%}")
+    lines.append('{%- else -%}' + web_svg("other", view=fit_view("other")) + "{%- endif -%}")
     lines.append("{%- endmacro %}")
     lines.append("{% macro scene_art(name) -%}")
     first = True

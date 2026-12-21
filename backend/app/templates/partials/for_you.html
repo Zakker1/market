@@ -23,10 +23,7 @@
     <h3 class="foryou__sub">{{ _("Может понравиться") }}</h3>
     <div class="feed">
       {% for f in for_you.items %}
-      <div class="foryou__item">
-        {{ fresh_card(f.listing, False, loop.index0) }}
-        <span class="foryou__why">{{ f.why }}</span>
-      </div>
+      {{ fresh_card(f.listing, False, loop.index0, f.why) }}
       {% endfor %}
     </div>
     {% endif %}
