@@ -40,7 +40,7 @@ from .modules import (
     tasks,
     trust,
 )
-from .web import routes as web
+from .web import routes, ui
 
 
 @asynccontextmanager
@@ -110,7 +110,7 @@ app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), na
 if settings.media_backend == "local":
     Path(settings.media_dir).mkdir(parents=True, exist_ok=True)
     app.mount("/media", StaticFiles(directory=settings.media_dir), name="media")
-app.include_router(web.router)
+app.include_router(routes.router)
 
 
 SECURITY_HEADERS = {
@@ -251,6 +251,6 @@ def metrics(authorization: str = Header(default="")):
 async def not_found(request: Request, exc):
     if request.url.path.startswith(settings.api_prefix):
         return JSONResponse({"detail": getattr(exc, "detail", "Not found")}, status_code=404)
-    response = web.render(request, "404.html")
+    response = ui.render(request, "404.html")
     response.status_code = 404
     return response

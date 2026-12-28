@@ -1142,7 +1142,7 @@ def test_monitoring_and_feedback():
 
 
 def test_home_3d_background_switch(monkeypatch):
-    from app.web.routes import templates
+    from app.web.ui import templates
 
     page = client.get("/").text
     assert "data-hero3d" in page  # app.js fetches the scene only after load and only on a capable device

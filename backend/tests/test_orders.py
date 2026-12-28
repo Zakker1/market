@@ -240,7 +240,7 @@ def test_seo_empty_pages_not_indexed_and_share_cards():
     assert 'property="og:image"' in home and 'name="twitter:card"' in home
     missing = client.get("/no-such-page")
     assert missing.status_code == 404 and 'rel="canonical"' not in missing.text and "noindex" in missing.text
-    from app.web.routes import ads_word
+    from app.web.seo import ads_word
     assert [ads_word(n, "ru") for n in (1, 3, 5, 11, 21, 112)] == [
         "объявление", "объявления", "объявлений", "объявлений", "объявление", "объявлений"]
 

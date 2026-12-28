@@ -1,4 +1,47 @@
 {
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(/backend/secrets/**)",
+      "Read(**/key.properties)",
+      "Read(**/*.jks)",
+      "Read(**/*.keystore)",
+      "Bash(git push --force)",
+      "Bash(git push --force *)",
+      "Bash(git push * --force)",
+      "Bash(git push * --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push * -f)",
+      "PowerShell(git push --force)",
+      "PowerShell(git push --force *)",
+      "PowerShell(git push * --force)",
+      "PowerShell(git push * --force *)",
+      "PowerShell(git push -f *)",
+      "PowerShell(git push * -f)"
+    ],
+    "ask": [
+      "Bash(git reset --hard*)",
+      "Bash(git clean *)",
+      "Bash(git checkout -- *)",
+      "Bash(git restore *)",
+      "Bash(git branch -D *)",
+      "Bash(git stash clear*)",
+      "Bash(docker compose down * -v*)",
+      "Bash(docker compose down -v*)",
+      "Bash(docker volume rm *)",
+      "Bash(docker volume prune*)",
+      "PowerShell(git reset --hard*)",
+      "PowerShell(git clean *)",
+      "PowerShell(git checkout -- *)",
+      "PowerShell(git restore *)",
+      "PowerShell(git branch -D *)",
+      "PowerShell(git stash clear*)",
+      "PowerShell(docker compose down * -v*)",
+      "PowerShell(docker compose down -v*)",
+      "PowerShell(docker volume rm *)",
+      "PowerShell(docker volume prune*)"
+    ]
+  },
   "enabledPlugins": {
     "frontend-design@claude-plugins-official": true,
     "ui-ux-pro-max@ui-ux-pro-max-skill": true,

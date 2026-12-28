@@ -16,6 +16,12 @@
 - Не трать токены на промежуточные перепроверки. Полную проверку (уязвимости, баги, ошибки) делай
   один раз в конце сессии работы и записывай результат в журнал.
 
+## Код и скилы (ADR-0020)
+- Страницы сайта: `backend/app/web/pages/`, один файл на раздел; общее для них в `web/ui.py`, SEO в `web/seo.py`.
+  Новую страницу клади в файл её раздела, в `web/routes.py` только список разделов.
+- Трудная ошибка: скил `diagnosing-bugs` (после поиска в графе знаний). Новый модуль или деление старого: `codebase-design`.
+- Секреты (`.env`, `backend/secrets`, ключи подписи) не читать, `git push --force` не делать: закрыто в `.claude/settings.json`.
+
 ## Стек
 - backend/: Python 3.12, FastAPI. Запуск: `backend\.venv\Scripts\uvicorn app.main:app --port 8010 --reload --reload-dir app`.
   Тесты: `backend\.venv\Scripts\python -m pytest -q`.
