@@ -247,7 +247,7 @@ const steps=[
  ()=>{if(!R.shadowMap.enabled||shadowEvery>2)return false;shadowEvery=4},
  ()=>{if(dprCap<=.75)return false;dprCap=.75;resize()},
  // the still frame is only for a device that cannot keep up from the start, never as a reaction to later hiccups
- ()=>{if(performance.now()-born>20000)return false;frozen=true;hero.classList.add("hero--still")},
+ ()=>{if(performance.now()-born>20000)return false;frozen=true;hero.classList.add("hero--still");dispatchEvent(new Event("sauda:hero3d-slow"))},
 ];
 /* Frames right after a pause (scrolling, hidden tab) are not counted: the browser is busy with the scroll then,
    not with the scene, and counting them used to step quality down to the still frame after a few scrolls.

@@ -1147,6 +1147,8 @@ def test_home_3d_background_switch(monkeypatch):
     page = client.get("/").text
     assert "data-hero3d" in page  # app.js fetches the scene only after load and only on a capable device
     assert "/static/js/hero3d.js" in client.get("/static/js/app.js").text
+    assert "/static/video/hero-loop." in client.get("/static/js/app.js").text  # the recorded scene for old computers
+    assert client.get("/static/video/hero-loop.mp4").headers["content-type"] == "video/mp4"
     three = client.get("/static/vendor/three/three.module.min.js", headers={"Accept-Encoding": "gzip"})
     assert three.headers["content-encoding"] == "gzip"
     assert "immutable" in three.headers["cache-control"]

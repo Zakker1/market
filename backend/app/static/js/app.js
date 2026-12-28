@@ -21,11 +21,105 @@
   const hero3d = $("[data-hero3d]");
   /* phones and narrow tablets keep the drawn background: there the scene is a faint ribbon that costs ~170 KB
      and over a second of a busy main thread */
-  if (hero3d && !slowNet && !weak && window.WebGLRenderingContext && matchMedia("(min-width: 820px)").matches) {
-    const go = () => import("/static/js/hero3d.js?v=19").catch(() => {});
+  if (hero3d && !slowNet && window.WebGLRenderingContext && matchMedia("(min-width: 820px)").matches) {
+    const go = () => {
+      if (!weak && !softwareGL()) { import("/static/js/hero3d.js?v=20").catch(() => {}); return; }
+      document.documentElement.classList.add("is-lite");
+      startCalm();
+      heroLoop();
+    };
     const idle = () => ("requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 600));
     if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true });
+    /* the live scene gives up on a device that cannot keep up: the recorded one takes its place */
+    addEventListener("sauda:hero3d-slow", heroLoop, { once: true });
   }
+
+  /* No graphics card (or a blocked driver): the browser would draw the 3D scene on the processor */
+  function softwareGL() {
+    const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+    if (!gl) return true;
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+  }
+
+  /* The same 3D scene as a recorded 20 s loop (tools/render_hero_loop.py): playing it costs a fraction of drawing it */
+  function heroLoop() {
+    if (hero3d.querySelector("video")) return;
+    const v = document.createElement("video");
+    Object.assign(v, { muted: true, loop: true, playsInline: true, preload: "auto", disablePictureInPicture: true });
+    v.className = "hero__gl";
+    v.tabIndex = -1;
+    for (const [ext, type] of [["mp4", 'video/mp4; codecs="avc1.4D401F"'], ["webm", 'video/webm; codecs="vp8"']]) {
+      v.append(Object.assign(document.createElement("source"), { src: `/static/video/hero-loop.${ext}?v=1`, type }));
+    }
+    if (reduced) v.defaultPlaybackRate = v.playbackRate = 0.35;
+    let visible = true, scrolling = false, still = 0;
+    const run = () => { if (visible && !scrolling && !document.hidden) v.play().catch(() => {}); else v.pause(); };
+    v.addEventListener("playing", () => {
+      hero3d.querySelector("canvas.hero__gl")?.remove();
+      hero3d.classList.add("hero--3d", "hero--loop");
+    }, { once: true });
+    $(".hero__bg", hero3d).append(v);
+    new IntersectionObserver(([e]) => { visible = e.intersectionRatio > .3; run(); }, { threshold: [0, .3, .6] }).observe(hero3d);
+    document.addEventListener("visibilitychange", run);
+    addEventListener("scroll", () => {
+      if (!scrolling) { scrolling = true; run(); }
+      clearTimeout(still);
+      still = setTimeout(() => { scrolling = false; run(); }, 160);
+    }, { passive: true });
+  }
+
+  /* Calm mode for weak devices: every looping animation keeps moving, but all of them are redrawn together, 20 times
+     a second (fewer if the device is still late) instead of each one on every frame of the screen. Without a graphics
+     card the redraw is what loads the processor. Pictures that only move under the mouse are left to CSS. */
+  const calmDraw = []; // canvas animations that join the same rhythm
+  let calm = false;
+  function startCalm() {
+    if (calm || reduced || !document.getAnimations) return;
+    calm = true;
+    const STEPS = [50, 80, 120];
+    let level = 0, own = new Map(), last = performance.now(), found = -1e9, late = [];
+    const collect = () => {
+      const next = new Map();
+      for (const a of document.getAnimations()) {
+        const el = a.effect?.target;
+        if (!el || !a.animationName || a.effect.getTiming().iterations !== Infinity) continue;
+        if (own.has(a)) { next.set(a, own.get(a)); continue; }
+        if (a.playState !== "running" || el.closest(".thumb__art")) continue;
+        a.pause();
+        next.set(a, { el, t: a.currentTime });
+      }
+      own = next;
+    };
+    const tick = (now) => {
+      const gap = now - last;
+      last = now;
+      if (now - found > 1000) { found = now; collect(); }
+      const dt = Math.min(gap, 200), v = $("video.hero__gl"), video = !!v && !v.paused && !!v.requestVideoFrameCallback && level === 0;
+      const scrolling = !!$(".hero.is-scrolling");
+      // first read everything, then write: reading after a write makes the browser recount styles every time
+      const due = [...own].filter(([a, o]) => a.playState === "paused" && !o.el.closest(scrolling ? ".is-off, .hero" : ".is-off"));
+      for (const [a, o] of due) a.currentTime = o.t += dt;
+      calmDraw.forEach((draw) => draw(now, dt));
+      late.push(gap);
+      if (late.length === 30) {
+        const med = late.sort((a, b) => a - b)[15];
+        late = [];
+        if (med > (video ? 67 : STEPS[level]) * 1.4 && level < STEPS.length - 1) level++;
+      }
+      /* while the recorded scene plays, everything moves on its frames, so the screen is put together once, not twice */
+      let fired = false;
+      const once = () => { if (!fired) { fired = true; tick(performance.now()); } };
+      if (video) {
+        v.requestVideoFrameCallback(once);
+        setTimeout(() => requestAnimationFrame(once), 150);
+      } else setTimeout(() => requestAnimationFrame(once), Math.max(0, STEPS[level] - 12 - (performance.now() - now)));
+    };
+    requestAnimationFrame(tick);
+  }
+  if (document.documentElement.classList.contains("is-lite")) startCalm();
 
   /* Listing on a phone: the floating action bar steps aside while the page's own «Написать продавцу» is in
      clear view, or «Купить» is in clear view, so the same button is not shown twice on one screen */
@@ -472,26 +566,28 @@
     addEventListener("resize", size);
     /* draws at most 30 times a second, only while on screen, and stops once the 3D scene takes over */
     let visible = true, raf = 0, lastT = 0;
+    const paint = (t, dt) => {
+      ctx.clearRect(0, 0, w, h);
+      for (const s of stars) {
+        s.y -= s.v * dt / 16.7; if (s.y < -2) { s.y = h + 2; s.x = Math.random() * w; }
+        ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t / 900 + s.p);
+        ctx.fillStyle = "#cdefff";
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill();
+      }
+    };
+    calmDraw.push((t, dt) => { if (visible && !cv.closest(".hero--3d, .is-scrolling")) paint(t, dt); });
     const run = () => {
       cancelAnimationFrame(raf);
-      if (visible && !document.hidden && !cv.closest(".hero--3d")) raf = requestAnimationFrame(draw);
+      if (!calm && visible && !document.hidden && !cv.closest(".hero--3d")) raf = requestAnimationFrame(draw);
     };
     new IntersectionObserver(([e]) => { visible = e.isIntersecting; run(); }).observe(cv);
     document.addEventListener("visibilitychange", run);
     const draw = (t) => {
       raf = requestAnimationFrame(draw);
-      if (cv.closest(".hero--3d")) { cancelAnimationFrame(raf); return; }
+      if (calm || cv.closest(".hero--3d")) { cancelAnimationFrame(raf); return; }
       if (t - lastT < 32) return;
+      paint(t, Math.min(t - lastT, 100));
       lastT = t;
-      {
-        ctx.clearRect(0, 0, w, h);
-        for (const s of stars) {
-          s.y -= s.v * 2; if (s.y < -2) { s.y = h + 2; s.x = Math.random() * w; }
-          ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t / 900 + s.p);
-          ctx.fillStyle = "#cdefff";
-          ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill();
-        }
-      }
     };
     run();
   }

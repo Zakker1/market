@@ -184,7 +184,8 @@ def copy_static(site: Path) -> None:
     data = "url(\"data:image/svg+xml," + urllib.parse.quote(svg, safe=" =:/'") + "\")"
     replace(s / "css" / "app.css", [("url(/static/img/ornament.svg)", data)])
     replace(s / "fonts" / "fonts.css", [("url(/static/fonts/", "url(")])
-    replace(s / "js" / "app.js", [('import("/static/js/hero3d.js?v=19")', 'import("./hero3d.js?v=19")'),
+    replace(s / "js" / "app.js", [('import("/static/js/hero3d.js?v=20")', 'import("./hero3d.js?v=20")'),
+                                  ("`/static/video/hero-loop.${ext}?v=1`", "`static/video/hero-loop.${ext}`"),
                                   ('"/compare?ids="', '"compare.html?ids="'),
                                   ('location.href = "/";', 'location.href = "index.html";'),
                                   ('navigator.serviceWorker.register("/sw.js")', "Promise.reject()")])

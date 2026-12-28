@@ -1012,8 +1012,11 @@ main { animation: page-in .3s ease-out; outline: none; }
 .is-lite *, .is-lite *::before, .is-lite *::after { backdrop-filter: none !important; }
 .is-lite .top { background: rgba(255, 255, 255, .97); }
 .is-lite .tabbar { background: var(--card); }
-.is-lite .blob { animation: none; will-change: auto; }
-.is-lite .hero__grid { animation: none; }
+/* the recorded scene already holds the glows; its left and right edges carry the goods, so they are never cut off */
+.hero--loop .blob { display: none; }
+video.hero__gl { object-fit: fill; }
+.hero--loop video.hero__gl { opacity: 1; }
+@media (min-width: 1200px) { video.hero__gl { object-fit: cover; } }
 .is-lite .hsearch { background: rgba(16, 30, 66, .72); }
 .is-lite .stage { background: linear-gradient(160deg, rgba(28, 46, 92, .82), rgba(14, 26, 58, .78)); }
 /* phones: same gradient blobs, no filter */
