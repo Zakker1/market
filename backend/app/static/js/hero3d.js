@@ -39,8 +39,12 @@ R.setClearColor(0, 0); R.outputColorSpace = T.SRGBColorSpace; R.toneMapping = T.
 R.toneMappingExposure = Object.keys(GLB).length ? 1.2 : 1.05;
 R.shadowMap.enabled = !lite; R.shadowMap.type = T.VSMShadowMap;
 R.shadowMap.autoUpdate = false; // the shadow pass is redrawn on a schedule the quality governor sets (see loop)
+/* The goods drift slowly, so 30 frames a second look almost the same as 60 and cost half; the full rate comes back
+   while the pointer moves over the hero, because the camera follows it. Above 1.25 pixels per CSS pixel the scene
+   gets much heavier and barely sharper. */
+const CALM_FPS = 30, LIVELY_MS = 1500;
 /* quality the governor can lower step by step on a slow GPU: pixel ratio, shadow refresh, frame rate */
-let dprCap = Math.min(devicePixelRatio || 1, lite ? 1 : 1.75), fpsCap = lite ? 30 : 60, shadowEvery = 1;
+let dprCap = Math.min(devicePixelRatio || 1, lite ? 1 : 1.25), fpsCap = lite ? 30 : 60, shadowEvery = 2;
 const S = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .1, 100); cam.position.set(0, 0, 14);
 
 /* environment for soft reflections */
@@ -219,13 +223,14 @@ function ribbons(t){const ph=TAU*t/LOOP;
 
 for(const r of RIB){r.mat.emissiveIntensity=.42;r.mat.opacity=.62}
 
-let px=0,py=0,tx=0,ty=0;
-if(!reduce)hero.addEventListener("pointermove",e=>{const b=hero.getBoundingClientRect();tx=(e.clientX-b.left)/b.width-.5;ty=(e.clientY-b.top)/b.height-.5});
+let px=0,py=0,tx=0,ty=0,lively=-1e9;
+if(!reduce)hero.addEventListener("pointermove",e=>{lively=performance.now();const b=hero.getBoundingClientRect();tx=(e.clientX-b.left)/b.width-.5;ty=(e.clientY-b.top)/b.height-.5});
 function resize(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;R.setPixelRatio(dprCap);R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();portrait=cam.aspect<1;
  const [hw,hh]=halfAt(0);const band=portrait?hh*.4:hw*.4;base=.72*Math.min(1.05,Math.max(.35,band*.42))*(w<1280&&!portrait?.62+.38*Math.max(0,(w-820)/460):1);if(portrait)base=Math.min(base,hw*.13,hh*.07)}
 new ResizeObserver(resize).observe(host);resize();
 let sy=scrollY; // eased scroll position: the camera glides back after a pause instead of jumping
-function frame(t){const ph=TAU*t/LOOP;px+=(tx-px)*.04;py+=(ty-py)*.04;sy+=(scrollY-sy)*.08;
+/* dt keeps the easing equally fast at any frame rate */
+function frame(t,dt=1/60){const ph=TAU*t/LOOP,ease=k=>1-Math.pow(1-k,dt*60);px+=(tx-px)*ease(.04);py+=(ty-py)*ease(.04);sy+=(scrollY-sy)*ease(.08);
  cam.position.set(.3*Math.sin(ph)+px*1.2,.18*Math.sin(2*ph)-py*.8+sy*.003,14);cam.lookAt(0,sy*.0015,0);
  SL.forEach(s=>place(s,t));ribbons(t);drift(t);
  if(R.shadowMap.enabled&&drawn%shadowEvery===0)R.shadowMap.needsUpdate=true;drawn++;R.render(S,cam)}
@@ -238,8 +243,8 @@ let visible=true,clock=5,last=performance.now(),raf=0,frozen=false,samples=[];
    step the quality down. At the last step the scene stops on a still frame, which still looks the same. */
 const steps=[
  ()=>{if(fpsCap<=30)return false;fpsCap=30},
- ()=>{if(dprCap<=1.25)return false;dprCap=Math.max(1,dprCap-.5);resize()},
- ()=>{if(!R.shadowMap.enabled||shadowEvery>1)return false;shadowEvery=4},
+ ()=>{if(dprCap<=1)return false;dprCap=1;resize()},
+ ()=>{if(!R.shadowMap.enabled||shadowEvery>2)return false;shadowEvery=4},
  ()=>{if(dprCap<=.75)return false;dprCap=.75;resize()},
  // the still frame is only for a device that cannot keep up from the start, never as a reaction to later hiccups
  ()=>{if(performance.now()-born>20000)return false;frozen=true;hero.classList.add("hero--still")},
@@ -248,14 +253,17 @@ const steps=[
    not with the scene, and counting them used to step quality down to the still frame after a few scrolls.
    The median ignores single hiccups; quality steps down only after two slow windows in a row. */
 let settle=0,slow=0;const born=performance.now();
-function govern(ms){if(settle>0){settle--;return}samples.push(ms);if(samples.length<45)return;
+function govern(ms,fps){if(settle>0){settle--;return}samples.push(ms);if(samples.length<45)return;
  const med=samples.sort((a,b)=>a-b)[samples.length>>1];samples=[];
- if(med<=1000/fpsCap*1.3){slow=0;return}
+ if(med<=1000/fps*1.3){slow=0;return}
  if(++slow<2)return;slow=0;
  for(const s of steps){if(s()!==false)return}}
+let rate=0;
 const loop=now=>{raf=requestAnimationFrame(loop);const gap=now-last;
- if(gap<1000/fpsCap-2)return; // frame-rate cap
- last=now;const dt=Math.min(.1,gap/1000);clock=(clock+dt*(reduce?.35:1))%LOOP;frame(clock);govern(gap);
+ const fps=now-lively<LIVELY_MS?fpsCap:Math.min(CALM_FPS,fpsCap);
+ if(gap<1000/fps-(fps>30?2:7))return; // frame-rate cap; the wider margin keeps 75 and 144 Hz screens at 30 or more
+ if(fps!==rate){rate=fps;samples=[];slow=0;settle=Math.max(settle,3)} // never judge one rate by frames of the other
+ last=now;const dt=Math.min(.1,gap/1000);clock=(clock+dt*(reduce?.35:1))%LOOP;frame(clock,dt);govern(gap,fps);
  if(frozen)cancelAnimationFrame(raf)};
 /* The scene sleeps while the page is being scrolled and once most of the hero has left the screen:
    scrolling then gets the whole frame budget, and the scene resumes a moment after the scroll stops. */

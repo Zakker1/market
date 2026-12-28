@@ -22,7 +22,7 @@
   /* phones and narrow tablets keep the drawn background: there the scene is a faint ribbon that costs ~170 KB
      and over a second of a busy main thread */
   if (hero3d && !slowNet && !weak && window.WebGLRenderingContext && matchMedia("(min-width: 820px)").matches) {
-    const go = () => import("/static/js/hero3d.js?v=18").catch(() => {});
+    const go = () => import("/static/js/hero3d.js?v=19").catch(() => {});
     const idle = () => ("requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 600));
     if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true });
   }
@@ -317,6 +317,10 @@
     const off = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("is-off", !e.isIntersecting)),
       { rootMargin: "120px 0px" });
     loops.forEach((el) => off.observe(el));
+    /* A section can be taller than the screen: its category pictures also pause one by one */
+    const offArt = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("is-off", !e.isIntersecting)),
+      { rootMargin: "40px 0px" });
+    $$("svg.ca").forEach((el) => { if (!el.closest(".thumb__art")) offArt.observe(el); });
     let idleT = 0;
     const root = $(".hero") || document.documentElement; // a class on the hero restyles only the hero
     addEventListener("scroll", () => {
