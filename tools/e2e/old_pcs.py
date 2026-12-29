@@ -2,7 +2,7 @@
 and signs in. Shows how loaded the computer is, how long the page froze and whether every animation still moves.
 
 The whole browser gets a share of the processor and a memory limit (Linux control groups v1, needs root). There is no
-graphics card here: visitors marked gpu=True report one to the page, the 3D scene itself is then not drawn, and page
+graphics card here: visitors marked gpu=True report one to the page and get the full-size film, and page
 layers are still put together by the processor, so their load is higher than on a real computer.
 
     python tools/e2e/old_pcs.py http://127.0.0.1:8010 [numbers of visitors, for example 1,2,3]
@@ -100,11 +100,6 @@ def visit(p, n: int, user) -> dict:
             page = ctx.new_page()
             page.set_default_timeout(45000)
             page.add_init_script(f"({MOCK})({json.dumps([cores, mem, gpu])})")
-            if gpu:  # the graphics card's part of the work does not exist here
-                def no_draw(route):
-                    r = route.fetch()
-                    route.fulfill(response=r, body=r.text().replace("R.render(S,cam)}", "}"))
-                page.route("**/hero3d.js*", no_draw)
 
             def used() -> float:
                 return int((dirs[2] / "cpuacct.usage").read_text()) / 1e9

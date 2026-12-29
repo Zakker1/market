@@ -1141,20 +1141,23 @@ def test_monitoring_and_feedback():
     assert r.status_code == 200 and "Спасибо" in r.text
 
 
-def test_home_3d_background_switch(monkeypatch):
+def test_home_film_switch(monkeypatch):
     from app.web.ui import templates
 
     page = client.get("/").text
-    assert "data-hero3d" in page  # app.js fetches the scene only after load and only on a capable device
-    assert "/static/js/hero3d.js" in client.get("/static/js/app.js").text
-    assert "/static/video/hero-loop." in client.get("/static/js/app.js").text  # the recorded scene for old computers
-    assert client.get("/static/video/hero-loop.mp4").headers["content-type"] == "video/mp4"
+    assert "data-hero-film" in page  # app.js fetches the film only after load
+    js = client.get("/static/js/app.js").text
+    for name in ("hero-film.mp4", "hero-loop.mp4", "hero-loop.webm"):  # full size, old computers, no H.264
+        assert name in js
+        r = client.get(f"/static/video/{name}", headers={"Range": "bytes=0-99"})
+        assert r.status_code == 206  # Safari plays only files served in parts
+        assert r.headers["content-type"] == f"video/{name[-4:].strip('.')}"
     three = client.get("/static/vendor/three/three.module.min.js", headers={"Accept-Encoding": "gzip"})
     assert three.headers["content-encoding"] == "gzip"
     assert "immutable" in three.headers["cache-control"]
     assert client.get("/static/css/app.css").headers["cache-control"] == "public, max-age=3600"
     monkeypatch.setitem(templates.env.globals, "hero_3d", False)
-    assert "data-hero3d" not in client.get("/").text
+    assert "data-hero-film" not in client.get("/").text
 
 
 def test_installable_web_app():
