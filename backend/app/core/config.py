@@ -75,7 +75,7 @@ class Settings(BaseSettings):
     # Search Console / Yandex Webmaster ownership checks: the content value of their <meta> tag
     google_site_verification: str = ""
     yandex_verification: str = ""
-    hero_3d: bool = True  # live 3D background on the home hero; false keeps the plain CSS background
+    hero_3d: bool = True  # film (3D scene) behind the home hero; false keeps the plain CSS background
     vapid_private_key: str = ""  # Web Push key (PEM); made automatically in development
     vapid_subject: str = "mailto:support@sauda.kz"
     identity_required: bool = False  # ID-001: require a confirmed identity to publish (rules not approved yet)

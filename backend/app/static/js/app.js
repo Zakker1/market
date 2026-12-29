@@ -16,25 +16,21 @@
   const weak = cores <= 2 || mem <= 2;
   if (slowNet || weak || cores <= 4 || mem <= 4) document.documentElement.classList.add("is-lite");
 
-  /* Live 3D background of the home hero: fetched only after the page has loaded and the browser is idle,
-     never on a slow or metered connection or a very weak device (the CSS background stays there) */
-  const hero3d = $("[data-hero3d]");
-  /* phones and narrow tablets keep the drawn background: there the scene is a faint ribbon that costs ~170 KB
-     and over a second of a busy main thread */
-  if (hero3d && !slowNet && window.WebGLRenderingContext && matchMedia("(min-width: 820px)").matches) {
+  /* Film behind the home hero (tools/hero_film.py): fetched only after the page has loaded and the browser is idle,
+     never on a slow or metered connection; phones and narrow tablets keep the drawn background, there the copy fills
+     the whole width. Weak computers get the small film at 15 frames a second and the calm mode. */
+  const filmHero = $("[data-hero-film]");
+  if (filmHero && !slowNet && matchMedia("(min-width: 820px)").matches) {
     const go = () => {
-      if (!weak && !softwareGL()) { import("/static/js/hero3d.js?v=20").catch(() => {}); return; }
-      document.documentElement.classList.add("is-lite");
-      startCalm();
-      heroLoop();
+      const small = weak || softwareGL();
+      if (small) { document.documentElement.classList.add("is-lite"); startCalm(); }
+      heroFilm(small);
     };
     const idle = () => ("requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 600));
     if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true });
-    /* the live scene gives up on a device that cannot keep up: the recorded one takes its place */
-    addEventListener("sauda:hero3d-slow", heroLoop, { once: true });
   }
 
-  /* No graphics card (or a blocked driver): the browser would draw the 3D scene on the processor */
+  /* No graphics card (or a blocked driver): the processor decodes the film and redraws the page */
   function softwareGL() {
     const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
     if (!gl) return true;
@@ -44,27 +40,24 @@
     return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
   }
 
-  /* The same 3D scene as a recorded 20 s loop (tools/render_hero_loop.py): playing it costs a fraction of drawing it */
-  function heroLoop() {
-    if (hero3d.querySelector("video")) return;
+  function heroFilm(small) {
     const v = document.createElement("video");
     Object.assign(v, { muted: true, loop: true, playsInline: true, preload: "auto", disablePictureInPicture: true });
     v.className = "hero__gl";
     v.tabIndex = -1;
-    for (const [ext, type] of [["mp4", 'video/mp4; codecs="avc1.4D401F"'], ["webm", 'video/webm; codecs="vp8"']]) {
-      v.append(Object.assign(document.createElement("source"), { src: `/static/video/hero-loop.${ext}?v=1`, type }));
+    const files = [["hero-loop.webm", 'video/webm; codecs="vp8"']]; // for browsers without H.264
+    files.unshift(small ? ["hero-loop.mp4", 'video/mp4; codecs="avc1.4D401F"'] : ["hero-film.mp4", 'video/mp4; codecs="avc1.640028"']);
+    for (const [name, type] of files) {
+      v.append(Object.assign(document.createElement("source"), { src: `/static/video/${name}?v=2`, type }));
     }
     if (reduced) v.defaultPlaybackRate = v.playbackRate = 0.35;
     let visible = true, scrolling = false, still = 0;
     const run = () => { if (visible && !scrolling && !document.hidden) v.play().catch(() => {}); else v.pause(); };
-    v.addEventListener("playing", () => {
-      hero3d.querySelector("canvas.hero__gl")?.remove();
-      hero3d.classList.add("hero--3d", "hero--loop");
-    }, { once: true });
-    $(".hero__bg", hero3d).append(v);
-    new IntersectionObserver(([e]) => { visible = e.intersectionRatio > .3; run(); }, { threshold: [0, .3, .6] }).observe(hero3d);
+    v.addEventListener("playing", () => filmHero.classList.add("hero--3d", "hero--loop"), { once: true });
+    $(".hero__bg", filmHero).append(v);
+    new IntersectionObserver(([e]) => { visible = e.intersectionRatio > .3; run(); }, { threshold: [0, .3, .6] }).observe(filmHero);
     document.addEventListener("visibilitychange", run);
-    addEventListener("scroll", () => {
+    if (small) addEventListener("scroll", () => { // a weak computer gives the whole frame to scrolling
       if (!scrolling) { scrolling = true; run(); }
       clearTimeout(still);
       still = setTimeout(() => { scrolling = false; run(); }, 160);

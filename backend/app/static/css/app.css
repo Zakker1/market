@@ -1013,10 +1013,21 @@ main { animation: page-in .3s ease-out; outline: none; }
 .is-lite .top { background: rgba(255, 255, 255, .97); }
 .is-lite .tabbar { background: var(--card); }
 /* the recorded scene already holds the glows; its left and right edges carry the goods, so they are never cut off */
-.hero--loop .blob { display: none; }
+.hero--loop .blob { opacity: 0; visibility: hidden; transition: opacity 1.2s var(--ease), visibility 1.2s; }
 video.hero__gl { object-fit: fill; }
 .hero--loop video.hero__gl { opacity: 1; }
 @media (min-width: 1200px) { video.hero__gl { object-fit: cover; } }
+/* the ray-traced film is brighter at the edges than the old loop: a shade under the header and the copy keeps small text readable */
+.hero--loop .hero__bg::after { background: linear-gradient(rgba(11, 21, 48, .6), transparent 100px),
+  linear-gradient(90deg, transparent 2.5%, rgba(11, 21, 48, .68) 7%, rgba(11, 21, 48, .5) 40%, transparent 60%); }
+/* tablets: the copy starts almost at the edge */
+@media (max-width: 1199px) { .hero--loop .hero__bg::after { background: linear-gradient(rgba(11, 21, 48, .6), transparent 100px),
+  linear-gradient(90deg, rgba(11, 21, 48, .6), rgba(11, 21, 48, .5) 45%, transparent 60%); } }
+/* upright tablets: the hero is taller than wide, the film covers its upper part instead of being stretched to the bottom */
+@media (max-width: 1199px) and (orientation: portrait) {
+  video.hero__gl { height: min(100%, 68vw); mask-image: linear-gradient(#000 70%, transparent); }
+}
+@media (min-width: 2100px) { .hero--loop .hero__bg::after { background: linear-gradient(rgba(11, 21, 48, .6), transparent 100px); } }
 .is-lite .hsearch { background: rgba(16, 30, 66, .72); }
 .is-lite .stage { background: linear-gradient(160deg, rgba(28, 46, 92, .82), rgba(14, 26, 58, .78)); }
 /* phones: same gradient blobs, no filter */

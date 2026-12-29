@@ -46,6 +46,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetch(req).catch(() => caches.match("/offline")));
     return;
   }
+  if (url.pathname.startsWith("/static/video/")) return; // asked for in parts (206), which this cache cannot hold
   if (url.pathname.startsWith("/static/")) {
     event.respondWith(caches.open(VERSION).then(async (cache) => {
       const hit = await cache.match(req);
