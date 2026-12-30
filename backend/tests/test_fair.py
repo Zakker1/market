@@ -247,7 +247,7 @@ def test_multi_listing_positions_have_their_own_status():
     page = client.get(f"/listing/{x['id']}").text
     assert "0 из 3" in page and "Зарезервировано" in page
 
-    from app.web.routes import parse_positions
+    from app.web.pages.post import parse_positions
     assert parse_positions("Кресло — 25 000 ₸\n- Стол\n") == [{"title": "Кресло", "price": 25000}, {"title": "Стол", "price": None}]
 
 

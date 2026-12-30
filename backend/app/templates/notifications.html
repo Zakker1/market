@@ -23,7 +23,7 @@
       {% if request.query_params.get("done") %}<div class="toast toast--in">{{ icon("check") }} {{ _("Настройки сохранены") }}</div>{% endif %}
       {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
       <table class="notif__table">
-        <thead><tr><th></th>{% for c, name in channels.items() %}<th>{{ name|t }}</th>{% endfor %}</tr></thead>
+        <thead><tr><th>{{ _("Событие") }}</th>{% for c, name in channels.items() %}<th>{{ name|t }}</th>{% endfor %}</tr></thead>
         <tbody>
         {% for k, name in kinds.items() %}
           <tr><td>{{ name|t }}</td>{% for c in channels %}<td><label class="notif__cell"><input type="checkbox" name="{{ k }}.{{ c }}" aria-label="{{ name|t }}: {{ channels[c]|t }}" {% if prefs[k][c] %}checked{% endif %}><span aria-hidden="true">{{ channels[c]|t }}</span></label></td>{% endfor %}</tr>

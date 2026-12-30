@@ -87,9 +87,9 @@ def test_save_search_from_catalog():
 
 
 def test_catalog_pages_and_fetch_part(monkeypatch):
-    from app.web import routes
+    from app.web.pages import catalog
 
-    monkeypatch.setattr(routes, "PAGE", 3)
+    monkeypatch.setattr(catalog, "PAGE", 3)
     page = client.get("/catalog").text
     assert page.count('class="card reveal"') == 3 and "data-more" in page
     part = client.get("/catalog", params={"page": 2}, headers={"x-requested-with": "fetch"}).text

@@ -168,11 +168,11 @@ def test_export_and_erase_my_account():
 
 
 def test_redirect_target_with_control_characters_stays_on_site():
-    from app.web.routes import _safe
+    from app.web.ui import safe_path
 
     for bad in ("//evil.kz", "/\\evil.kz", "/\t/evil.kz", "/\n/evil.kz", "/\r//evil.kz", "https://evil.kz"):
-        assert _safe(bad) == "/profile", bad
-    assert _safe("/listing/1?x=2") == "/listing/1?x=2"
+        assert safe_path(bad) == "/profile", bad
+    assert safe_path("/listing/1?x=2") == "/listing/1?x=2"
 
 
 def test_rate_limiter_forgets_stale_keys():
@@ -334,3 +334,18 @@ def test_payment_after_cancel_is_refunded_and_old_checkout_dies():
     assert again["id"] == order["id"] and again["amount"] == 45000 and again["payment_id"] != old
     with SessionLocal() as s:
         assert s.get(PaymentRow, old).status == "failed" and s.get(PaymentRow, again["payment_id"]).amount == 45000
+
+
+def test_security_forms_return_to_the_security_page():
+    """The result of an action is shown where the person pressed the button, not in the admin panel."""
+    from fastapi.testclient import TestClient
+
+    with TestClient(app) as c:
+        phone = "+77015550199"
+        c.post("/login", data={"phone": phone})
+        c.post("/login", data={"phone": phone, "code": "1234", "accept": "on"})
+        bad_email = c.post("/security/email", data={"email": "не почта"}, follow_redirects=False)
+        ended = c.post("/security/sessions/end-others", follow_redirects=False)
+    assert bad_email.headers["location"].startswith("/security?err=")
+    assert bad_email.headers["location"].endswith("#email")
+    assert ended.headers["location"].startswith("/security?ok=")

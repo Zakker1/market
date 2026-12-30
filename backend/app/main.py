@@ -40,7 +40,7 @@ from .modules import (
     tasks,
     trust,
 )
-from .web import routes as web
+from .web import assets, routes, ui
 
 
 @asynccontextmanager
@@ -110,7 +110,7 @@ app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), na
 if settings.media_backend == "local":
     Path(settings.media_dir).mkdir(parents=True, exist_ok=True)
     app.mount("/media", StaticFiles(directory=settings.media_dir), name="media")
-app.include_router(web.router)
+app.include_router(routes.router)
 
 
 SECURITY_HEADERS = {
@@ -189,9 +189,11 @@ def speculation_rules():
 
 
 def _cache_policy(path: str, query: str) -> str:
-    """Browser cache for files. Versioned (?v=), fonts, vendor libraries and uploaded photos (unique names) never
-    change under the same address, so the browser keeps them a year; anything else is rechecked after an hour."""
-    if "v=" in query or path.startswith(("/static/fonts/", "/static/vendor/", "/media/")):
+    """Browser cache for files. Fonts, vendor libraries, uploaded photos (unique names) and files asked for with the
+    version of their current content (web/assets.py) never change under the same address, so the browser keeps them a
+    year; anything else, a number typed by hand included, is rechecked after an hour."""
+    current = path.startswith("/static/") and query == f"v={assets.version(path)}"
+    if current or path.startswith(("/static/fonts/", "/static/vendor/", "/media/")):
         return "public, max-age=31536000, immutable"
     return "public, max-age=3600"
 
@@ -251,6 +253,6 @@ def metrics(authorization: str = Header(default="")):
 async def not_found(request: Request, exc):
     if request.url.path.startswith(settings.api_prefix):
         return JSONResponse({"detail": getattr(exc, "detail", "Not found")}, status_code=404)
-    response = web.render(request, "404.html")
+    response = ui.render(request, "404.html")
     response.status_code = 404
     return response
