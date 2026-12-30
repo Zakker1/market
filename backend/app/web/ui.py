@@ -17,6 +17,7 @@ from ..core.config import settings
 from ..core.models import Account, Direction, MatchType
 from ..core.rbac import ROLE_NAMES, Perm, can
 from ..modules import listings as lst
+from .assets import AssetVersions
 
 templates = Jinja2Templates(directory=Path(__file__).resolve().parent.parent / "templates")
 
@@ -68,6 +69,7 @@ EVENT_NAMES = {
 }
 
 templates.env.add_extension("jinja2.ext.i18n")
+templates.env.add_extension(AssetVersions)
 templates.env.install_gettext_callables(i18n.gettext, i18n.ngettext, newstyle=True)
 templates.env.filters["t"] = i18n.gettext  # for labels that come from data: categories, statuses
 templates.env.filters["money"] = money

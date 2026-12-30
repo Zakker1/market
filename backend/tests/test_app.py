@@ -1245,3 +1245,29 @@ def test_home_blocks_drawn_as_scenes():
     assert 'class="feed"' in html and "fc--lead" not in html  # 18.12.2026: equal cards, no 2x2 lead
     assert html.count('class="perk2__art"') == 4
     assert "VIP" not in html.split('class="feed"')[1].split("</section>")[0]
+
+
+def test_changed_file_gets_a_new_address(tmp_path, monkeypatch):
+    """Nobody raises ?v= by hand: the address follows the content, in pages and in the service worker."""
+    import re
+
+    from app.web import assets
+
+    page = client.get("/").text
+    url = re.search(r'/static/css/app\.css\?v=\w+', page).group()
+    assert url in client.get("/sw.js").text
+    assert "immutable" in client.get(url).headers["cache-control"]
+    assert client.get("/static/css/app.css?v=1").headers["cache-control"] == "public, max-age=3600"
+
+    (tmp_path / "css").mkdir()
+    (tmp_path / "css" / "app.css").write_text("body{}")
+    (tmp_path / "sw.js").write_text("/*RELEASE*/")
+    monkeypatch.setattr(assets, "STATIC", tmp_path)
+    assert url not in client.get("/").text
+    assets.release.cache_clear()
+    before = client.get("/sw.js").text
+    (tmp_path / "css" / "app.css").write_text("body{color:red}")
+    assets.release.cache_clear()
+    assert client.get("/sw.js").text != before
+    monkeypatch.undo()
+    assets.release.cache_clear()

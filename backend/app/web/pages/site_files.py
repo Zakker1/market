@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTex
 from ...core import i18n, repo
 from ...core.config import settings
 from ...modules.search import search_listings
+from .. import assets
 from ..ui import render
 
 router = APIRouter(include_in_schema=False)
@@ -104,15 +105,7 @@ def manifest(request: Request):
 @router.get("/sw.js")
 def service_worker():
     """Served from the root so it controls the whole site; never cached by the browser itself."""
-    import json
-    import re
-    from pathlib import Path
-
-    app_dir = Path(__file__).parents[2]
-    base = (app_dir / "templates" / "base.html").read_text(encoding="utf-8")
-    assets = sorted(set(re.findall(r'/static/(?:css|js)/[\w.-]+\?v=\w+', base)))
-    body = (app_dir / "static" / "sw.js").read_text(encoding="utf-8").replace("/*ASSETS*/", json.dumps(assets)[1:-1])
-    return Response(body, media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    return Response(assets.service_worker(), media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/offline", response_class=HTMLResponse)

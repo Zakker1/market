@@ -1875,6 +1875,7 @@ fieldset.field { min-width: 0; }
 .mapnote .ic { width: 16px; height: 16px; }
 .mapwrap { display: grid; grid-template-columns: 1fr 260px; gap: 16px; padding-bottom: 24px; }
 .map { height: min(70vh, 640px); min-height: 360px; border-radius: 16px; overflow: hidden; z-index: 0; }
+.map .leaflet-control-attribution a { text-decoration: underline; }
 .mapplaces { list-style: none; margin: 0; padding: 0; max-height: min(70vh, 640px); overflow: auto; display: grid; gap: 6px; align-content: start; }
 .mapplaces__b { width: 100%; display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line, rgba(127,127,127,.25)); background: var(--card, transparent); color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .mapplaces__b:hover { border-color: var(--accent, #0b6); }

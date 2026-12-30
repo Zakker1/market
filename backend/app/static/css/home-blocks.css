@@ -9,7 +9,7 @@
   background: var(--t); border: 1px solid color-mix(in srgb, var(--a) 18%, transparent);
   transition: opacity .8s var(--ease), transform .8s var(--ease), box-shadow .3s;
 }
-.dir2--buy { --t: #ebe7ff; --a: #5b45e0; }
+.dir2--buy { --t: #efecff; --a: #5b45e0; }
 .dir2--exchange { --t: #ffecd2; --a: #9c4a0a; }
 :root[data-theme="dark"] .dir2 { --t: #0f2a39; --a: #5cd3ea; }
 :root[data-theme="dark"] .dir2--buy { --t: #1e1a48; --a: #a89cff; }

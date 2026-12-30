@@ -23,6 +23,11 @@ fi
 DC="docker compose $files --env-file deploy/.env"
 
 $DC build --pull app
+# The new version changes the database when it starts: a fresh copy first, otherwise a failed release costs up to a day
+# of data. A failed copy stops the deploy. Nothing to copy on the very first start.
+if [ -n "$($DC ps -q --status running backup)" ]; then
+  $DC exec -T backup sh /backup.sh
+fi
 $DC up -d --remove-orphans
 echo "Ждём готовности приложения ($SAUDA_RELEASE)…"
 for i in $(seq 1 60); do
@@ -35,5 +40,5 @@ for i in $(seq 1 60); do
 done
 echo "Приложение не поднялось за 3 минуты. Последние строки лога:"
 $DC logs --tail 60 app
-echo "Откат: sh deploy/deploy.sh <предыдущий коммит>"
+echo "Откат: sh deploy/deploy.sh <предыдущий коммит>; если испорчены данные: sh deploy/restore.sh (копия снята перед этим обновлением)"
 exit 1

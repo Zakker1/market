@@ -52,7 +52,7 @@
       <svg class="logo__mark" aria-hidden="true"><use href="#i-logo"/></svg>
       <span>{{ app_name }}</span>
     </a>
-    <form class="top__search" action="/catalog" role="search">
+    <form class="top__search" action="/catalog" role="search" aria-label="{{ _("Поиск объявлений") }}">
       {{ icon("search") }}
       <input name="q" enterkeyhint="search" placeholder="{{ _("Поиск объявлений") }}" aria-label="{{ _("Поиск по объявлениям") }}" value="{{ filters.q if filters else '' }}">
     </form>
