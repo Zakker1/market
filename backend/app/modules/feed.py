@@ -20,7 +20,7 @@ from ..core import i18n, repo
 from ..core.db import utcnow
 from ..core.i18n import gettext as _
 from ..core.models import Direction, Listing
-from .search import search_listings
+from .search import search_briefs
 
 router = APIRouter(prefix="/feed", tags=["feed"])
 
@@ -109,11 +109,11 @@ def build(account_id: str | None, seed_ids: list[str] | None = None, *, limit: i
             uniq.setdefault(x.id, x)
     recent = [x for x in uniq.values() if x.status.value in ("active", "reserved")
               and not (account_id and x.owner_id == account_id)][:RECENT]
-    fresh_all = search_listings(direction=Direction.sale)
+    fresh_all = search_briefs(direction=Direction.sale)  # the chosen ones are loaded in full at the end
     if not picked:
-        return Feed(items=[FeedItem(listing=x, why=_("свежие объявления")) for x in fresh_all[:limit]],
+        return Feed(items=[FeedItem(listing=x, why=_("свежие объявления")) for x in repo.hydrate(fresh_all[:limit])],
                     interests=[], personal=False)
-    pools: list[list[FeedItem]] = []
+    pools: list[list[tuple[repo.Brief, dict]]] = []
     for it in picked:
         slugs = repo.child_slugs(it.category)
         mid = prices.get(it.category)
@@ -124,32 +124,33 @@ def build(account_id: str | None, seed_ids: list[str] | None = None, *, limit: i
             if x.category not in slugs or x.id in seen or (account_id and x.owner_id == account_id):
                 continue
             near = bool(mid) and mid / 2 <= x.price <= mid * 2
-            pool.append(FeedItem(listing=x, why=_why(it, near, label), reason=it.source, category=it.category,
-                                 same_price=near))
+            pool.append((x, {"why": _why(it, near, label), "reason": it.source, "category": it.category,
+                             "same_price": near}))
         pools.append(pool)
     # Share of each interest follows its weight, the order inside follows freshness: a weighted round-robin.
     total = sum(i.weight for i in picked)
     quota = [max(1, round(limit * i.weight / total)) for i in picked]
-    items: list[FeedItem] = []
+    items: list[tuple[repo.Brief, dict]] = []
     used: set[str] = set()
     while len(items) < limit and any(pools):
         for n, pool in enumerate(pools):
             take = quota[n]
             while take and pool and len(items) < limit:
                 f = pool.pop(0)
-                if f.listing.id in used:
+                if f[0].id in used:
                     continue
                 items.append(f)
-                used.add(f.listing.id)
+                used.add(f[0].id)
                 take -= 1
     if len(items) < limit:  # not enough in the person's categories: fill with the freshest others
         for x in fresh_all:
             if len(items) >= limit:
                 break
             if x.id not in used and x.id not in seen and not (account_id and x.owner_id == account_id):
-                items.append(FeedItem(listing=x, why=_("свежие объявления")))
+                items.append((x, {"why": _("свежие объявления")}))
                 used.add(x.id)
-    return Feed(items=items, recent=recent, interests=picked, personal=True)
+    full = {x.id: x for x in repo.hydrate([b for b, _about in items])}
+    return Feed(items=[FeedItem(listing=full[b.id], **about) for b, about in items if b.id in full], recent=recent, interests=picked, personal=True)
 
 
 def category_name(c) -> str:

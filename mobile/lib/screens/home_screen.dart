@@ -48,11 +48,11 @@ class _HomeScreenState extends State<HomeScreen> {
       future: _data,
       builder: (context, snap) {
         return RefreshIndicator(
-          onRefresh: () async => setState(() => _data = _load()),
+          onRefresh: () async => setState(() { _data = _load(); }),
           child: CustomScrollView(slivers: [
             const SliverToBoxAdapter(child: _Hero()),
             if (snap.hasError)
-              SliverToBoxAdapter(child: ErrorView(error: snap.error!, onRetry: () => setState(() => _data = _load())))
+              SliverToBoxAdapter(child: ErrorView(error: snap.error!, onRetry: () => setState(() { _data = _load(); })))
             else if (!snap.hasData)
               const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())))
             else ...[
@@ -222,6 +222,7 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
                   suffixIcon: Padding(
                     padding: const EdgeInsets.all(6),
                     child: IconButton.filled(
+                      tooltip: tr('Найти'),
                       style: IconButton.styleFrom(backgroundColor: AppColors.sun, foregroundColor: AppColors.onSun),
                       onPressed: () => Shell.openCatalog(context, q: _search.text),
                       icon: const Icon(LucideIcons.arrowRight),

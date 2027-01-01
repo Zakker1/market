@@ -10,6 +10,17 @@
       <h1>{{ user.name or _("Новый пользователь") }}</h1>
       <p class="muted">{{ user.phone[:5] }} ••• •• {{ user.phone[-2:] }} · {{ user.city|t }}</p>
       <p class="muted">{{ _("На {app} с {date}").format(app=app_name, date=user.created_at|local("%d.%m.%Y")) }}</p>
+      <nav class="profile__links" aria-label="{{ _("Разделы профиля") }}">
+        <a href="/chats">{{ icon("chat") }} {{ _("Сообщения") }}{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</a>
+        <a href="/tasks">{{ icon("bot") }} {{ _("Мои поиски") }}</a>
+        <a href="/favorites">{{ icon("heart") }} {{ _("Избранное") }}</a>
+        <a href="/history">{{ icon("eye") }} {{ _("История просмотров") }}</a>
+        <a href="/notifications">{{ icon("bell") }} {{ _("Уведомления") }}{% if bell %} <b class="count">{{ bell }}</b>{% endif %}</a>
+        <a href="/orders">{{ icon("box") }} {{ _("Покупки и продажи") }}</a>
+        <a href="/access">{{ icon("spark") }} {{ _("Доступ и платежи") }}</a>
+        <a href="/security">{{ icon("shield") }} {{ _("Безопасность") }}</a>
+      </nav>
+      <form method="post" action="/logout"><button class="btn btn--ghost-dark btn--block">{{ _("Выйти") }}</button></form>
       {% if request.query_params.get("saved") %}<div class="toast toast--in">{{ icon("check") }} {{ _("Сохранено") }}</div>{% endif %}
       <form method="post" class="form">
         <label class="field"><span>{{ _("Имя") }}</span><input name="name" value="{{ user.name }}" maxlength="60" placeholder="{{ _("Как к вам обращаться") }}"></label>
@@ -29,7 +40,7 @@
         {% if identity_at %}<p class="verified">{{ icon("check") }} {{ _("Проверенный продавец: телефон и личность подтверждены") }} {{ identity_at|local("%d.%m.%Y") }}</p>
         <p class="small muted">{{ _("В профиле видна только отметка. ИИН, ФИО по документам и адрес мы не храним и не показываем.") }}</p>
         {% else %}
-          {% if request.query_params.get("ierr") %}<div class="alert">{{ request.query_params.get("ierr")|t }}</div>{% endif %}
+          {% if request.query_params.get("ierr") %}<div class="alert">{{ request.query_params.get("ierr")|msg }}</div>{% endif %}
           {% set pending = identity_checks|selectattr("status", "equalto", "pending")|list %}
           {% if pending %}<p class="small muted">{{ _("Заявка на проверке. Мы пришлём уведомление с результатом.") }}</p>
           {% else %}
@@ -52,7 +63,7 @@
         {% elif last and last.status == "open" %}<p class="small muted">{{ _("Заявка на проверке. Сотрудник сравнит данные с документами и пришлёт решение.") }}</p>
         {% else %}
           {% if last and last.decision == "reject" %}<div class="alert">{{ _("Прошлая заявка отклонена.") }} {{ last.note }}</div>{% endif %}
-          {% if request.query_params.get("berr") %}<div class="alert">{{ request.query_params.get("berr")|t }}</div>{% endif %}
+          {% if request.query_params.get("berr") %}<div class="alert">{{ request.query_params.get("berr")|msg }}</div>{% endif %}
           <p class="small muted">{{ _("Отметка «Бизнес подтверждён» появится в профиле и объявлениях после проверки документов.") }}</p>
           <form method="post" action="/profile/business" class="form">
             <label class="field"><span>{{ _("Название компании или ИП") }}</span><input name="company" maxlength="200" required></label>
@@ -64,7 +75,7 @@
       </details>
       <details class="privacy" id="shop"{% if request.query_params.get("serr") or request.query_params.get("sdone") %} open{% endif %}>
         <summary>{{ icon("bag") }} {{ _("Страница магазина") }}</summary>
-        {% if request.query_params.get("serr") %}<div class="alert">{{ request.query_params.get("serr")|t }}</div>{% endif %}
+        {% if request.query_params.get("serr") %}<div class="alert">{{ request.query_params.get("serr")|msg }}</div>{% endif %}
         {% if request.query_params.get("sdone") %}<p class="verified">{{ icon("check") }} {{ _("Сохранено") }}</p>{% endif %}
         <form method="post" action="/profile/shop" class="form">
           <label class="field"><span>{{ _("Название магазина") }}</span><input name="name" maxlength="80" value="{{ shop.name }}"></label>
@@ -81,17 +92,6 @@
         {% else %}<p class="small muted">{{ _("Цена подписки ещё утверждается. Мы сообщим, когда её можно будет оформить.") }}</p>{% endif %}
       </details>
       {% endif %}
-      <nav class="profile__links" aria-label="{{ _("Разделы профиля") }}">
-        <a href="/chats">{{ icon("chat") }} {{ _("Сообщения") }}{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</a>
-        <a href="/tasks">{{ icon("bot") }} {{ _("Мои поиски") }}</a>
-        <a href="/favorites">{{ icon("heart") }} {{ _("Избранное") }}</a>
-        <a href="/history">{{ icon("eye") }} {{ _("История просмотров") }}</a>
-        <a href="/notifications">{{ icon("bell") }} {{ _("Уведомления") }}{% if bell %} <b class="count">{{ bell }}</b>{% endif %}</a>
-        <a href="/orders">{{ icon("box") }} {{ _("Покупки и продажи") }}</a>
-        <a href="/access">{{ icon("spark") }} {{ _("Доступ и платежи") }}</a>
-        <a href="/security">{{ icon("shield") }} {{ _("Безопасность") }}</a>
-      </nav>
-      <form method="post" action="/logout"><button class="btn btn--ghost-dark btn--block">{{ _("Выйти") }}</button></form>
       <details class="privacy" id="privacy"{% if request.query_params.get("erase") %} open{% endif %}>
         <summary>{{ _("Мои данные") }}</summary>
         <p>{{ _("Скачайте всё, что мы храним о вас (архив ZIP), приостановите или удалите аккаунт.") }}</p>
@@ -100,7 +100,7 @@
           <p class="small muted">{{ _("Приостановка скрывает объявления и останавливает поиски. Чтобы вернуться, просто войдите снова.") }}</p>
           <button class="btn btn--ghost-dark btn--block" type="submit">{{ _("Приостановить аккаунт") }}</button>
         </form>
-        {% if request.query_params.get("err") %}<div class="alert">{{ request.query_params.get("err")|t }}</div>{% endif %}
+        {% if request.query_params.get("err") %}<div class="alert">{{ request.query_params.get("err")|msg }}</div>{% endif %}
         <form method="post" action="/profile/delete" class="privacy__erase">
           <p class="small muted">{{ _("Удаление выполняется через 30 дней. Если за это время войти в аккаунт, удаление отменится.") }}</p>
           {% if request.query_params.get("erase") == "code" %}
@@ -140,7 +140,7 @@
           <div class="grid">{% for item in mine %}<div class="pick"><input class="pick__box" type="checkbox" name="ids" value="{{ item.id }}" aria-label="{{ _("Выбрать") }} {{ item.title }}">{{ listing_card(item) }}</div>{% endfor %}</div>
         </form>
       {% elif tab != "active" %}
-        <div class="empty reveal"><span class="empty__ic">{{ icon("tag") }}</span><h2>{{ _("Здесь пусто") }}</h2><p>{{ _("Объявлений со статусом «") }}{{ status_names[tab] }}{{ _("» нет.") }}</p></div>
+        <div class="empty reveal"><span class="empty__ic">{{ icon("tag") }}</span><h2>{{ _("Здесь пусто") }}</h2><p>{{ _("Объявлений со статусом «") }}{{ status_names[tab]|t }}{{ _("» нет.") }}</p></div>
       {% else %}
         <div class="empty reveal"><span class="empty__ic">{{ icon("tag") }}</span><h2>{{ _("Объявлений пока нет") }}</h2><p>{{ _("Первое объявление публикуется за минуту.") }}</p><a class="btn btn--primary" href="/post">{{ _("Подать объявление") }}</a></div>
       {% endif %}

@@ -9,7 +9,9 @@ The language comes from the `lang` cookie (set by /lang/{code}), then from Accep
 from __future__ import annotations
 
 import json
+import re
 from contextvars import ContextVar
+from functools import lru_cache
 from pathlib import Path
 
 LANGS = {"ru": "Русский", "kk": "Қазақ тілі"}
@@ -50,6 +52,27 @@ def gettext(text: str) -> str:
     if lang == DEFAULT:
         return text
     return catalog(lang).get(text) or text
+
+
+@lru_cache(maxsize=8)
+def _patterns(lang: str) -> list[tuple[re.Pattern[str], str]]:
+    """Catalog keys with {} in them: messages that carry a number or a name."""
+    return [(re.compile("(.+?)".join(map(re.escape, k.split("{}"))), re.DOTALL), v)
+            for k, v in catalog(lang).items() if "{}" in k]
+
+
+def message(text: str) -> str:
+    """A finished message (an error from the API layer) in the current language, values kept in place."""
+    lang = _current.get()
+    if lang == DEFAULT or not text:
+        return text
+    done = catalog(lang).get(text)
+    if done:
+        return done
+    for pattern, translated in _patterns(lang):
+        if m := pattern.fullmatch(text):
+            return translated.format(*(gettext(g) for g in m.groups()))
+    return text
 
 
 def ngettext(singular: str, plural: str, n: int) -> str:

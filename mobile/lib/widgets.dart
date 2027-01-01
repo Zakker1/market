@@ -140,7 +140,6 @@ class ListingCard extends StatefulWidget {
 
 class _ListingCardState extends State<ListingCard> with SingleTickerProviderStateMixin {
   late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
-  bool _fav = false;
   bool _started = false;
 
   @override
@@ -187,21 +186,8 @@ class _ListingCardState extends State<ListingCard> with SingleTickerProviderStat
                   child: Stack(children: [
                     Positioned.fill(child: Hero(tag: 'thumb-${x.id}', child: ListingThumb(listing: x))),
                     Positioned(left: 8, top: 8, child: DirectionBadge(x.direction)),
-                    Positioned(
-                      right: 4,
-                      top: 4,
-                      child: IconButton(
-                        style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: .92)),
-                        iconSize: 18,
-                        onPressed: () => setState(() => _fav = !_fav),
-                        icon: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 250),
-                          transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-                          child: Icon(LucideIcons.heart,
-                              key: ValueKey(_fav), color: _fav ? Palette.light.red : Palette.light.text),
-                        ),
-                      ),
-                    ),
+                    if (x.ownerId == null || x.ownerId != Api.instance.account.value?.id) // nobody saves their own listing
+                      Positioned(right: 4, top: 4, child: HeartButton(listing: x)),
                   ]),
                 ),
                 Padding(
@@ -318,6 +304,38 @@ class ListingRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The heart on a card: saved at once, the same everywhere in the app.
+class HeartButton extends StatelessWidget {
+  const HeartButton({super.key, required this.listing});
+  final Listing listing;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<Set<String>>(
+        valueListenable: Api.instance.hearts,
+        builder: (context, hearts, _) {
+          final on = hearts.contains(listing.id);
+          return IconButton(
+            tooltip: on ? tr('Убрать из избранного') : tr('В избранное'),
+            style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: .92)),
+            iconSize: 18,
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                await Api.instance.toggleHeart(listing.id);
+              } catch (e) {
+                messenger.showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : tr('Нет связи с сервером'))));
+              }
+            },
+            icon: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+              child: Icon(LucideIcons.heart, key: ValueKey(on), color: on ? Palette.light.red : Palette.light.text),
+            ),
+          );
+        },
+      );
 }
 
 void openListing(BuildContext context, Listing x) {

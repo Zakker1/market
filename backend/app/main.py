@@ -7,12 +7,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .core import errors, media, observability, prodcheck, repo
+from .core import errors, i18n, media, observability, prodcheck, repo
 from .core.config import settings
 from .modules import (
     account,
@@ -40,7 +42,7 @@ from .modules import (
     tasks,
     trust,
 )
-from .web import routes, ui
+from .web import assets, routes, ui
 
 
 @asynccontextmanager
@@ -131,6 +133,8 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
 def map_tiles_origin() -> str:
     from urllib.parse import urlsplit
 
+    if settings.map_pmtiles_url:
+        return ""  # our own file on our own address: no outside origin on the page
     u = urlsplit(settings.map_tiles_url)
     host = u.netloc.replace("{s}.", "*.")  # tile servers with a, b, c subdomains
     return f"{u.scheme}://{host}" if u.scheme in ("https", "http") and host and "{" not in host else ""
@@ -142,8 +146,13 @@ app.middleware("http")(observability.middleware)
 @app.middleware("http")
 async def remember_caller(request: Request, call_next):
     """The caller's address and browser for the journal (core/reqctx.py). Behind Caddy uvicorn runs with
-    --proxy-headers, so request.client is the visitor, not the proxy."""
+    --proxy-headers, so request.client is the visitor, not the proxy. The language is set here too, before the page
+    is put together: filter options are translated while the route runs, earlier than the template."""
     from .core import reqctx
+
+    hl = request.query_params.get("hl")
+    i18n.set_lang(hl if hl in i18n.LANGS else
+                  i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language")))
 
     reqctx.set_request(request.client.host if request.client else "", request.headers.get("user-agent", ""))
     return await call_next(request)
@@ -189,9 +198,11 @@ def speculation_rules():
 
 
 def _cache_policy(path: str, query: str) -> str:
-    """Browser cache for files. Versioned (?v=), fonts, vendor libraries and uploaded photos (unique names) never
-    change under the same address, so the browser keeps them a year; anything else is rechecked after an hour."""
-    if "v=" in query or path.startswith(("/static/fonts/", "/static/vendor/", "/media/")):
+    """Browser cache for files. Fonts, vendor libraries, uploaded photos (unique names) and files asked for with the
+    version of their current content (web/assets.py) never change under the same address, so the browser keeps them a
+    year; anything else, a number typed by hand included, is rechecked after an hour."""
+    current = path.startswith("/static/") and query == f"v={assets.version(path)}"
+    if current or path.startswith(("/static/fonts/", "/static/vendor/", "/media/")):
         return "public, max-age=31536000, immutable"
     return "public, max-age=3600"
 
@@ -247,10 +258,18 @@ def metrics(authorization: str = Header(default="")):
     return PlainTextResponse(observability.render(), media_type="text/plain; version=0.0.4")
 
 
+@app.exception_handler(StarletteHTTPException)
+async def say_in_their_language(request: Request, exc: StarletteHTTPException):
+    """Errors for the app and for page scripts: the reason in the reader's language."""
+    if isinstance(exc.detail, str):
+        exc.detail = i18n.message(exc.detail)
+    return await http_exception_handler(request, exc)
+
+
 @app.exception_handler(404)
 async def not_found(request: Request, exc):
     if request.url.path.startswith(settings.api_prefix):
-        return JSONResponse({"detail": getattr(exc, "detail", "Not found")}, status_code=404)
+        return await say_in_their_language(request, exc)
     response = ui.render(request, "404.html")
     response.status_code = 404
     return response

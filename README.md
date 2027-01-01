@@ -59,6 +59,16 @@ backend\.venv\Scripts\python tools\e2e\perf_web.py http://127.0.0.1:8010
 backend\.venv\Scripts\python tools\e2e\buyer_journey.py http://127.0.0.1:8010
 ```
 
+Каждая кнопка и каждый фильтр (ADR-0024): только на одноразовой базе, роботы меняют и удаляют данные. Сервер запускать
+с `SAUDA_ADMIN_PHONES=+77010000001` и `SAUDA_POW_AFTER=0`; приложение собрать `flutter build web` и раздать с порта 8090.
+
+```powershell
+backend\.venv\Scripts\python tools\e2e\setup_roles.py http://localhost:8010 setup.json
+backend\.venv\Scripts\python tools\e2e\click_everything.py http://localhost:8010 setup.json buyer phone
+backend\.venv\Scripts\python tools\e2e\filters_audit.py http://localhost:8010
+backend\.venv\Scripts\python tools\e2e\app_press.py http://localhost:8090 <токен> profile
+```
+
 ## Запуск мобильного приложения (Flutter)
 
 ```powershell

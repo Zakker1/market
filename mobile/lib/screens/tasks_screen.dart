@@ -34,7 +34,7 @@ class _TasksScreenState extends State<TasksScreen> {
                 text: tr('Опишите в умном поиске, что ищете, и нажмите «Следить».'));
           }
           return RefreshIndicator(
-            onRefresh: () async => setState(() => _future = Api.instance.tasks()),
+            onRefresh: () async => setState(() { _future = Api.instance.tasks(); }),
             child: ListView(children: [
               for (final t in list)
                 ListTile(
@@ -44,7 +44,7 @@ class _TasksScreenState extends State<TasksScreen> {
                   subtitle: Text('${t.results} ${tr('совпад.')} · ${t.pausedNoAccess ? tr('нет доступа') : t.active ? tr('ищет') : tr('на паузе')}'),
                   onTap: () async {
                     await Navigator.push(context, MaterialPageRoute(builder: (_) => TaskScreen(task: t)));
-                    setState(() => _future = Api.instance.tasks());
+                    setState(() { _future = Api.instance.tasks(); });
                   },
                 ),
             ]),
@@ -67,7 +67,7 @@ class _TaskScreenState extends State<TaskScreen> {
   late SearchTask _task = widget.task;
   late Future<List<TaskResult>> _future = Api.instance.taskResults(_task.id);
 
-  void _reload() => setState(() => _future = Api.instance.taskResults(_task.id));
+  void _reload() => setState(() { _future = Api.instance.taskResults(_task.id); });
 
   @override
   Widget build(BuildContext context) {

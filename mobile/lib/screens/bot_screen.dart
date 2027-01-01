@@ -30,7 +30,10 @@ class BotScreenState extends State<BotScreen> {
 
   Future<void> run([String? text]) async {
     if (text != null) _text.text = text;
-    if (_text.text.trim().isEmpty) return;
+    if (_text.text.trim().isEmpty) {
+      setState(() => _error = tr('Напишите, что ищете'));
+      return;
+    }
     FocusScope.of(context).unfocus();
     setState(() { _busy = true; _error = null; });
     try {
@@ -161,7 +164,7 @@ class _ParamsCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        FilledButton.tonalIcon(
+        OutlinedButton.icon(
           icon: const Icon(LucideIcons.bellRing),
           label: Text(tr('Следить и уведомлять о новых')),
           onPressed: () async {

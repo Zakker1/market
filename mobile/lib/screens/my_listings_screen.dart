@@ -7,6 +7,7 @@ import '../i18n.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'post_screen.dart';
 
 /// "My listings": every status in tabs, with the actions the backend allows
 /// (reserve for 72 h with one extension, sold, archive, restore, publish a draft, copy).
@@ -22,7 +23,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   late Future<List<Listing>> _future = Api.instance.myListings();
   String _tab = 'active';
 
-  void _reload() => setState(() => _future = Api.instance.myListings());
+  void _reload() => setState(() { _future = Api.instance.myListings(); });
 
   Future<void> _run(Future<Listing> Function() action, String done) async {
     try {
@@ -67,7 +68,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (d) => AlertDialog(
-          title: Text('${p.name}: ${p.amount} ₸'),
+          title: Text('${p.name}: ${money(p.amount)}'),
           content: Text(tr('Тестовая касса, деньги не списываются.')),
           actions: [
             TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Отказ банка'))),
@@ -85,6 +86,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   List<(String, String, Future<Listing> Function())> _actions(Listing x) {
     final api = Api.instance;
     return [
+      if (x.status == 'active' && x.staleStage > 0) (tr('Да, актуально'), tr('Объявление подтверждено'), () => api.confirmRelevant(x.id)),
       if (x.status == 'draft') (tr('Опубликовать'), tr('Опубликовано'), () => api.setStatus(x.id, 'active')),
       if (x.status == 'active' && x.direction == 'sale')
         (tr('Зарезервировать на 72 ч'), tr('Зарезервировано'), () => api.setStatus(x.id, 'reserved')),
@@ -171,9 +173,16 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             PopupMenuButton<int>(
               tooltip: tr('Действия'),
               itemBuilder: (_) => [
+                if (x.status != 'archived') PopupMenuItem(value: -1, child: Text(tr('Редактировать'))),
                 for (final (i, a) in _actions(x).indexed) PopupMenuItem(value: i, child: Text(a.$1)),
               ],
-              onSelected: (i) {
+              onSelected: (i) async {
+                if (i < 0) {
+                  final saved = await Navigator.push<Listing>(context, MaterialPageRoute(builder: (_) => PostScreen(editing: x)));
+                  if (saved == null || !mounted) return;
+                  setState(() => _tab = saved.status);
+                  return _reload();
+                }
                 final a = _actions(x)[i];
                 _run(a.$3, a.$2);
               },

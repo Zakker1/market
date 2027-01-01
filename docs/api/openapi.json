@@ -774,6 +774,11 @@
             "title": "Note",
             "type": "string"
           },
+          "provider": {
+            "default": "",
+            "title": "Provider",
+            "type": "string"
+          },
           "started_at": {
             "format": "date-time",
             "title": "Started At",
@@ -1148,6 +1153,54 @@
           "decision"
         ],
         "title": "DecisionIn",
+        "type": "object"
+      },
+      "DeliveryOut": {
+        "properties": {
+          "can_choose": {
+            "default": false,
+            "title": "Can Choose",
+            "type": "boolean"
+          },
+          "can_send": {
+            "default": false,
+            "title": "Can Send",
+            "type": "boolean"
+          },
+          "city": {
+            "default": "",
+            "title": "City",
+            "type": "string"
+          },
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "cost": {
+            "default": 0,
+            "title": "Cost",
+            "type": "integer"
+          },
+          "point": {
+            "default": "",
+            "title": "Point",
+            "type": "string"
+          },
+          "registered": {
+            "default": false,
+            "title": "Registered",
+            "type": "boolean"
+          },
+          "status": {
+            "default": "",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company"
+        ],
+        "title": "DeliveryOut",
         "type": "object"
       },
       "DeviceIn": {
@@ -2856,6 +2909,16 @@
             "title": "Created At",
             "type": "string"
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "dispute_id": {
             "anyOf": [
               {
@@ -2995,6 +3058,27 @@
           "rating"
         ],
         "title": "OrderReviewIn",
+        "type": "object"
+      },
+      "ParcelIn": {
+        "properties": {
+          "point": {
+            "maxLength": 20,
+            "title": "Point",
+            "type": "string"
+          },
+          "weight_kg": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 30.0,
+            "title": "Weight Kg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "point",
+          "weight_kg"
+        ],
+        "title": "ParcelIn",
         "type": "object"
       },
       "ParseIn": {
@@ -3213,6 +3297,92 @@
           "thumb_url"
         ],
         "title": "Photo",
+        "type": "object"
+      },
+      "PointIn": {
+        "properties": {
+          "city": {
+            "maxLength": 60,
+            "title": "City",
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 20,
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 3,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "city",
+          "code",
+          "name"
+        ],
+        "title": "PointIn",
+        "type": "object"
+      },
+      "PointOut": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "hours": {
+            "default": "",
+            "title": "Hours",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "address"
+        ],
+        "title": "PointOut",
+        "type": "object"
+      },
+      "PointsOut": {
+        "properties": {
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "cost": {
+            "default": 0,
+            "title": "Cost",
+            "type": "integer"
+          },
+          "days_max": {
+            "default": 0,
+            "title": "Days Max",
+            "type": "integer"
+          },
+          "days_min": {
+            "default": 0,
+            "title": "Days Min",
+            "type": "integer"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/PointOut"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "city",
+          "points"
+        ],
+        "title": "PointsOut",
         "type": "object"
       },
       "PriceIn": {
@@ -3785,6 +3955,24 @@
               }
             ]
           },
+          "filters": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "maxProperties": 20,
+            "title": "Filters",
+            "type": "object"
+          },
           "keywords": {
             "items": {
               "type": "string"
@@ -3875,6 +4063,24 @@
                 "type": "null"
               }
             ]
+          },
+          "filters": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "maxProperties": 20,
+            "title": "Filters",
+            "type": "object"
           },
           "keywords": {
             "items": {
@@ -4115,6 +4321,24 @@
           "account_id"
         ],
         "title": "ShopOut",
+        "type": "object"
+      },
+      "SigningOut": {
+        "properties": {
+          "link": {
+            "default": "",
+            "title": "Link",
+            "type": "string"
+          },
+          "qr": {
+            "title": "Qr",
+            "type": "string"
+          }
+        },
+        "required": [
+          "qr"
+        ],
+        "title": "SigningOut",
         "type": "object"
       },
       "StaffCodeIn": {
@@ -7841,6 +8065,58 @@
         ]
       }
     },
+    "/api/v1/identity/{check_id}/egov-sign": {
+      "post": {
+        "operationId": "post_egov_sign_api_v1_identity__check_id__egov_sign_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SigningOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Egov Sign",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
     "/api/v1/identity/{check_id}/egov-stub": {
       "post": {
         "description": "Development only: the app's stand-in for eGov Mobile, like the test cashier for payments.",
@@ -10595,6 +10871,68 @@
         ]
       }
     },
+    "/api/v1/orders/{order_id}/parcel": {
+      "post": {
+        "operationId": "api_parcel_api_v1_orders__order_id__parcel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParcelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Parcel",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/v1/orders/{order_id}/pay": {
       "post": {
         "operationId": "api_pay_api_v1_orders__order_id__pay_post",
@@ -10642,6 +10980,131 @@
           }
         },
         "summary": "Api Pay",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/point": {
+      "post": {
+        "operationId": "api_point_api_v1_orders__order_id__point_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PointIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Point",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/points": {
+      "get": {
+        "description": "Offices: for the buyer in the chosen city, with the price; for the seller in the listing's city.",
+        "operationId": "api_points_api_v1_orders__order_id__points_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "city",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "City",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Points",
         "tags": [
           "orders"
         ]

@@ -104,7 +104,7 @@ def orders_page(request: Request):
 
 
 @router.get("/order/{order_id}", response_class=HTMLResponse)
-def order_page(request: Request, order_id: str):
+def order_page(request: Request, order_id: str, city: str = ""):
     user = need_user(request, f"/order/{order_id}")
     if isinstance(user, RedirectResponse):
         return user
@@ -115,13 +115,23 @@ def order_page(request: Request, order_id: str):
     listing = repo.listing_by_id(order.listing_id)
     no_return = bool(listing) and ords.no_return(listing.category)
     reasons = {k: v for k, v in disputes.REASONS.items() if not no_return or k in ords.NO_RETURN_REASONS}
-    return render(request, "order.html", order=order, listing=listing, dispute=dispute, no_return=no_return,
+    points, points_error = None, ""
+    d = order.delivery
+    if d and ((d.can_choose and city) or d.can_send):
+        from ...modules import shipping
+
+        try:
+            points = shipping.points(user, order_id, city)
+        except HTTPException as exc:
+            points_error = str(exc.detail)
+    return render(request, "order.html", points=points, points_error=points_error, point_city=city, order=order, listing=listing, dispute=dispute, no_return=no_return,
                   reasons=reasons, seller_verified=rep.verified_seller(order.seller_id))
 
 
 @router.post("/order/{order_id}/{action}")
 def order_action(request: Request, order_id: str, action: str, code: str = Form(""), tracking: str = Form(""),
-                 text: str = Form(""), reason: str = Form("other"), rating: int = Form(0)):
+                 text: str = Form(""), reason: str = Form("other"), rating: int = Form(0), city: str = Form(""),
+                 point: str = Form(""), name: str = Form(""), weight: str = Form("")):
     user = need_user(request, f"/order/{order_id}")
     if isinstance(user, RedirectResponse):
         return user
@@ -132,6 +142,20 @@ def order_action(request: Request, order_id: str, action: str, code: str = Form(
             return RedirectResponse(out.checkout_url or here, status_code=303)
         if action == "ship":
             ords.ship(user, order_id, tracking)
+        elif action == "point":
+            from ...modules import shipping
+
+            shipping.choose(user, order_id, city, point, name)
+        elif action == "parcel":
+            from ...modules import shipping
+
+            try:
+                kg = float(weight.replace(",", "."))
+            except ValueError:
+                kg = 0
+            if not 0 < kg <= 30:
+                raise HTTPException(422, "Укажите вес посылки до 30 кг")
+            shipping.send(user, order_id, point, kg)
         elif action == "receive":
             ords.receive(user, order_id, code)
         elif action == "resend":

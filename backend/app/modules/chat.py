@@ -143,8 +143,8 @@ def send(conversation_id: int, account: Account, text: str) -> ChatMessage:
     if not body:
         raise HTTPException(422, "Пустое сообщение")
     if conv.closed:
-        raise HTTPException(403, "Чат закрыт" + (". Откройте его, чтобы написать." if conv.closed_by_me else
-                                                 " собеседником."))
+        raise HTTPException(403, "Чат закрыт. Откройте его, чтобы написать." if conv.closed_by_me else
+                            "Чат закрыт собеседником.")
     if conv.blocked_by_me:
         raise HTTPException(403, "Вы заблокировали собеседника. Разблокируйте, чтобы написать.")
     if conv.blocked_me or repo.is_blocked_between(account.id, conv.other_id):

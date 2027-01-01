@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from starlette.datastructures import UploadFile  # request.form() returns the Starlette class
 
 from ...core import i18n, repo
+from ...core.config import settings
 from ...core.models import ItemStatus, ListingStatus
 from ...modules import bot
 from ...modules import chat as ch
@@ -18,7 +19,7 @@ from ...modules import moderation as mod
 from ...modules import orders as ords
 from ...modules import payments as pay
 from ...modules import reputation as rep
-from ...modules.search import search_listings
+from ...modules.search import search_briefs
 from ..ui import need_user, parse_decimal, render, templates, user_of
 
 router = APIRouter(include_in_schema=False)
@@ -31,11 +32,11 @@ def listing_page(request: Request, listing_id: str):
     is_owner = bool(user and listing.owner_id == user.id)
     # «Похожие»: the same subcategory first, then the rest of its section; five in a row on a computer
     path_ = repo.category_path(listing.category)
-    similar = [x for x in search_listings(category=listing.category) if x.id != listing.id][:10]
+    similar = [x for x in search_briefs(category=listing.category) if x.id != listing.id][:10]
     if len(similar) < 10 and path_ and path_[0].slug != listing.category:
         seen_ids = {x.id for x in similar} | {listing.id}
-        similar += [x for x in search_listings(category=path_[0].slug) if x.id not in seen_ids][:10 - len(similar)]
-    similar = similar[:10]
+        similar += [x for x in search_briefs(category=path_[0].slug) if x.id not in seen_ids][:10 - len(similar)]
+    similar = repo.hydrate(similar[:10])
     moderation_info = None
     if is_owner and listing.status.value in ("pending", "rejected"):
         moderation_info = {
@@ -58,7 +59,8 @@ def listing_page(request: Request, listing_id: str):
     from ...core import vin as vin_mod
 
     return render(request, "listing.html", listing=listing, similar=similar, is_owner=is_owner, price_note=price_note, market=market,
-                  translate_to=translate_to, vin=vin_mod.decode(listing.attributes.get("VIN"), listing.attributes),
+                  translate_to=translate_to, vin_report=settings.vin_report_url,
+                  vin=vin_mod.decode(listing.attributes.get("VIN"), listing.attributes),
                   history=repo.events_of(listing.id)[-12:][::-1] if is_owner else [],
                   moderation=moderation_info, can_report=can_report, report_reasons=mod.REPORT_REASONS,
                   category=repo.category_by_slug(listing.category), watching=watching,
@@ -119,9 +121,9 @@ def _compare_candidates(listing) -> list:
     """What the compare picker offers: the same subcategory first, then the rest of its section."""
     path = repo.category_path(listing.category)
     section = path[0].slug if path else listing.category
-    pool = [x for x in search_listings(category=section) if x.id != listing.id]
+    pool = [x for x in search_briefs(category=section) if x.id != listing.id]
     pool.sort(key=lambda x: x.category != listing.category)  # stable: newest first inside each group
-    return pool[:60]
+    return repo.hydrate(pool[:60])
 
 
 @router.post("/listing/{listing_id}/report")

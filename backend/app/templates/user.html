@@ -9,7 +9,7 @@
       <h1>{{ shop.name if shop and shop.name else p.name }}</h1>
       <p class="muted">{{ _("Бизнес-продавец") if p.seller_type == "business" else _("Частное лицо") }}{% if p.business_verified %} · <span class="verified">{{ icon("check") }} {{ _("Бизнес подтверждён") }}</span>{% endif %}{% if p.verified_seller %} · <span class="verified" title="{{ _("Телефон подтверждён по SMS, личность через eGov") }}">{{ icon("shield") }} {{ _("Проверенный продавец") }}</span>{% elif p.identity_verified %} · <span class="verified">{{ icon("shield") }} {{ _("Личность подтверждена") }}</span>{% endif %} · {{ p.city|t }}{% if p.since %} {{ _("· на") }} {{ app_name }} {{ _("с") }} {{ p.since.strftime("%m.%Y") }}{% endif %}</p>
       <div class="uprof__facts">
-        {% if p.level %}<span class="pill">{{ icon("spark") }} {{ p.level }}</span>{% endif %}
+        {% if p.level %}<span class="pill">{{ icon("spark") }} {{ p.level|t }}</span>{% endif %}
         {% if p.sales is not none %}<span>{{ _("Продаж:") }} <b>{{ p.sales }}</b></span>{% endif %}
         {% if p.confirmed_sales %}<span>{{ _("Подтверждено покупателями:") }} <b>{{ p.confirmed_sales }}</b></span>{% endif %}
         <span>{% if p.rating %}<b class="uprof__rating">★ {{ p.rating }}</b> · {{ p.ratings_count }} {{ _("оценок") }}{% else %}{{ _("Рейтинг появится после трёх оценок") }}{% endif %}</span>
@@ -26,7 +26,7 @@
       {% endif %}
     </div>
   </section>
-  {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
+  {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err")|msg }}</div>{% endif %}
 
   <div class="section__head"><h2>{{ _("Объявления") }}</h2><span class="muted">{{ active|length }}</span></div>
   {% if shop and p.active|length > 6 %}

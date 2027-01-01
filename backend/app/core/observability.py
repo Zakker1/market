@@ -12,7 +12,7 @@ import time
 import uuid
 from collections import defaultdict
 
-from fastapi import Request
+from fastapi import Request, Response
 
 log = logging.getLogger("sauda.access")
 BUCKETS = (0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0)
@@ -47,6 +47,12 @@ async def middleware(request: Request, call_next):
         status = response.status_code
         response.headers["X-Request-ID"] = rid
         return response
+    except RuntimeError as exc:
+        # the person left before the answer was ready (closed the tab, pressed a link): nobody waits for it, not an error
+        if str(exc) != "No response returned." or not await request.is_disconnected():
+            raise
+        status = 499
+        return Response(status_code=499)
     finally:
         took = time.perf_counter() - start
         route = _route(request)

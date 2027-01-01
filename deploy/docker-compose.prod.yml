@@ -62,9 +62,18 @@ services:
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./maps:/srv/maps:ro   # our own map for /map, see get-map.sh
       - caddy:/data
     depends_on: [app]
     restart: unless-stopped
+    logging: *logs
+
+  ncanode:   # reads the eGov signature (IIN from the certificate); starts only with --profile egov
+    image: malikzh/ncanode:latest
+    profiles: [egov]
+    volumes:
+      - ncanode:/app/cache
+    restart: unless-stopped   # no published port: only the app reaches it
     logging: *logs
 
   backup:
@@ -101,4 +110,5 @@ volumes:
   pgdata:
   media:
   caddy:
+  ncanode:
   backups:

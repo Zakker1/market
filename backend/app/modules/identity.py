@@ -4,9 +4,9 @@ A confirmed phone (every account signs in by SMS) plus a confirmed identity give
 «Проверенный продавец» badge (reputation.verified_seller). The eGov path goes through core/egov.py.
 
 The legal basis and the method are not approved yet (ТЗ 18), so the integration is conditional:
-- "egov": eGov Mobile / eGov ID behind `core.egov.Provider`. The real one waits for a contract and official
-  access (ID-002: 1414 is not a universal OTP or a guaranteed API); in development a stand-in page works.
-  Without a provider it answers 503.
+- "egov": a signature in eGov Mobile behind `core.egov.Provider` (ID-002: 1414 is not a universal OTP or a
+  guaranteed API). Off until the owner agrees with SIGEX; in development a stand-in page works. Without a provider
+  it answers 503.
 - "test": a built-in page in development to walk through the flow (like the test payment page).
 - "manual": the person asks for a manual check; a staff member decides from documents shown outside the app.
 The IIN, the state full name and the address are never stored or shown; the public profile only says
@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
+import threading
 import uuid
 from datetime import datetime
 
@@ -27,10 +29,13 @@ from ..core import egov, notify
 from ..core.config import settings
 from ..core.db import AccountRow, IdentityCheckRow, SessionLocal, utcnow
 from ..core.models import Account
+from ..core.ratelimit import RateLimiter
 from ..core.rbac import Perm, require
 from .auth import current_account
 
 router = APIRouter(prefix="/identity", tags=["identity"])
+log = logging.getLogger("sauda.identity")
+sign_limiter = RateLimiter(limit=10, window_seconds=60 * 60, name="egov-sign")
 METHODS = {"egov": "eGov или банк", "test": "Тестовая проверка", "manual": "Ручная проверка"}
 
 
@@ -42,6 +47,7 @@ class CheckOut(BaseModel):
     decided_at: datetime | None = None
     note: str = ""
     url: str = ""
+    provider: str = ""  # eGov: stub | sigex, so the app knows which screen to show
 
 
 class StartIn(BaseModel):
@@ -54,12 +60,12 @@ class DecideIn(BaseModel):
 
 
 def _out(r: IdentityCheckRow) -> CheckOut:
-    url = ""
+    url = name = ""
     if r.status == "pending" and r.method == "test":
         url = f"/identity/test/{r.id}"
     elif r.status == "pending" and r.method == "egov" and (p := egov.provider()) is not None:
-        url = p.start_url(r.id)
-    return CheckOut(id=r.id, method=r.method, status=r.status, started_at=r.started_at, decided_at=r.decided_at,
+        url, name = p.start_url(r.id), p.name
+    return CheckOut(provider=name, id=r.id, method=r.method, status=r.status, started_at=r.started_at, decided_at=r.decided_at,
                     note=r.note or "", url=url)
 
 
@@ -147,6 +153,39 @@ def egov_result(check_id: str, iin: str, ok: bool, source: str) -> CheckOut:
     return decide(check_id, True, "Подтверждено через eGov", source)
 
 
+class SigningOut(BaseModel):
+    qr: str  # picture, base64
+    link: str = ""  # opens eGov Mobile on this phone
+
+
+def egov_sign(account: Account, check_id: str) -> SigningOut:
+    """Show a QR and wait for the signature in the background; the page asks for the check's status."""
+    p = egov.provider()
+    check = next((c for c in checks(account.id) if c.id == check_id), None)
+    if not isinstance(p, egov.SigexProvider) or check is None or check.method != "egov":
+        raise HTTPException(404, "Нет такой проверки")
+    if check.status != "pending":
+        raise HTTPException(409, "Проверка уже завершена")
+    sign_limiter.hit(account.id)
+    try:
+        signing = p.open(check_id)
+    except egov.EgovError as exc:
+        log.warning("egov: %s", exc)
+        raise HTTPException(502, "eGov сейчас не отвечает, попробуйте позже") from exc
+    threading.Thread(target=_wait_signature, args=(p, check_id, signing), daemon=True).start()
+    return SigningOut(qr=signing.qr, link=signing.link)
+
+
+def _wait_signature(p: egov.SigexProvider, check_id: str, signing: egov.Signing) -> None:
+    try:
+        iin = p.wait(signing)
+        egov_result(check_id, iin or "", iin is not None, "provider:sigex")
+    except egov.EgovError as exc:  # the check stays open: the person can ask for a new QR
+        log.warning("egov: %s", exc)
+    except Exception:
+        log.exception("egov: waiting for the signature")
+
+
 def require_identity(account: Account) -> None:
     if settings.identity_required and not verified_at(account.id):
         raise HTTPException(403, "Для публикации нужно подтвердить личность в профиле")
@@ -173,6 +212,11 @@ def post_decision(check_id: str, body: DecideIn, staff: Account = Depends(requir
         if row is not None and row.account_id == staff.id:
             raise HTTPException(409, "Свою проверку решает другой сотрудник")
     return decide(check_id, body.verified, body.note, staff.id)
+
+
+@router.post("/{check_id}/egov-sign", response_model=SigningOut)
+def post_egov_sign(check_id: str, account: Account = Depends(current_account)):
+    return egov_sign(account, check_id)
 
 
 class EgovStubIn(BaseModel):

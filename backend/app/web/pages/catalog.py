@@ -14,7 +14,16 @@ from ...modules import bot, ranking
 from ...modules import compare as cmp
 from ...modules import feed as feed_mod
 from ...modules import payments as pay
-from ...modules.search import POSTED, SORTS, filter_spec, parse_attrs, parse_ranges, parse_stay, search_listings
+from ...modules.search import (
+    POSTED,
+    SORTS,
+    filter_spec,
+    parse_attrs,
+    parse_ranges,
+    parse_stay,
+    search_briefs,
+    search_listings,
+)
 from ..seo import catalog_seo, site_jsonld
 from ..ui import parse_decimal, render, safe_path, user_of
 
@@ -24,9 +33,9 @@ router = APIRouter(include_in_schema=False)
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request):
     # «Свежие объявления»: only by freshness (no VIP or promotion), all cards the same size
-    fresh = search_listings(direction=Direction.sale)[:10]
-    requests_ = search_listings(direction=Direction.buy)[:3]
-    swaps = search_listings(direction=Direction.exchange)[:1]
+    fresh = search_listings(direction=Direction.sale, limit=10)
+    requests_ = search_listings(direction=Direction.buy, limit=3)
+    swaps = search_listings(direction=Direction.exchange, limit=1)
     # one live example for each direction card: the newest one with a price and a real title
     def example(items):
         return next((x for x in items if x.price > 0 and len(x.title) > 6), items[0] if items else None)
@@ -69,7 +78,7 @@ MAP_ITEMS = 6  # listings shown in a marker's popup; the rest open in the catalo
 def map_page(request: Request, q: str = "", category: str = "", city: str = "", direction: str = "sale"):
     return render(request, "map.html", q=q[:300], category=category, city=city if city in geo.CITIES else "",
                   direction=direction if direction in Direction._value2member_map_ else "",
-                  tiles=settings.map_tiles_url, attribution=settings.map_attribution,
+                  tiles=settings.map_tiles_url, pmtiles=settings.map_pmtiles_url, attribution=settings.map_attribution,
                   centre=geo.point(city) if city in geo.CITIES else None)
 
 
@@ -77,9 +86,8 @@ def map_page(request: Request, q: str = "", category: str = "", city: str = "", 
 def map_points(request: Request, q: str = "", category: str = "", city: str = "", direction: str = "sale",
                price_min: str = "", price_max: str = ""):
     """Listings grouped by district (or city) centre: one point per place with the count and a few cards."""
-    i18n.set_lang(i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language")))
     d = Direction(direction) if direction in Direction._value2member_map_ else None
-    items = search_listings(q[:300] or None, d, category or None, city or None, parse_decimal(price_min), parse_decimal(price_max))
+    items = search_briefs(q[:300] or None, d, category or None, city or None, parse_decimal(price_min), parse_decimal(price_max))
     places: dict[tuple[str, str], dict] = {}
     for x in items:
         district = x.district if x.district in geo.DISTRICTS.get(x.city, {}) else ""
@@ -90,10 +98,13 @@ def map_points(request: Request, q: str = "", category: str = "", city: str = ""
                                                     "district": district, "count": 0, "items": []})
         p["count"] += 1
         if len(p["items"]) < MAP_ITEMS:
-            p["items"].append({"id": x.id, "title": x.title, "price": int(x.price),
-                               "thumb": x.photos[0].thumb_url if x.photos else None})
+            p["items"].append(x)
+    full = {x.id: x for x in repo.hydrate([x for p in places.values() for x in p["items"]])}
     out = []
     for p in places.values():
+        cards = [full[x.id] for x in p["items"] if x.id in full]
+        p["items"] = [{"id": x.id, "title": x.title, "price": int(x.price),
+                       "thumb": x.photos[0].thumb_url if x.photos else None} for x in cards]
         link = {"city": p["city"], **({"district": p["district"]} if p["district"] else {}),
                 **({"q": q} if q else {}), **({"category": category} if category else {}),
                 **({"direction": direction} if direction else {})}
@@ -146,10 +157,10 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
             stay_error = str(exc.detail)
     if not stay:
         check_in = check_out = ""
-    items = search_listings(q or None, d, category or None, city or None, parse_decimal(price_min), parse_decimal(price_max),
-                            c, sort, chosen, near=near, seller_type=st, with_photo=bool(with_photo),
-                            delivery=bool(delivery), district=district or None, posted=posted or None, ranges=spans,
-                            exact=bool(exact), stay=stay)
+    items = search_briefs(q or None, d, category or None, city or None, parse_decimal(price_min), parse_decimal(price_max),
+                          c, sort, chosen, near=near, seller_type=st, with_photo=bool(with_photo),
+                          delivery=bool(delivery), district=district or None, posted=posted or None, ranges=spans,
+                          exact=bool(exact), stay=stay)
     read = query.understand(q) if q.strip() and not exact else None  # «поняли так» chips above the results
     if read is not None:  # a field the person set wins over the text, so the chips show what was applied
         read.city = None if city else read.city
@@ -162,13 +173,11 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
     filters = dict(q=q, direction=direction, category=category, city=city, price_min=price_min,
                    price_max=price_max, condition=condition, sort=sort, seller_type=st.value if st else "",
                    with_photo="1" if with_photo else "", delivery="1" if delivery else "", district=district,
-                   posted=posted, check_in=check_in, check_out=check_out)
-    raw_ranges = {k: v for k, v in ((r.rpartition(":")[0].strip(), r.rpartition(":")[2]) for r in range_) if k in spans}
-    ranges_in = {k: tuple(p.strip() for p in (v.partition("-")[0], v.partition("-")[2])) for k, v in raw_ranges.items()}
+                   posted=posted, check_in=check_in, check_out=check_out, exact="1" if exact else "",
+                   nogroup="1" if nogroup else "")
+    ranges_in = range_texts(range_, spans)
     path = repo.category_path(category)
     section = path[0] if path else None
-    fresh = ranking.fresh_dates(items)
-    why = {x.id: ranking.explain(x, q=q, city=city or None, sort=sort, fresh=fresh.get(x.id), near=near) for x in items}
     search_id = analytics.log_search(q, len(items)) if q.strip() and not group and page == 1 else None
     ungrouped = set(filter(None, request.cookies.get("ungroup", "").split(".")))
     total = len(items)
@@ -179,9 +188,19 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
         if group and group in groups:  # «ещё N похожих»: the group opened on its own
             lead = next((x for x in items if x.id == group), None)
     # «Показать ещё»: PAGE cards at a time; the button fetches only the next part (no full reload)
-    shown = items[: PAGE * page]
-    if request.headers.get("x-requested-with") == "fetch" and page > 1:
-        return render(request, "partials/cards.html", items=items[PAGE * (page - 1): PAGE * page], why=why,
+    part = request.headers.get("x-requested-with") == "fetch" and page > 1
+    shown = items[PAGE * (page - 1) if part else 0: PAGE * page]
+    opened = [lead, *(x for x, _score in groups[lead.id])] if lead else []
+    fresh = ranking.fresh_dates(shown + opened)
+    why = {x.id: ranking.explain(x, q=q, city=city or None, sort=sort, fresh=fresh.get(x.id), near=near)
+           for x in shown + opened}
+    shown = repo.hydrate(shown)
+    if lead:  # the opened group is drawn as cards, the others only as a count
+        full = {x.id: x for x in repo.hydrate(opened)}
+        groups = {**groups, lead.id: [(full[x.id], score) for x, score in groups[lead.id] if x.id in full]}
+        lead = full.get(lead.id)
+    if part:
+        return render(request, "partials/cards.html", items=shown, why=why,
                       groups=groups, more=len(items) > PAGE * page, page=page)
     # SEO: a category, or a category in a city, is its own page; any other filter, a text search, a sort or a
     # further page is the same page narrowed down, so it points to that page and is not indexed itself.
@@ -194,16 +213,39 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
     return render(request, "catalog.html", canon_path=canon, noindex=bool(extra or chosen or spans or page > 1 or not items),
                   seo_title=seo_title, seo_description=seo_description, page_jsonld=seo_ld,
                   items=shown, more=len(items) > len(shown), page=page, found=len(items),
-                  filters=filters, sorts=SORTS, current_category=current, why=why,
+                  filters=filters, tab_query=_query(filters, chosen, ranges_in, drop=("direction",)), sorts=SORTS, current_category=current, why=why,
                   groups=groups, group_lead=lead, total=total, nogroup=bool(nogroup), search_id=search_id,
                   located=bool(here), understood=understood, partial=partial,
                   path=path, subcategories=[x for x in repo.categories() if section and x.parent == section.slug],
                   attr_filters=spec["attributes"], chosen=chosen, ranges_in=ranges_in, spec=spec,
-                  active=_active_filters(filters, chosen, ranges_in, spec), stay_error=stay_error,
+                  active=active_filters(filters, chosen, ranges_in, spec), stay_error=stay_error,
                   view="list" if request.cookies.get("view") == "list" else "grid")
 
 
-def _active_filters(filters: dict, chosen: dict, ranges_in: dict, spec: dict) -> list[tuple[str, str]]:
+def range_texts(raw: list[str], known) -> dict[str, tuple[str, str]]:
+    """`Год:2015-2020` -> {"Год": ("2015", "2020")} as typed, for the form and the chips."""
+    spans = {r.rpartition(":")[0].strip(): r.rpartition(":")[2] for r in raw}
+    return {k: (v.partition("-")[0].strip(), v.partition("-")[2].strip()) for k, v in spans.items() if k in known}
+
+
+def saved_filters(params) -> list[str]:
+    """Names of the catalog filters kept in a saved search, for its page."""
+    f = params.filters
+    spec = filter_spec(params.category, params.city, i18n.current())
+    flat = {"condition": params.condition.value if params.condition else "", **{k: v for k, v in f.items() if isinstance(v, str)}}
+    spans = range_texts(f.get("range") or [], {a["name"] for a in spec["attributes"] if a["type"] == "range"})
+    return [label for label, _href in active_filters(flat, parse_attrs(f.get("attr") or []), spans, spec)]
+
+
+def _query(filters: dict, chosen: dict, ranges_in: dict, drop: tuple = ()) -> str:
+    """The current filters as a query string: links that change one thing keep the rest."""
+    pairs = [(k, v) for k, v in filters.items() if v and k not in drop and not (k == "sort" and v == "new")]
+    pairs += [("attr", f"{k}:{v}") for k, vs in chosen.items() for v in vs]
+    pairs += [("range", f"{k}:{lo}-{hi}") for k, (lo, hi) in ranges_in.items()]
+    return urlencode(pairs)
+
+
+def active_filters(filters: dict, chosen: dict, ranges_in: dict, spec: dict) -> list[tuple[str, str]]:
     """Chips above the results: what is applied now and a link that drops just that one."""
     labels = {a["name"]: a["label"] for a in spec["attributes"]}
     values = {a["name"]: {o["value"]: o["label"] for o in a["options"]} for a in spec["attributes"]}
@@ -239,6 +281,10 @@ def _active_filters(filters: dict, chosen: dict, ranges_in: dict, spec: dict) ->
         out.append((i18n.gettext("С фото"), url("with_photo")))
     if filters.get("delivery"):
         out.append((i18n.gettext("С доставкой"), url("delivery")))
+    if filters.get("exact"):
+        out.append((i18n.gettext("Дословный поиск"), url("exact")))
+    if filters.get("nogroup"):
+        out.append((i18n.gettext("Без группировки"), url("nogroup")))
     for k, v in attrs:
         out.append((f"{labels.get(k, k)}: {values.get(k, {}).get(v, v)}", url(drop_attr=(k, v))))
     for k, (lo, hi) in ranges_in.items():

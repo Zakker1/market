@@ -716,6 +716,13 @@ a.panel.seller:hover { box-shadow: var(--shadow-lg); }
 .upload span { font-size: 13px; }
 .upload__previews { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
 .upload__previews img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; }
+/* editing a listing: photos already there, a tick marks one for removal */
+.editphotos { display: flex; flex-wrap: wrap; gap: 10px; }
+.editphoto { position: relative; display: grid; gap: 4px; justify-items: center; cursor: pointer; font-size: 13px; }
+.editphoto img { width: 92px; height: 92px; object-fit: cover; border-radius: 12px; transition: opacity .15s; }
+.editphoto input { position: absolute; z-index: 1; top: 6px; right: 6px; width: 22px; height: 22px; min-height: 0; padding: 0; accent-color: var(--danger, #c0392b); }
+.editphoto:has(input:checked) img { opacity: .35; }
+.editphoto:has(input:checked) span { color: var(--danger, #c0392b); font-weight: 600; }
 .thumb__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--ease); }
 .card:hover .thumb__img { transform: scale(1.05); }
 .detail__strip { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; }
@@ -1627,6 +1634,10 @@ main > .wrap > .section__head:first-child { margin-top: 24px; }
 .order__actions { display: grid; gap: 10px; }
 .order__actions form { margin: 0; }
 .codebox input { font-size: 24px; letter-spacing: .3em; text-align: center; }
+.parcel { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; }
+.parcel { scroll-margin-top: 90px; }
+.parcel h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; }
+.parcel p { margin: 0; }
 .ostatus { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--bg); color: var(--muted); }
 .ostatus--paid, .ostatus--shipped { background: #e0f4fa; color: var(--sky-ink); }
 .ostatus--completed { background: #e3f6ee; color: #0b6b47; }
@@ -1889,6 +1900,7 @@ fieldset.field { min-width: 0; }
 .mapnote .ic { width: 16px; height: 16px; }
 .mapwrap { display: grid; grid-template-columns: 1fr 260px; gap: 16px; padding-bottom: 24px; }
 .map { height: min(70vh, 640px); min-height: 360px; border-radius: 16px; overflow: hidden; z-index: 0; }
+.map .leaflet-control-attribution a { text-decoration: underline; }
 .mapplaces { list-style: none; margin: 0; padding: 0; max-height: min(70vh, 640px); overflow: auto; display: grid; gap: 6px; align-content: start; }
 .mapplaces__b { width: 100%; display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line, rgba(127,127,127,.25)); background: var(--card, transparent); color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .mapplaces__b:hover { border-color: var(--accent, #0b6); }
@@ -2132,3 +2144,7 @@ body:has(main > :is(.auth, .bothero):last-child) .foot { margin-top: 0; }
 .wrap > p.muted + .grid { margin-top: 20px; }
 /* Filters: «Сбросить» readable next to the main button */
 .filters .btn--ghost-dark { box-shadow: inset 0 0 0 1px var(--line); color: var(--text); }
+/* Two cards in a row on a phone: «Алматы» was cut to a bare «…», so the city takes its own line there */
+@container (max-width: 200px) { .card__meta { flex-wrap: wrap; } .card__meta span:first-child { flex: 1 0 100%; } }
+/* Admin tables scroll inside their panel on a phone: the whole page used to become 900 px wide, and taps missed */
+@media (max-width: 819px) { .panel:has(> .tbl) { overflow-x: auto; } }

@@ -156,6 +156,8 @@ class SearchTaskParams(BaseModel):
     model: str | None = None
     language: str = "ru"  # ru | kk | mixed, as the parser saw it
     unclear: list[str] = Field(default_factory=list)  # fields the person should check or fill in
+    # «Сохранить поиск» from the catalog: the catalog's own filters, applied exactly as there (modules/bot.py)
+    filters: dict[str, str | list[str]] = Field(default_factory=dict, max_length=20)
 
 
 class Match(BaseModel):

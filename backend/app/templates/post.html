@@ -1,20 +1,23 @@
 {% extends "base.html" %}
 {% from "partials/forms.html" import category_options with context %}
 {% from "partials/card.html" import icon with context %}
-{% block title %}{{ _("Подать объявление") }} · {{ app_name }}{% endblock %}
+{% block title %}{{ _("Редактировать объявление") if editing else _("Подать объявление") }} · {{ app_name }}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
 <div class="wrap wrap--narrow">
   <div class="pagehead pagehead--plain">
-    <h1>{{ _("Новое объявление") }}</h1>
-    <p class="muted">{{ _("Заполните главное. Остальное можно добавить позже, черновик сохранится.") }}</p>
+    {% if editing %}<p><a href="/listing/{{ editing.id }}" class="small">← {{ _("К объявлению") }}</a></p>
+    <h1>{{ _("Редактировать объявление") }}</h1>
+    <p class="muted">{{ _("Если поменять название, описание или категорию, объявление проверится снова.") }}</p>
+    {% else %}<h1>{{ _("Новое объявление") }}</h1>
+    <p class="muted">{{ _("Заполните главное. Остальное можно добавить позже, черновик сохранится.") }}</p>{% endif %}
   </div>
 
-  {% for e in errors %}<div class="alert">{{ e }}</div>{% endfor %}
+  {% for e in errors %}<div class="alert">{{ e|msg }}</div>{% endfor %}
   <p class="draftnote" data-draftnote hidden>{{ icon("check") }} {{ _("Восстановили то, что вы не дописали в прошлый раз.") }} <button type="button" class="linkbtn" data-draft-clear>{{ _("Начать заново") }}</button></p>
 
-  <form method="post" class="panel form" enctype="multipart/form-data" data-postform>
-    <fieldset class="field">
+  <form method="post" class="panel form" enctype="multipart/form-data" data-postform{% if editing %} data-editing{% endif %}>
+    {% if editing %}<input type="radio" name="direction" value="{{ editing.direction.value }}" checked hidden>{% else %}<fieldset class="field">
       <legend>{{ _("Что вы хотите сделать?") }}</legend>
       <div class="choice">
         {% set dir = form.get("direction", "sale") %}
@@ -22,7 +25,7 @@
         <label><input type="radio" name="direction" value="buy" {% if dir == "buy" %}checked{% endif %}><span>{{ icon("bag") }}<b>{{ _("Купить") }}</b><small>{{ _("Запрос на 72 часа") }}</small></span></label>
         <label><input type="radio" name="direction" value="exchange" {% if dir == "exchange" %}checked{% endif %}><span>{{ icon("swap") }}<b>{{ _("Обменять") }}</b><small>{{ _("С доплатой или без") }}</small></span></label>
       </div>
-    </fieldset>
+    </fieldset>{% endif %}
 
     <label class="field"><span>{{ _("Название") }}</span>
       <input name="title" required minlength="3" maxlength="120" value="{{ form.get('title','') }}" placeholder="{{ _("Например, iPhone 15 Pro 256 ГБ") }}">
@@ -44,7 +47,7 @@
     <label class="field" data-district><span>{{ _("Район") }} <small class="muted">{{ _("необязательно; точный адрес не показываем никому") }}</small></span>
       <select name="district">
         <option value="">{{ _("Не указывать") }}</option>
-        {% for city, ds in districts.items() %}<optgroup label="{{ city|t }}" data-city="{{ city }}">{% for d in ds %}<option value="{{ d }}" {% if form.get('district') == d %}selected{% endif %}>{{ d }}</option>{% endfor %}</optgroup>{% endfor %}
+        {% for city, ds in districts.items() %}<optgroup label="{{ city|t }}" data-city="{{ city }}">{% for d in ds %}<option value="{{ d }}" {% if form.get('district') == d %}selected{% endif %}>{{ d|t }}</option>{% endfor %}</optgroup>{% endfor %}
       </select>
     </label>
 
@@ -88,6 +91,13 @@
       <textarea name="description" rows="5" maxlength="4000" placeholder="{{ _("Состояние, комплектация, причина продажи") }}">{{ form.get('description','') }}</textarea>
     </label>
 
+    {% if editing and editing.photos %}
+    <fieldset class="field"><legend>{{ _("Фото в объявлении") }}</legend>
+      <div class="editphotos">
+        {% for p in editing.photos %}<label class="editphoto"><input type="checkbox" name="drop_photo" value="{{ p.id }}"><img src="{{ p.thumb_url }}" alt="{{ _("Фото") }} {{ loop.index }}" loading="lazy"><span>{{ _("Удалить") }}</span></label>{% endfor %}
+      </div>
+    </fieldset>
+    {% endif %}
     <label class="upload" data-upload>
       <input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple hidden>
       {{ icon("plus") }}<b>{{ _("Добавить фото") }}</b><span>{{ _("До {n} фото, JPEG, PNG или WebP, до {mb} МБ каждое").format(n=max_photos, mb=max_photo_mb) }}</span>
@@ -98,15 +108,17 @@
       <span class="muted small" data-describe-note>{{ _("Подскажем заголовок, категорию и описание по первому фото. Проверьте и поправьте перед публикацией.") }}</span>
     </div>
 
-    <label class="field"><span>{{ _("Видео") }} <small class="muted">{{ _("необязательно; до {s} секунд, MP4, MOV или WebM, до {mb} МБ").format(s=max_video_sec, mb=max_video_mb) }}</small></span>
+    {% if not editing %}<label class="field"><span>{{ _("Видео") }} <small class="muted">{{ _("необязательно; до {s} секунд, MP4, MOV или WebM, до {mb} МБ").format(s=max_video_sec, mb=max_video_mb) }}</small></span>
       <span class="filepick"><input class="sr" type="file" name="video" accept="video/mp4,video/quicktime,video/webm" data-file><span class="btn btn--soft btn--sm filepick__btn">{{ icon("play") }} {{ _("Выбрать видео") }}</span><span class="filepick__name muted small" data-file-name>{{ _("Файл не выбран") }}</span></span>
     </label>
 
     <p class="muted small">{{ _("За сутки можно опубликовать до") }} {{ daily_publications }} {{ _("объявлений. Черновики в лимит не входят.") }}</p>
+    {% endif %}
     <div class="postactions">
       <button class="btn btn--soft btn--lg" type="button" data-preview aria-label="{{ _("Предпросмотр") }}">{{ icon("eye") }} <span class="postactions__lbl">{{ _("Предпросмотр") }}</span></button>
+      {% if editing %}<button class="btn btn--accent btn--lg" type="submit">{{ _("Сохранить") }}</button>{% else %}
       <button class="btn btn--soft btn--lg" type="submit" name="draft" value="1"><span class="postactions__lbl">{{ _("Сохранить черновик") }}</span><span class="postactions__short">{{ _("Черновик") }}</span></button>
-      <button class="btn btn--accent btn--lg" type="submit">{{ _("Опубликовать") }}</button>
+      <button class="btn btn--accent btn--lg" type="submit">{{ _("Опубликовать") }}</button>{% endif %}
     </div>
   </form>
   <dialog class="picker preview" data-preview-dlg aria-labelledby="preview-title">
@@ -123,7 +135,7 @@
     </article>
     <div class="postactions">
       <button class="btn btn--soft" type="button" data-preview-close>{{ _("Исправить") }}</button>
-      <button class="btn btn--accent" type="button" data-preview-publish>{{ _("Опубликовать") }}</button>
+      <button class="btn btn--accent" type="button" data-preview-publish>{{ _("Сохранить") if editing else _("Опубликовать") }}</button>
     </div>
   </dialog>
 </div>

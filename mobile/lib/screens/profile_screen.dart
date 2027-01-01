@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../i18n.dart';
 import '../api.dart';
@@ -36,7 +40,7 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            FilledButton.tonalIcon(
+            OutlinedButton.icon(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FavoritesScreen())),
               icon: const Icon(LucideIcons.heart),
               label: Text(tr('Избранное на этом устройстве')),
@@ -78,6 +82,15 @@ class _ProfileViewState extends State<_ProfileView> {
     super.dispose();
   }
 
+  Widget _menu(IconData icon, String label, Widget Function()? screen) => ListTile(
+        leading: Icon(icon, color: AppColors.accent),
+        title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+        trailing: Icon(LucideIcons.chevronRight, size: 18, color: AppColors.muted),
+        onTap: () => screen == null
+            ? showFeedbackDialog(context)
+            : Navigator.push(context, MaterialPageRoute(builder: (_) => screen())),
+      );
+
   @override
   Widget build(BuildContext context) {
     final a = widget.account;
@@ -98,52 +111,21 @@ class _ProfileViewState extends State<_ProfileView> {
         const SizedBox(height: 12),
         VerifiedSellerCard(accountId: a.id),
         const SizedBox(height: 12),
-        FilledButton.tonalIcon(
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyListingsScreen())),
-          icon: const Icon(LucideIcons.package),
-          label: Text(tr('Мои объявления')),
-        ),
-        const SizedBox(height: 8),
-        FilledButton.tonalIcon(
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatsScreen())),
-          icon: const Icon(LucideIcons.messageCircle),
-          label: Text(tr('Сообщения')),
-        ),
-        const SizedBox(height: 8),
-        FilledButton.tonalIcon(
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FavoritesScreen())),
-          icon: const Icon(LucideIcons.heart),
-          label: Text(tr('Избранное')),
-        ),
-        const SizedBox(height: 8),
-        FilledButton.tonalIcon(
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TasksScreen())),
-          icon: const Icon(LucideIcons.bot),
-          label: Text(tr('Мои поиски')),
-        ),
-        const SizedBox(height: 8),
-        FilledButton.tonalIcon(
-          onPressed: () => showFeedbackDialog(context),
-          icon: const Icon(LucideIcons.messageSquareWarning),
-          label: Text(tr('Обратная связь')),
-        ),
-        const SizedBox(height: 8),
-        FilledButton.tonalIcon(
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OrdersScreen())),
-          icon: const Icon(LucideIcons.package),
-          label: Text(tr('Покупки и продажи')),
-        ),
-        const SizedBox(height: 8),
-        FilledButton.tonalIcon(
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccessScreen())),
-          icon: const Icon(LucideIcons.badgeCheck),
-          label: Text(tr('Доступ и платежи')),
-        ),
-        const SizedBox(height: 8),
-        FilledButton.tonalIcon(
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
-          icon: const Icon(LucideIcons.bell),
-          label: Text(tr('Уведомления')),
+        Material(
+          color: AppColors.card,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16), side: BorderSide(color: AppColors.line)),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
+            _menu(LucideIcons.package, tr('Мои объявления'), () => const MyListingsScreen()),
+            _menu(LucideIcons.shoppingBag, tr('Покупки и продажи'), () => const OrdersScreen()),
+            _menu(LucideIcons.messageCircle, tr('Сообщения'), () => const ChatsScreen()),
+            _menu(LucideIcons.heart, tr('Избранное'), () => const FavoritesScreen()),
+            _menu(LucideIcons.bot, tr('Мои поиски'), () => const TasksScreen()),
+            _menu(LucideIcons.bell, tr('Уведомления'), () => const NotificationsScreen()),
+            _menu(LucideIcons.badgeCheck, tr('Доступ и платежи'), () => const AccessScreen()),
+            _menu(LucideIcons.messageSquareWarning, tr('Обратная связь'), null),
+          ]),
         ),
         const SizedBox(height: 16),
         TextField(controller: _name, maxLength: 60, decoration: InputDecoration(labelText: tr('Имя'))),
@@ -152,7 +134,7 @@ class _ProfileViewState extends State<_ProfileView> {
           builder: (context, snap) => DropdownButtonFormField<String>(
             initialValue: _city,
             decoration: InputDecoration(labelText: tr('Город')),
-            items: [for (final c in snap.data ?? [_city]) DropdownMenuItem(value: c, child: Text(c))],
+            items: [for (final c in snap.data ?? [_city]) DropdownMenuItem(value: c, child: Text(tr(c)))],
             onChanged: (v) => setState(() => _city = v ?? _city),
           ),
         ),
@@ -199,6 +181,21 @@ class _VerifiedSellerCardState extends State<VerifiedSellerCard> {
     try {
       final c = await Api.instance.startIdentity('egov');
       if (!mounted || c.status != 'pending') return;
+      if (c.provider != 'stub') {
+        final (qr, link) = await Api.instance.egovSign(c.id);
+        if (!mounted) return;
+        final res = await showModalBottomSheet<IdentityCheck>(
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (_) => _EgovSignSheet(checkId: c.id, qr: qr, link: link),
+        );
+        if (res != null) {
+          messenger.showSnackBar(SnackBar(
+              content: Text(res.status == 'verified' ? tr('Проверенный продавец: телефон и личность подтверждены') : tr(res.note))));
+        }
+        return;
+      }
       final iin = TextEditingController();
       final ok = await showModalBottomSheet<bool>(
         context: context,
@@ -273,12 +270,71 @@ class _VerifiedSellerCardState extends State<VerifiedSellerCard> {
                   ),
                 if (!verified && !pending && snap.hasData) ...[
                   const SizedBox(height: 10),
-                  FilledButton.tonal(onPressed: _busy ? null : _start, child: Text(tr('Подтвердить через eGov'))),
+                  OutlinedButton(onPressed: _busy ? null : _start, child: Text(tr('Подтвердить через eGov'))),
                 ],
               ]),
             ),
           );
         },
+      );
+}
+
+/// The signature in eGov Mobile: on this phone by a button, on another one by the QR. Closes itself with the result.
+class _EgovSignSheet extends StatefulWidget {
+  const _EgovSignSheet({required this.checkId, required this.qr, required this.link});
+  final String checkId, qr, link;
+
+  @override
+  State<_EgovSignSheet> createState() => _EgovSignSheetState();
+}
+
+class _EgovSignSheetState extends State<_EgovSignSheet> {
+  late final Timer _timer = Timer.periodic(const Duration(seconds: 3), (_) => _check());
+
+  @override
+  void initState() {
+    super.initState();
+    _timer;
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    try {
+      final c = (await Api.instance.identityChecks()).firstWhere((c) => c.id == widget.checkId);
+      if (mounted && _timer.isActive && c.status != 'pending') {
+        _timer.cancel();
+        Navigator.pop(context, c);
+      }
+    } catch (_) {
+      // offline while eGov Mobile is in front: the next tick asks again
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(tr('Подтверждение через eGov Mobile'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            if (widget.link.isNotEmpty)
+              FilledButton.icon(
+                onPressed: () => launchUrl(Uri.parse(widget.link), mode: LaunchMode.externalApplication),
+                icon: const Icon(LucideIcons.shieldCheck, size: 18),
+                label: Text(tr('Открыть eGov Mobile на этом телефоне')),
+              ),
+            const SizedBox(height: 12),
+            Center(child: Image.memory(base64Decode(widget.qr), width: 220, height: 220, semanticLabel: tr('QR-код для eGov Mobile'))),
+            const SizedBox(height: 12),
+            Text(tr('Мы сохраним только дату и результат проверки. ИИН, ФИО и адрес не храним и не показываем.'),
+                style: TextStyle(color: AppColors.muted, fontSize: 13)),
+          ]),
+        ),
       );
 }
 

@@ -33,7 +33,7 @@
       <label class="field"><span>{{ _("Код из приложения") }}</span>
         <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" class="otp" required autofocus>
       </label>
-      {% if error %}<div class="alert">{{ error|t }}</div>{% endif %}
+      {% if error %}<div class="alert">{{ error|msg }}</div>{% endif %}
       <button class="btn btn--accent btn--lg btn--block" type="submit">{{ _("Подтвердить") }}</button>
       <p class="fine">{{ _("Без этого шага аккаунт работает как обычный: объявления, чаты и заказы доступны.") }}</p>
     {% endif %}

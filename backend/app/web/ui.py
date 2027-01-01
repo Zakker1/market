@@ -17,6 +17,7 @@ from ..core.config import settings
 from ..core.models import Account, Direction, MatchType
 from ..core.rbac import ROLE_NAMES, Perm, can
 from ..modules import listings as lst
+from .assets import AssetVersions
 
 templates = Jinja2Templates(directory=Path(__file__).resolve().parent.parent / "templates")
 
@@ -68,8 +69,10 @@ EVENT_NAMES = {
 }
 
 templates.env.add_extension("jinja2.ext.i18n")
+templates.env.add_extension(AssetVersions)
 templates.env.install_gettext_callables(i18n.gettext, i18n.ngettext, newstyle=True)
 templates.env.filters["t"] = i18n.gettext  # for labels that come from data: categories, statuses
+templates.env.filters["msg"] = i18n.message  # finished messages: errors from the API layer
 templates.env.filters["money"] = money
 
 
@@ -119,6 +122,8 @@ templates.env.filters["reason_t"] = reason_t
 BRAND_HUES = (190, 196, 202, 208, 214, 182, 176, 220, 198, 38)
 templates.env.filters["brand_hue"] = lambda h: BRAND_HUES[int(h or 0) % len(BRAND_HUES)]
 templates.env.globals["public_url"] = settings.public_url.rstrip("/")
+templates.env.globals["now_year"] = lambda: datetime.now(KZ_TIME).year
+templates.env.globals["dev_site"] = settings.environment == "development"
 templates.env.globals["hero_3d"] = settings.hero_3d
 # «№ FB90-D281-053A» instead of «fb90d281053a»: the same unguessable id, easy to read out to support
 templates.env.filters["order_no"] = lambda oid: "-".join(str(oid).upper()[i:i + 4] for i in range(0, len(str(oid)), 4))

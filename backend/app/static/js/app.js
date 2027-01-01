@@ -711,6 +711,7 @@
 
     /* Autosave (ADV-002): unfinished text stays in this browser until it is sent; "Сохранить черновик"
        stores it on the server, so it is available on every device */
+    const editing = pf.hasAttribute("data-editing"); // an existing listing: the unfinished new one stays as it was
     const DKEY = "sauda:postdraft", note = $("[data-draftnote]");
     const fields = () => $$("input, select, textarea", pf).filter((f) => f.name && f.type !== "file" && f.type !== "hidden");
     const snapshot = () => {
@@ -719,7 +720,7 @@
       return out;
     };
     const title = $('[name="title"]', pf), restored = {};
-    if (title && !title.value) {
+    if (title && !title.value && !editing) {
       try {
         const saved = JSON.parse(localStorage.getItem(DKEY) || "null");
         if (saved && Object.keys(saved).length) {
@@ -733,10 +734,10 @@
       } catch { /* a broken entry is ignored */ }
     }
     let timer = 0;
-    const save = () => { clearTimeout(timer); timer = setTimeout(() => { try { localStorage.setItem(DKEY, JSON.stringify(snapshot())); } catch { /* storage full or off */ } }, 400); };
+    const save = () => { if (editing) return; clearTimeout(timer); timer = setTimeout(() => { try { localStorage.setItem(DKEY, JSON.stringify(snapshot())); } catch { /* storage full or off */ } }, 400); };
     pf.addEventListener("input", save);
     pf.addEventListener("change", save);
-    pf.addEventListener("submit", () => { clearTimeout(timer); localStorage.removeItem(DKEY); });
+    pf.addEventListener("submit", () => { clearTimeout(timer); if (!editing) localStorage.removeItem(DKEY); });
     $("[data-draft-clear]")?.addEventListener("click", () => { localStorage.removeItem(DKEY); location.reload(); });
 
     /* Preview (ADV-001): the listing as buyers will see it, built from the form without sending it */
@@ -868,7 +869,7 @@
       $$("input[name=ids]", form).forEach((box) => { box.checked = all.checked; });
     });
     form.addEventListener("submit", (e) => {
-      if (!$$("input[name=ids]:checked", form).length) { e.preventDefault(); alert(tr("Отметьте объявления")); }
+      if (!$$("input[name=ids]:checked", form).length) { e.preventDefault(); toast(tr("Отметьте объявления")); }
     });
   });
 
@@ -1253,6 +1254,26 @@
     scope.addEventListener("change", update);
     update();
   });
+})();
+
+// «Проверенный продавец»: the QR page waits until the signature in eGov Mobile is checked.
+(() => {
+  const box = document.querySelector("[data-sign-poll]");
+  if (!box) return;
+  const until = Date.now() + 5 * 60 * 1000;
+  const tick = async () => {
+    try {
+      const r = await fetch(box.dataset.signPoll, { credentials: "same-origin" });
+      if (r.ok && (await r.json()).status !== "pending") { location.href = "/profile#identity"; return; }
+    } catch (_) { /* offline for a moment: try again */ }
+    if (Date.now() > until) {
+      box.querySelector("[data-sign-live]").hidden = true;
+      box.querySelector("[data-sign-late]").hidden = false;
+      return;
+    }
+    setTimeout(tick, 2500);
+  };
+  tick();
 })();
 
 // Safe deal: the seller's QR screen waits for the payment and shows «Оплачено» without a reload.

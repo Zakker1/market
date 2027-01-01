@@ -336,11 +336,13 @@ class _StayCardState extends State<StayCard> {
             children: [
               Text(tr('Гостей')),
               IconButton(
+                tooltip: tr('Меньше гостей'),
                 onPressed: guests > 1 ? () => setState(() => guests--) : null,
                 icon: const Icon(LucideIcons.minus),
               ),
               Text('$guests', style: const TextStyle(fontWeight: FontWeight.w700)),
               IconButton(
+                tooltip: tr('Больше гостей'),
                 onPressed: beds == 0 || guests < beds ? () => setState(() => guests++) : null,
                 icon: const Icon(LucideIcons.plus),
               ),

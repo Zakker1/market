@@ -272,8 +272,10 @@ def housekeeping() -> None:
         notify.notify(owner, "listing", "Объявление ещё актуально?", STALE_TEXT[days].format(t=title),
                       f"/listing/{lid}", dedup_key=f"stale:{lid}:{days}")
     repo.purge_history()  # USER-002: 90 days
+    from . import shipping
     from .orders import auto_release
 
+    shipping.sync()  # where the parcels of the delivery company are
     auto_release()  # safe deal: shipped orders with no code and no complaint after 14 days
     weekly_digest()
 

@@ -18,7 +18,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..core import notify, realty, repo
+from ..core import i18n, notify, realty, repo
 from ..core.models import Account, Listing, ListingStatus, ModerationCase
 from ..core.rbac import Perm, require
 
@@ -98,7 +98,7 @@ def check(listing: Listing) -> CheckResult:
     if listing.direction.value == "sale" and listing.price > 0:
         prices = repo.category_prices(listing.category, "sale")
         if listing.category in realty.REALTY:  # a night or a month of rent is not compared with a sale price
-            prices = [x.price for x in repo.find_listings(direction=listing.direction, categories_in={listing.category})
+            prices = [x.price for x in repo.find_briefs(direction=listing.direction, categories_in={listing.category})
                       if x.price > 0 and realty.deal(x) == realty.deal(listing)]
         if len(prices) >= MIN_PRICE_SAMPLES and listing.price < Decimal(median(prices)) * CHEAP_FACTOR:
             result.flag("review", "Цена намного ниже обычной для категории")
@@ -245,7 +245,7 @@ class QueueItem(BaseModel):
 
 @router.get("/reasons", response_model=dict[str, str])
 def report_reasons():
-    return REPORT_REASONS
+    return {k: i18n.gettext(v) for k, v in REPORT_REASONS.items()}
 
 
 @router.get("/queue", response_model=list[QueueItem])

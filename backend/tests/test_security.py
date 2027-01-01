@@ -84,7 +84,8 @@ def test_other_people_cannot_touch_my_listing():
     assert client.get(f"{API}/listings/{x['id']}/stats", headers=h).status_code == 404
 
 
-def test_staff_pages_hidden_from_users():
+def test_staff_pages_hidden_from_users(monkeypatch):
+    monkeypatch.setattr("app.core.repo.has_admin", lambda: True)  # without any admin a dev copy explains how to make one
     client.cookies.set("sauda_session", login_as("+77010000102"))
     try:
         for path in ("/admin", "/moderation"):

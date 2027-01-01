@@ -33,7 +33,7 @@ jobs:
       API_URL: ${{ vars.SAUDA_API_URL }}
       SAUDA_HOST: ${{ vars.SAUDA_HOST }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable

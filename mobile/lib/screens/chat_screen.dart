@@ -19,7 +19,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
   late Future<List<Conversation>> _future = Api.instance.chats();
 
   Future<void> _reload() async {
-    setState(() => _future = Api.instance.chats());
+    setState(() { _future = Api.instance.chats(); });
     await _future;
   }
 
@@ -215,6 +215,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
+                  tooltip: tr('Отправить'),
                   onPressed: _sending ? null : _send,
                   icon: const Icon(LucideIcons.send),
                 ),

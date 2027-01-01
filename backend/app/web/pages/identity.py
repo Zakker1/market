@@ -4,10 +4,10 @@ from __future__ import annotations
 from urllib.parse import quote
 
 from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from ...core.config import settings
-from ..ui import need_user, render
+from ..ui import need_user, render, user_of
 
 router = APIRouter(include_in_schema=False)
 
@@ -57,7 +57,7 @@ def identity_test_submit(request: Request, check_id: str, ok: str = Form("0")):
 
 @router.get("/identity/egov/{check_id}", response_class=HTMLResponse)
 def identity_egov_page(request: Request, check_id: str):
-    """Development stand-in for eGov Mobile: the real provider shows its own QR and returns the signed IIN."""
+    """The QR for eGov Mobile; in development a stand-in form."""
     from ...core import egov
     from ...modules import identity
     from ...modules.orders import qr_svg
@@ -66,10 +66,33 @@ def identity_egov_page(request: Request, check_id: str):
     if isinstance(user, RedirectResponse):
         return user
     mine = {c.id: c for c in identity.checks(user.id)}
-    if not isinstance(egov.provider(), egov.StubProvider) or check_id not in mine or mine[check_id].method != "egov":
+    provider = egov.provider()
+    if provider is None or check_id not in mine or mine[check_id].method != "egov":
         raise HTTPException(404)
+    if mine[check_id].status != "pending":
+        return RedirectResponse("/profile#identity", status_code=303)
+    if isinstance(provider, egov.SigexProvider):
+        signing, error = None, ""
+        try:
+            signing = identity.egov_sign(user, check_id)
+        except HTTPException as exc:
+            error = str(exc.detail)
+        return render(request, "identity_sign.html", check=mine[check_id], signing=signing, error=error)
     return render(request, "identity_egov.html", check=mine[check_id],
                   qr=qr_svg(f"{settings.public_url.rstrip('/')}/identity/egov/{check_id}"))
+
+
+@router.get("/identity/egov/{check_id}/status")
+def identity_egov_status(request: Request, check_id: str):
+    from ...modules import identity
+
+    user = user_of(request)
+    if not user:
+        raise HTTPException(401)
+    check = next((c for c in identity.checks(user.id) if c.id == check_id), None)
+    if check is None:
+        raise HTTPException(404)
+    return JSONResponse({"status": check.status})
 
 
 @router.post("/identity/egov/{check_id}")

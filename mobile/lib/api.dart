@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -66,6 +67,7 @@ class Listing {
         ownerId = j['owner_id'],
         reservedUntil = _date(j['reserved_until']),
         reserveExtended = j['reserve_extended'] ?? false,
+        staleStage = j['stale_stage'] ?? 0,
         expiresAt = _date(j['expires_at']),
         photos = [
           for (final p in (j['photos'] as List? ?? []))
@@ -90,6 +92,7 @@ class Listing {
   final String? ownerId;
   final DateTime? reservedUntil, expiresAt;
   final bool reserveExtended;
+  final int staleStage; // 30 and 45 days without an answer: reminded, 60: shown lower
 
   bool get priceDropped => priceHistory.length > 1 && priceHistory.last.price < priceHistory.first.price;
 }
@@ -424,7 +427,9 @@ class Order {
         actions = [for (final a in (j['actions'] as List? ?? [])) a as String],
         canReview = j['can_review'] ?? false,
         reviewRating = j['review_rating'],
-        disputeId = j['dispute_id'];
+        disputeId = j['dispute_id'],
+        delivery = j['delivery'] == null ? null : OrderDelivery.fromJson(j['delivery']);
+  final OrderDelivery? delivery; // a delivery company is connected and the parcel goes by it
   final String id, listingId, title, method, mode, status, statusName, role, buyerPhone, tracking, note;
   final bool canReview; // the buyer closed the order with the receipt code
   final int? reviewRating, disputeId;
@@ -435,6 +440,42 @@ class Order {
   final List<String> actions;
   bool get remote => mode == 'remote';
   bool get isSeller => role == 'seller';
+}
+
+/// The delivery company inside an order: the buyer picks an office, the seller makes the request.
+class OrderDelivery {
+  OrderDelivery.fromJson(Map<String, dynamic> j)
+      : company = j['company'] ?? '',
+        canChoose = j['can_choose'] ?? false,
+        canSend = j['can_send'] ?? false,
+        city = j['city'] ?? '',
+        point = j['point'] ?? '',
+        cost = j['cost'] ?? 0,
+        registered = j['registered'] ?? false,
+        status = j['status'] ?? '';
+  final String company, city, point, status;
+  final bool canChoose, canSend, registered;
+  final int cost;
+}
+
+class DeliveryPoint {
+  DeliveryPoint.fromJson(Map<String, dynamic> j)
+      : code = j['code'],
+        address = j['address'] ?? '',
+        hours = j['hours'] ?? '';
+  final String code, address, hours;
+}
+
+class DeliveryPoints {
+  DeliveryPoints.fromJson(Map<String, dynamic> j)
+      : city = j['city'] ?? '',
+        cost = j['cost'] ?? 0,
+        daysMin = j['days_min'] ?? 0,
+        daysMax = j['days_max'] ?? 0,
+        points = [for (final p in (j['points'] as List? ?? [])) DeliveryPoint.fromJson(p)];
+  final String city;
+  final int cost, daysMin, daysMax;
+  final List<DeliveryPoint> points;
 }
 
 class DisputeMessage {
@@ -472,8 +513,9 @@ class IdentityCheck {
       : id = j['id'],
         method = j['method'],
         status = j['status'],
-        note = j['note'] ?? '';
-  final String id, method, status, note;
+        note = j['note'] ?? '',
+        provider = j['provider'] ?? '';
+  final String id, method, status, note, provider; // provider: stub (development) | sigex (a real signature)
 }
 
 class SellerReview {
@@ -573,12 +615,14 @@ class Api {
         await logout();
       }
     }
+    unawaited(loadHearts()); // the start of the app does not wait for the hearts
   }
 
   Future<dynamic> _send(String method, String path, {Object? body, Map<String, dynamic>? query}) async {
     final uri = Uri.parse('$apiUrl$path').replace(queryParameters: query);
     final headers = {
       'Content-Type': 'application/json',
+      'Accept-Language': appLang.value, // the reason of a refusal comes in the language of the app
       if (_token != null) 'Authorization': 'Bearer $_token',
     };
     final req = http.Request(method, uri)..headers.addAll(headers);
@@ -648,7 +692,30 @@ class Api {
     account.value = Account.fromJson(data['account']);
     await SecureStore.instance.write('token', _token!);
     await mergeGuestFavorites();
+    await loadHearts();
   }
+
+  /// Every heart in the app reads this set, so a card, the listing and «Избранное» always agree.
+  final hearts = ValueNotifier<Set<String>>(const {});
+
+  Future<void> loadHearts() async {
+    try {
+      hearts.value = _token == null ? (await guestFavoriteIds()).toSet() : await favoriteIds();
+    } catch (_) {} // offline: the hearts stay as they were
+  }
+
+  /// The heart on a card: saved in the account, or on the device before sign-in. Returns whether it is now on.
+  Future<bool> toggleHeart(String id) async {
+    if (_token == null) return toggleGuestFavorite(id);
+    if (hearts.value.contains(id)) {
+      await removeFavorite(id);
+      return false;
+    }
+    await saveFavorite(id);
+    return true;
+  }
+
+  void _heart(String id, bool on) => hearts.value = on ? {...hearts.value, id} : ({...hearts.value}..remove(id));
 
   // ---- guest favorites (USER-001): kept on the device, joined with the account after sign-in without duplicates.
   // Listing ids are not secrets, so SharedPreferences is enough here.
@@ -664,6 +731,7 @@ class Api {
     final on = !ids.remove(id);
     if (on) ids.insert(0, id);
     await prefs.setStringList(_guestFavKey, ids.take(200).toList());
+    _heart(id, on);
     return on;
   }
 
@@ -706,6 +774,7 @@ class Api {
     _token = null;
     account.value = null;
     await SecureStore.instance.delete('token');
+    await loadHearts();
   }
 
   Future<Listing> createListing(Map<String, dynamic> body) async =>
@@ -792,10 +861,16 @@ class Api {
 
   Future<Set<String>> favoriteIds() async => {for (final id in await _send('GET', '/favorites/ids')) id as String};
 
-  Future<Favorite> saveFavorite(String id, {bool? watch}) async =>
-      Favorite.fromJson(await _send('PUT', '/favorites/$id', body: {'watch': ?watch}));
+  Future<Favorite> saveFavorite(String id, {bool? watch}) async {
+    final f = Favorite.fromJson(await _send('PUT', '/favorites/$id', body: {'watch': ?watch}));
+    _heart(id, true);
+    return f;
+  }
 
-  Future<void> removeFavorite(String id) async => _send('DELETE', '/favorites/$id');
+  Future<void> removeFavorite(String id) async {
+    await _send('DELETE', '/favorites/$id');
+    _heart(id, false);
+  }
 
   Future<(bool paywall, List<PaymentPlan> plans)> paymentPlans() async {
     final data = await _send('GET', '/payments/plans');
@@ -833,6 +908,10 @@ class Api {
   Future<Order> orderAction(String id, String action, [Map<String, dynamic> body = const {}]) async =>
       Order.fromJson(await _send('POST', '/orders/$id/$action', body: body));
 
+  /// Offices of the delivery company: for the buyer in [city], for the seller in the listing's city.
+  Future<DeliveryPoints> deliveryPoints(String orderId, [String city = '']) async =>
+      DeliveryPoints.fromJson(await _send('GET', '/orders/$orderId/points', query: {if (city.isNotEmpty) 'city': city}));
+
   /// The seller's QR for a listing and the order paid since [since] (polled by the QR screen).
   Future<(String url, Order? paid)> sellerQr(String listingId, DateTime since) async {
     final j = await _send('GET', '/orders/qr/$listingId', query: {'since': since.toUtc().toIso8601String()});
@@ -865,6 +944,12 @@ class Api {
 
   Future<IdentityCheck> startIdentity(String method) async =>
       IdentityCheck.fromJson(await _send('POST', '/identity', body: {'method': method}));
+
+  /// A one-time request for a signature: the QR picture (base64) and the link that opens eGov Mobile on this phone.
+  Future<(String qr, String link)> egovSign(String checkId) async {
+    final j = await _send('POST', '/identity/$checkId/egov-sign');
+    return (j['qr'] as String, (j['link'] ?? '') as String);
+  }
 
   /// Development stand-in for eGov Mobile (the real one returns the IIN from a signed certificate).
   Future<IdentityCheck> egovStub(String checkId, String iin, bool ok) async =>
@@ -900,11 +985,23 @@ class Api {
   Future<Listing> extendReserve(String id) async =>
       Listing.fromJson(await _send('POST', '/listings/$id/reserve/extend'));
 
+  Future<Listing> editListing(String id, Map<String, dynamic> body) async =>
+      Listing.fromJson(await _send('PATCH', '/listings/$id', body: body));
+
+  Future<Listing> changePrice(String id, num price) async =>
+      Listing.fromJson(await _send('PATCH', '/listings/$id/price', body: {'price': '$price'}));
+
+  Future<Listing> deletePhoto(String id, int photoId) async =>
+      Listing.fromJson(await _send('DELETE', '/listings/$id/photos/$photoId'));
+
+  /// «Да, актуально»: the listing of a seller who was away is fresh again.
+  Future<Listing> confirmRelevant(String id) async => Listing.fromJson(await _send('POST', '/listings/$id/confirm'));
+
   Future<Listing> copyListing(String id) async => Listing.fromJson(await _send('POST', '/listings/$id/copy'));
 
   Future<dynamic> _upload(String path, Uint8List bytes, String filename, {int seconds = 60}) async {
     final req = http.MultipartRequest('POST', Uri.parse('$apiUrl$path'))
-      ..headers.addAll({if (_token != null) 'Authorization': 'Bearer $_token'})
+      ..headers.addAll({'Accept-Language': appLang.value, if (_token != null) 'Authorization': 'Bearer $_token'})
       ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
     final res = await http.Response.fromStream(await req.send().timeout(Duration(seconds: seconds)));
     final data = res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));

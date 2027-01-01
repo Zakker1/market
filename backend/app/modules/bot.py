@@ -14,7 +14,7 @@ from fastapi import APIRouter, Header
 from pydantic import BaseModel
 
 from ..core import nlp, realty, repo
-from ..core.models import Condition, Direction, Listing, ListingStatus, Match, MatchType, SearchTaskParams
+from ..core.models import Condition, Direction, Listing, ListingStatus, Match, MatchType, SearchTaskParams, SellerType
 
 router = APIRouter(prefix="/bot", tags=["bot"])
 
@@ -28,7 +28,7 @@ def parse_request(text: str) -> SearchTaskParams:
                             language=p.language, unclear=p.unclear)
 
 
-def _score(listing: Listing, keywords: list[str]) -> float:
+def _score(listing: repo.Brief, keywords: list[str]) -> float:
     if not keywords:
         return 0.0
     hay = " ".join([listing.title, *listing.attributes.values()]).lower()
@@ -36,25 +36,57 @@ def _score(listing: Listing, keywords: list[str]) -> float:
     return hits / len(keywords)
 
 
+def _pool(p: SearchTaskParams) -> list[repo.Brief]:
+    """What the bot chooses from: listings on sale, or exactly what the saved catalog search shows."""
+    if not p.filters:
+        return repo.find_briefs(direction=Direction.sale, statuses=(ListingStatus.active,),
+                                categories_in=repo.child_slugs(p.category) if p.category else None)
+    from . import search
+
+    f = p.filters
+    one = lambda k: f.get(k) if isinstance(f.get(k), str) and f.get(k) else None
+    many = lambda k: [v for v in f.get(k) or [] if isinstance(v, str)] if isinstance(f.get(k), list) else []
+    price = one("price_min")
+    found = search.search_briefs(
+        None, Direction(one("direction")) if one("direction") in ("buy", "exchange") else Direction.sale, p.category, p.city,
+        Decimal(price) if price and price.isdigit() else None, None, None, "new", search.parse_attrs(many("attr")),
+        seller_type=SellerType(one("seller_type")) if one("seller_type") in ("private", "business") else None,
+        with_photo=bool(one("with_photo")), delivery=bool(one("delivery")), district=one("district"),
+        ranges=search.parse_ranges(many("range")))
+    return [x for x in found if x.status == ListingStatus.active]
+
+
+def _deviations(x: repo.Brief, p: SearchTaskParams) -> list[str]:
+    """Where a listing differs from the request although the words and the price fit."""
+    out = []
+    if p.city and x.city != p.city:
+        out.append("другой город")
+    if p.condition and x.condition != p.condition.value:
+        out.append("не новое" if p.condition == Condition.new else "новое, а не б/у")
+    return out
+
+
 def find_matches(p: SearchTaskParams) -> list[Match]:
-    pool = repo.find_listings(direction=Direction.sale, statuses=(ListingStatus.active,),
-                              categories_in=repo.child_slugs(p.category) if p.category else None)
+    pool = _pool(p)
     pool = [x for x in pool if not x.stale]  # ADV-007: the bot does not offer listings of inactive sellers
-    if p.city:
-        pool = [x for x in pool if x.city == p.city] or pool
     scored = sorted(((x, _score(x, p.keywords)) for x in pool), key=lambda t: -t[1])
     relevant = [(x, s) for x, s in scored if s >= 0.34 or (p.category and not p.keywords)]
+    # Nothing suitable in this city or condition: the others are shown, and each says how it differs.
+    if p.city:
+        relevant = [t for t in relevant if t[0].city == p.city] or ([] if p.filters else relevant)
+    if p.condition:
+        relevant = [t for t in relevant if t[0].condition == p.condition.value] or ([] if p.filters else relevant)
 
     # Budget is for the whole batch when quantity > 1, otherwise for one item.
     def fits(total: Decimal) -> bool:
         return p.budget_max is None or total <= p.budget_max
 
-    matches: list[Match] = []
+    matches: list[dict] = []
     used: set[str] = set()
     for x, s in relevant:
         total = x.price * p.quantity
-        if x.quantity >= p.quantity and fits(total):
-            matches.append(Match(type=MatchType.full, listings=[x], total_quantity=p.quantity, take=[p.quantity],
+        if x.quantity >= p.quantity and fits(total) and not _deviations(x, p):
+            matches.append(dict(type=MatchType.full, listings=[x], total_quantity=p.quantity, take=[p.quantity],
                                  total_price=total, confidence=round(0.6 + 0.4 * s, 2),
                                  reason="Все указанные критерии совпадают"))
             used.add(x.id)
@@ -70,7 +102,7 @@ def find_matches(p: SearchTaskParams) -> list[Match]:
             if have >= p.quantity:
                 break
         if len(batch) > 1 and have >= p.quantity and fits(total):
-            matches.append(Match(type=MatchType.aggregate, listings=batch, total_quantity=have, take=takes,
+            matches.append(dict(type=MatchType.aggregate, listings=batch, total_quantity=have, take=takes,
                                  total_price=total, confidence=0.7,
                                  reason=f"Партия собрана из {len(batch)} объявлений"))
             used.update(x.id for x in batch)
@@ -78,7 +110,7 @@ def find_matches(p: SearchTaskParams) -> list[Match]:
     for x, s in relevant:
         if x.id in used:
             continue
-        gaps = []
+        gaps = _deviations(x, p)
         if x.quantity < p.quantity:
             gaps.append(f"в наличии {x.quantity} из {p.quantity}")
         if not fits(x.price * min(p.quantity, x.quantity)):
@@ -88,13 +120,16 @@ def find_matches(p: SearchTaskParams) -> list[Match]:
         reason = "Отклонения: " + ", ".join(gaps) if gaps else "Совпадают не все характеристики"
         if kind == MatchType.undetermined:
             reason = "Недостаточно данных для точной оценки"
-        matches.append(Match(type=kind, listings=[x], total_quantity=min(x.quantity, p.quantity),
+        matches.append(dict(type=kind, listings=[x], total_quantity=min(x.quantity, p.quantity),
                              take=[min(x.quantity, p.quantity)],
                              total_price=x.price * min(x.quantity, p.quantity),
                              confidence=round(0.3 + 0.4 * s, 2), reason=reason))
     order = [MatchType.full, MatchType.aggregate, MatchType.partial, MatchType.undetermined]
-    matches.sort(key=lambda m: (order.index(m.type), -m.confidence))
-    return matches[:8]
+    matches.sort(key=lambda m: (order.index(m["type"]), -m["confidence"]))
+    matches = matches[:8]
+    full = {x.id: x for x in repo.hydrate([x for m in matches for x in m["listings"]])}
+    return [Match(**{**m, "listings": [full[x.id] for x in m["listings"]]}) for m in matches
+            if all(x.id in full for x in m["listings"])]
 
 
 class ParseIn(BaseModel):
@@ -127,7 +162,7 @@ def price_note(listing: Listing) -> dict | None:
     """A neutral note when the price is far from similar listings. Never a verdict about the seller (BOT-007)."""
     if listing.direction != Direction.sale or listing.price <= 0:
         return None
-    pool = [x for x in repo.find_listings(direction=Direction.sale, categories_in={listing.category})
+    pool = [x for x in repo.find_briefs(direction=Direction.sale, categories_in={listing.category})
             if x.id != listing.id and x.price > 0 and realty.deal(x) == realty.deal(listing)]  # a night ≠ a flat
     words = set(nlp.keywords(nlp.normalize(listing.title)))
     similar = [x for x in pool if words & set(nlp.keywords(nlp.normalize(x.title)))]
@@ -152,7 +187,7 @@ def price_market(listing: Listing) -> dict | None:
     """Prices of similar listings for the «Цены на похожие» strip: neutral facts, no verdict."""
     if listing.direction != Direction.sale or listing.price <= 0:
         return None
-    pool = [x for x in repo.find_listings(direction=Direction.sale, categories_in={listing.category})
+    pool = [x for x in repo.find_briefs(direction=Direction.sale, categories_in={listing.category})
             if x.id != listing.id and x.price > 0 and realty.deal(x) == realty.deal(listing)]  # a night ≠ a flat
     words = set(nlp.keywords(nlp.normalize(listing.title)))
     sample = [x for x in pool if words & set(nlp.keywords(nlp.normalize(x.title)))]

@@ -314,7 +314,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       return Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(empty, textAlign: TextAlign.center)));
     }
     return RefreshIndicator(
-      onRefresh: () async => setState(() => _future = Api.instance.orders()),
+      onRefresh: () async => setState(() { _future = Api.instance.orders(); }),
       child: ListView.separated(
         itemCount: items.length,
         separatorBuilder: (_, _) => Divider(height: 1, color: AppColors.line),
@@ -329,7 +329,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             ]),
             onTap: () async {
               await Navigator.push(context, MaterialPageRoute(builder: (_) => OrderScreen(id: o.id)));
-              setState(() => _future = Api.instance.orders());
+              setState(() { _future = Api.instance.orders(); });
             },
           );
         },
@@ -385,7 +385,7 @@ class _OrderScreenState extends State<OrderScreen> {
       final o = await Api.instance.orderAction(widget.id, action, body);
       if (!mounted) return;
       HapticFeedback.selectionClick();
-      setState(() => _future = Future.value(o));
+      setState(() { _future = Future.value(o); });
       if (done != null) _snack(context, done);
     } on ApiException catch (e) {
       if (mounted) _snack(context, e.message);
@@ -434,7 +434,7 @@ class _OrderScreenState extends State<OrderScreen> {
     }
   }
 
-  void _reload() => setState(() => _future = Api.instance.order(widget.id));
+  void _reload() => setState(() { _future = Api.instance.order(widget.id); });
 
   Widget _step(String label, DateTime? when) => Expanded(
         child: Column(children: [
@@ -461,7 +461,7 @@ class _OrderScreenState extends State<OrderScreen> {
           final o = snap.data!;
           final steps = o.status != 'cancelled' && !(o.method == 'qr' && o.status == 'completed');
           return RefreshIndicator(
-            onRefresh: () async => setState(() => _future = Api.instance.order(widget.id)),
+            onRefresh: () async => setState(() { _future = Api.instance.order(widget.id); }),
             child: ListView(padding: const EdgeInsets.all(20), children: [
               Text(o.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               if (o.isSeller && o.buyerPhone.isNotEmpty)
@@ -482,6 +482,7 @@ class _OrderScreenState extends State<OrderScreen> {
                   _step(tr('Получено'), o.completedAt),
                 ]),
               ],
+              if (o.delivery != null) _DeliveryBox(order: o, onChanged: _reload),
               if (o.tracking.isNotEmpty) Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Text('${tr('Трек-номер')}: ${o.tracking}'),
@@ -495,13 +496,13 @@ class _OrderScreenState extends State<OrderScreen> {
                 FilledButton.icon(
                   onPressed: _busy ? null : () async {
                     await payOrder(context, o);
-                    if (mounted) setState(() => _future = Api.instance.order(widget.id));
+                    if (mounted) setState(() { _future = Api.instance.order(widget.id); });
                   },
                   icon: const Icon(LucideIcons.check, size: 18),
                   label: Text('${tr('Оплатить')} ${money(o.amount)}'),
                 ),
               if (o.actions.contains('ship')) ...[
-                if (o.remote)
+                if (o.remote && !(o.delivery?.registered ?? false))
                   TextField(controller: _tracking, maxLength: 60, decoration: InputDecoration(labelText: tr('Трек-номер (необязательно)'))),
                 FilledButton.icon(
                   onPressed: _busy ? null : () => _do('ship', {'tracking': _tracking.text.trim()}, tr('Отмечено. Покупатель получил код')),
@@ -527,7 +528,11 @@ class _OrderScreenState extends State<OrderScreen> {
                 ),
                 const SizedBox(height: 8),
                 FilledButton.icon(
-                  onPressed: _busy ? null : () => _do('receive', {'code': _code.text}, tr('Сделка завершена')),
+                  onPressed: _busy
+                      ? null
+                      : () => _code.text.trim().length < 6
+                          ? _snack(context, tr('Введите 6 цифр кода получения'))
+                          : _do('receive', {'code': _code.text}, tr('Сделка завершена')),
                   icon: const Icon(LucideIcons.check, size: 18),
                   label: Text(tr('Товар получен')),
                 ),
@@ -561,6 +566,164 @@ class _OrderScreenState extends State<OrderScreen> {
   }
 }
 
+
+/// The parcel goes by a delivery company: the buyer picks an office, the seller makes the request.
+class _DeliveryBox extends StatefulWidget {
+  const _DeliveryBox({required this.order, required this.onChanged});
+  final Order order;
+  final VoidCallback onChanged;
+
+  @override
+  State<_DeliveryBox> createState() => _DeliveryBoxState();
+}
+
+class _DeliveryBoxState extends State<_DeliveryBox> {
+  final _name = TextEditingController();
+  final _weight = TextEditingController(text: '1');
+  List<String> _cities = const [];
+  DeliveryPoints? _points;
+  String? _point;
+  bool _busy = false;
+
+  OrderDelivery get _d => widget.order.delivery!;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_d.canSend) _load();
+    if (_d.canChoose) {
+      Api.instance.cities().then((c) => mounted ? setState(() => _cities = c) : null, onError: (_) => null);
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _weight.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() work) async {
+    setState(() => _busy = true);
+    try {
+      await work();
+    } on ApiException catch (e) {
+      if (mounted) _snack(context, e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _load([String city = '']) => _run(() async {
+        final p = await Api.instance.deliveryPoints(widget.order.id, city);
+        if (mounted) setState(() { _points = p; _point = null; });
+      });
+
+  Future<void> _save(String action, Map<String, dynamic> body, String done) => _run(() async {
+        await Api.instance.orderAction(widget.order.id, action, body);
+        if (mounted) _snack(context, done);
+        widget.onChanged();
+      });
+
+  void _choose() {
+    if (_point == null) return _snack(context, tr('Выберите пункт из списка'));
+    if (_name.text.trim().length < 3) return _snack(context, tr('Укажите имя и фамилию получателя'));
+    _save('point', {'city': _points!.city, 'code': _point, 'name': _name.text.trim()}, tr('Пункт выдачи сохранён'));
+  }
+
+  void _send() {
+    final kg = double.tryParse(_weight.text.trim().replaceAll(',', '.')) ?? 0;
+    if (_point == null) return _snack(context, tr('Выберите пункт из списка'));
+    if (kg <= 0 || kg > 30) return _snack(context, tr('Укажите вес посылки до 30 кг'));
+    _save('parcel', {'point': _point, 'weight_kg': kg},
+        tr('Отправка оформлена. Отнесите посылку в пункт и назовите номер'));
+  }
+
+  Widget _pointField(String label) => DropdownButtonFormField<String>(
+        key: ValueKey(_points!.city),
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: [
+          for (final p in _points!.points)
+            DropdownMenuItem(
+              value: p.code,
+              child: Text(p.hours.isEmpty ? p.address : '${p.address} · ${p.hours}', overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: (v) => setState(() => _point = v),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = TextStyle(color: AppColors.muted, fontSize: 13);
+    const gap = SizedBox(height: 10);
+    return Card(
+      margin: const EdgeInsets.only(top: 14),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(LucideIcons.truck, size: 18, color: AppColors.accent),
+            const SizedBox(width: 8),
+            Expanded(child: Text(_d.city.isEmpty ? tr(_d.company) : '${tr(_d.company)}: ${tr(_d.city)}',
+                style: const TextStyle(fontWeight: FontWeight.w700))),
+          ]),
+          if (_d.point.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_d.point)),
+          if (_d.status.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr(_d.status))),
+          if (_d.cost > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                  '${_d.registered ? '${tr('Доставка')} ${money(_d.cost)}' : trf('Доставка от {sum}', {'sum': money(_d.cost)})}. ${tr('Покупатель платит её компании при получении.')}',
+                  style: muted),
+            ),
+          if (widget.order.isSeller && widget.order.status == 'paid' && !_d.canSend && !_d.registered)
+            Text(tr('Покупатель ещё не выбрал пункт выдачи. Напишите ему в чат или отправьте сами.'), style: muted),
+          if (_d.canChoose) ...[
+            gap,
+            DropdownButtonFormField<String>(
+              isExpanded: true,
+              decoration: InputDecoration(labelText: _d.city.isEmpty ? tr('Куда отправить') : tr('Другой город или пункт')),
+              items: [for (final c in _cities) DropdownMenuItem(value: c, child: Text(tr(c)))],
+              onChanged: _busy ? null : (v) => v == null ? null : _load(v),
+            ),
+            if (_points != null) ...[
+              gap,
+              _pointField(tr('Пункт выдачи')),
+              gap,
+              TextField(
+                controller: _name,
+                maxLength: 80,
+                decoration: InputDecoration(labelText: tr('Имя и фамилия получателя, как в удостоверении'), counterText: ''),
+              ),
+              gap,
+              Text('${trf('Доставка от {sum}', {'sum': money(_points!.cost)})}, ${tr('дней в пути:')} ${_points!.daysMin}–${_points!.daysMax}. ${tr('Оплата компании при получении.')}',
+                  style: muted),
+              gap,
+              FilledButton(onPressed: _busy ? null : _choose, child: Text(tr('Получить здесь'))),
+            ],
+          ],
+          if (_d.canSend && _points != null) ...[
+            gap,
+            _pointField(tr('Куда вы отнесёте посылку')),
+            gap,
+            TextField(
+              controller: _weight,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: tr('Вес с упаковкой, кг')),
+            ),
+            gap,
+            FilledButton(onPressed: _busy ? null : _send, child: Text(tr('Оформить отправку'))),
+            gap,
+            Text(tr('Передадим компании ваше имя и телефон. Когда пункт примет посылку, заказ сам станет «Отправлено», а покупатель получит код.'),
+                style: muted),
+          ],
+          if (_busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator()),
+        ]),
+      ),
+    );
+  }
+}
 
 /// The buyer's review of the seller: allowed only for an order closed with the receipt code.
 class _ReviewBox extends StatefulWidget {
@@ -636,7 +799,7 @@ class _DisputeBoxState extends State<_DisputeBox> {
     try {
       final d = await call();
       if (!mounted) return;
-      setState(() => _future = Future.value(d));
+      setState(() { _future = Future.value(d); });
       _text.clear();
       if (refreshOrder) widget.onChanged();
     } on ApiException catch (e) {
@@ -704,7 +867,7 @@ class _DisputeBoxState extends State<_DisputeBox> {
                       hintText: tr('Трек-номер, что произошло, что предлагаете'),
                     ),
                   ),
-                  FilledButton.tonal(
+                  OutlinedButton(
                     onPressed: _busy ? null : () {
                       if (_text.text.trim().length >= 2) _run(() => Api.instance.disputeMessage(widget.orderId, _text.text.trim()));
                     },

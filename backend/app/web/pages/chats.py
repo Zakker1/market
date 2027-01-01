@@ -84,8 +84,9 @@ def chat_page(request: Request, conversation_id: int):
     if isinstance(user, RedirectResponse):
         return user
     t = ch.thread(conversation_id, user)
+    listing = repo.listing_by_id(t.conversation.listing_id)
     return render(request, "chats.html", conversations=repo.conversations_of(user.id), current=t.conversation,
-                  messages=t.messages, risky_note=any(m.warning for m in t.messages))
+                  messages=t.messages, can_invoice=listing is not None and ords.can_buy(listing), risky_note=any(m.warning for m in t.messages))
 
 
 @router.post("/chats/{conversation_id}/call")
@@ -118,7 +119,6 @@ def chat_poll(request: Request, conversation_id: int, after: int = 0):
     if not user:
         raise HTTPException(401)
     t = ch.thread(conversation_id, user, after)
-    i18n.set_lang(i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language")))
     return JSONResponse({"messages": [
         {"id": m.id, "body": m.body, "mine": m.mine, "warning": m.warning,
          "warning_text": i18n.gettext(m.warning_text) if m.warning_text else None,

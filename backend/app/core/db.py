@@ -546,6 +546,14 @@ class OrderRow(Base):
     code_hash: Mapped[str] = mapped_column(String(64), default="")
     code_tries: Mapped[int] = mapped_column(Integer, default=0)
     tracking: Mapped[str] = mapped_column(String(60), default="")
+    # delivery by a company (modules/shipping.py): the office the buyer chose and the company's request
+    point_code: Mapped[str] = mapped_column(String(20), default="")
+    point_city: Mapped[str] = mapped_column(String(60), default="")
+    point_address: Mapped[str] = mapped_column(String(200), default="")
+    recipient_name: Mapped[str] = mapped_column(String(80), default="")  # erased once the company has the parcel
+    delivery_cost: Mapped[int] = mapped_column(Integer, default=0)
+    delivery_uid: Mapped[str] = mapped_column(String(60), default="", index=True)
+    delivery_status: Mapped[str] = mapped_column(String(40), default="")
     note: Mapped[str] = mapped_column(String(300), default="")  # the buyer's problem description
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
     paid_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
