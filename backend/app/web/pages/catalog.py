@@ -86,7 +86,6 @@ def map_page(request: Request, q: str = "", category: str = "", city: str = "", 
 def map_points(request: Request, q: str = "", category: str = "", city: str = "", direction: str = "sale",
                price_min: str = "", price_max: str = ""):
     """Listings grouped by district (or city) centre: one point per place with the count and a few cards."""
-    i18n.set_lang(i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language")))
     d = Direction(direction) if direction in Direction._value2member_map_ else None
     items = search_briefs(q[:300] or None, d, category or None, city or None, parse_decimal(price_min), parse_decimal(price_max))
     places: dict[tuple[str, str], dict] = {}

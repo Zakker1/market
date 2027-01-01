@@ -82,7 +82,7 @@
           data-t-original="{{ _("Показать оригинал") }}" data-t-done="{{ _("Переведено автоматически, возможны неточности.") }}" data-t-fail="{{ _("Перевод сейчас недоступен") }}">{{ _("Перевести на казахский") if translate_to == "kk" else _("Перевести на русский") }}</button>
           <span class="small muted" data-tr-note></span></p>{% endif %}
         <div class="detail__meta">
-          <span>{{ icon("pin") }} {{ listing.city|t }}{% if listing.district %}, {{ listing.district }}{% endif %}</span>{% if listing.delivery %}<span>{{ icon("truck") }} {{ _("Отправит в другой город") }}</span>{% endif %}
+          <span>{{ icon("pin") }} {{ listing.city|t }}{% if listing.district %}, {{ listing.district|t }}{% endif %}</span>{% if listing.delivery %}<span>{{ icon("truck") }} {{ _("Отправит в другой город") }}</span>{% endif %}
           <span>{{ listing.created_at|ago }}</span>
           <span>№ {{ listing.id }}</span>
         </div>
@@ -91,7 +91,7 @@
         {% if moderation %}
         <div class="modinfo modinfo--{{ listing.status.value }}">
           <b>{{ _("Объявление проверяет модератор") if listing.status.value == "pending" else _("Объявление не прошло модерацию") }}</b>
-          {% if moderation.reasons %}<ul>{% for r in moderation.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+          {% if moderation.reasons %}<ul>{% for r in moderation.reasons %}<li>{{ r|msg }}</li>{% endfor %}</ul>{% endif %}
           {% if listing.status.value == "rejected" %}
             <p class="small">{{ _("Исправьте текст через редактирование, и объявление проверится снова. Или обжалуйте решение.") }}</p>
             <p><a class="btn btn--accent btn--block" href="/listing/{{ listing.id }}/edit">{{ _("Редактировать") }}</a></p>
@@ -225,7 +225,7 @@
             <summary>{{ _("Пожаловаться") }}</summary>
             <form method="post" action="/listing/{{ listing.id }}/report" class="form">
               <label class="field"><span>{{ _("Причина") }}</span>
-                <select name="reason" required>{% for key, name in report_reasons.items() %}<option value="{{ key }}">{{ name }}</option>{% endfor %}</select>
+                <select name="reason" required>{% for key, name in report_reasons.items() %}<option value="{{ key }}">{{ name|t }}</option>{% endfor %}</select>
               </label>
               <label class="field"><span>{{ _("Подробности (необязательно)") }}</span><textarea name="text" rows="2" maxlength="1000"></textarea></label>
               <button class="btn btn--soft">{{ _("Отправить жалобу") }}</button>
@@ -247,7 +247,7 @@
       {% endif %}
       <a class="panel seller" {% if listing.owner_id %}href="/user/{{ listing.owner_id }}"{% endif %}>
         <span class="seller__ava" style="--h:{{ listing.hue|brand_hue }}">{{ listing.seller_name[:1] }}</span>
-        <div><b>{{ listing.seller_name|t }}</b><span>{{ _("Бизнес-продавец") if listing.seller_type.value == "business" else _("Частное лицо") }}{% if seller and seller.business_verified %} · <span class="verified">{{ icon("check") }} {{ _("подтверждён") }}</span>{% endif %}{% if seller and seller.verified_seller %} · <span class="verified" title="{{ _("Телефон подтверждён по SMS, личность через eGov") }}">{{ icon("shield") }} {{ _("Проверенный продавец") }}</span>{% endif %}{% if seller and seller.level %} · {{ seller.level }}{% endif %}{% if listing.stale %} · <em class="stale">{{ _("Неактивный продавец") }}</em>{% endif %}</span>
+        <div><b>{{ listing.seller_name|t }}</b><span>{{ _("Бизнес-продавец") if listing.seller_type.value == "business" else _("Частное лицо") }}{% if seller and seller.business_verified %} · <span class="verified">{{ icon("check") }} {{ _("подтверждён") }}</span>{% endif %}{% if seller and seller.verified_seller %} · <span class="verified" title="{{ _("Телефон подтверждён по SMS, личность через eGov") }}">{{ icon("shield") }} {{ _("Проверенный продавец") }}</span>{% endif %}{% if seller and seller.level %} · {{ seller.level|t }}{% endif %}{% if listing.stale %} · <em class="stale">{{ _("Неактивный продавец") }}</em>{% endif %}</span>
         {% if seller %}<span class="small">{% if seller.rating %}★ {{ seller.rating }} · {{ seller.ratings_count }} {{ _("отзыв.") }}{% else %}{{ _("Мало оценок для рейтинга") }}{% endif %}{% if seller.since %} {{ _("· с") }} {{ seller.since.strftime("%Y") }}{% endif %}</span>{% endif %}
         {% if seller and seller.reply_time %}<span class="small seller__reply">{{ icon("clock") }} {{ _(seller.reply_time) }}</span>{% endif %}
         {% if seller and seller.seen %}<span class="small muted">{{ _(seller.seen) }}</span>{% endif %}</div>
@@ -255,7 +255,7 @@
       {% if not is_owner and listing.status.value in ("active", "reserved") %}
       <section class="panel sidetips">
         <b>{{ icon("pin") }} {{ _("Где находится") }}</b>
-        <p class="small">{{ listing.city|t }}{% if listing.district %}, {{ listing.district }}{% endif %}. {{ _("Точный адрес не показывается: продавец сообщит его в чате, когда договоритесь о встрече.") }}</p>
+        <p class="small">{{ listing.city|t }}{% if listing.district %}, {{ listing.district|t }}{% endif %}. {{ _("Точный адрес не показывается: продавец сообщит его в чате, когда договоритесь о встрече.") }}</p>
         <b>{{ icon("check") }} {{ _("Как купить безопасно") }}</b>
         <ul class="small">
           {% if can_buy %}<li>{{ _("Платите только кнопкой «Купить»: продавец получит деньги, когда вы получите товар и введёте код.") }}</li>

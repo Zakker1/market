@@ -161,7 +161,7 @@ class _ParamsCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        FilledButton.tonalIcon(
+        OutlinedButton.icon(
           icon: const Icon(LucideIcons.bellRing),
           label: Text(tr('Следить и уведомлять о новых')),
           onPressed: () async {

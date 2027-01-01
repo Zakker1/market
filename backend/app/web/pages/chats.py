@@ -119,7 +119,6 @@ def chat_poll(request: Request, conversation_id: int, after: int = 0):
     if not user:
         raise HTTPException(401)
     t = ch.thread(conversation_id, user, after)
-    i18n.set_lang(i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language")))
     return JSONResponse({"messages": [
         {"id": m.id, "body": m.body, "mine": m.mine, "warning": m.warning,
          "warning_text": i18n.gettext(m.warning_text) if m.warning_text else None,

@@ -17,11 +17,11 @@ import sys
 import time
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 START = {"home": "Главная", "catalog": "Каталог", "bot": "Бот", "profile": "Профиль", "post": "Подать объявление"}
-SKIP = re.compile(r"Выйти|Удалить аккаунт|Добавить фото|Добавить видео|^Назад$|^Back$")
+SKIP = re.compile(r"Выйти|Удалить аккаунт|Добавить фото|Добавить видео|^Назад$|^Закрыть")
 NODES = """() => [...document.querySelectorAll('flt-semantics[role=button],flt-semantics[role=tab],flt-semantics[role=checkbox],flt-semantics[role=switch],flt-semantics[role=radio],flt-semantics[flt-tappable]')]
   .map(e => { const r = e.getBoundingClientRect(); return {id: e.id, off: e.getAttribute('aria-disabled') === 'true',
     name: (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 70), w: r.width, h: r.height,
@@ -74,6 +74,10 @@ class App:
     def nodes(self) -> list[dict]:
         return self.page.evaluate(NODES)
 
+    def screen(self) -> str:
+        """Which screen this is, by its heading and its first buttons (the feed below changes)."""
+        return "|".join(n["name"] for n in self.nodes() if n["name"] not in START.values())[:160]
+
     def press(self, name: str) -> None:
         n = next((n for n in self.nodes() if n["name"] == name), None)
         if n is None:
@@ -89,6 +93,7 @@ def main() -> None:
     base, token, tabs = sys.argv[1], sys.argv[2], sys.argv[3:] or list(START)
     pressed, problems, said, t0 = 0, [], [], time.time()
     seen: set[str] = set()
+    told = 0
     with sync_playwright() as p:
         exe = os.environ.get("SAUDA_CHROME")
         app = App(p.chromium.launch(executable_path=exe) if exe else p.chromium.launch(), base, None if token == "-" else token)
@@ -96,20 +101,33 @@ def main() -> None:
             todo: list[tuple[str, ...]] = [()]
             while todo:
                 path = todo.pop(0)
-                app.open(tab, path)
+                try:
+                    app.open(tab, path)
+                except LookupError as lost:
+                    print("   lost the way:", tab, path, lost, flush=True)
+                    continue
                 here = app.nodes()
                 if "--shots" in os.environ.get("APP_PRESS", ""):
                     app.page.screenshot(path=f"/tmp/app_{tab}_{len(seen)}.png")
                 names = [n["name"] for n in here if not n["off"] and not SKIP.search(n["name"])]
                 problems += [f"{tab} {'/'.join(path)}: a button without a name {n['w']:.0f}x{n['h']:.0f}" for n in here if not n["name"]]
-                fresh = True
+                fresh, home = True, app.screen()
+                if path and path[-1].startswith(("Категория", "Город")):
+                    names = names[:3]  # a long list of equal choices: a few are enough
                 for name in dict.fromkeys(names):
                     key = re.sub(r"\d+", "#", name)
                     if not name or key in seen or name in START.values() and path:
                         continue
                     seen.add(key)
-                    if not fresh:
-                        app.open(tab, path)
+                    if not fresh:  # the browser's «Back» closes a screen or a sheet; anything else starts over
+                        try:
+                            app.page.go_back()
+                            app.settle()
+                            same = app.screen() == home
+                        except Error:  # there was nothing to close, the browser left the app
+                            same = False
+                        if not same:
+                            app.open(tab, path)
                     app.errors.clear()
                     app.calls.clear()
                     before = app.page.evaluate(STATE)
@@ -118,6 +136,7 @@ def main() -> None:
                     except LookupError:
                         continue  # the feed is different each time
                     pressed += 1
+                    print(f"{time.time() - t0:5.0f} {tab} {'/'.join(path)} «{name}»", flush=True)
                     after = app.page.evaluate(STATE)
                     where = f"{tab} {'/'.join(path)} «{name}»"
                     bad = [c for c in app.calls if re.match(r"\w+ 5", c)]
@@ -128,6 +147,9 @@ def main() -> None:
                         problems.append(f"{where}: nothing happened")
                     if refused:
                         said.append(f"{where}: {refused[:2]}")
+                    if problems[told:]:
+                        print("   PROBLEM", *problems[told:], sep="\n     ", flush=True)
+                        told = len(problems)
                     fresh = after == before
                     gone = {n["name"] for n in here} - {n["name"] for n in app.nodes()}
                     if len(path) < 2 and len(gone) > len({n["name"] for n in here}) * .6:

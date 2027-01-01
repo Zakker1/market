@@ -11,6 +11,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from ..core import repo
+from ..core.i18n import gettext as _
+from ..core.i18n import message
 from ..core.models import Account, Listing
 from .listings import optional_account, visible_listing
 
@@ -18,6 +20,7 @@ router = APIRouter(prefix="/compare", tags=["compare"])
 
 MAX_ITEMS = 5
 UNKNOWN = "не указано"
+AS_WRITTEN = ("Описание", "Обмен на")  # the sellers' own words
 
 
 class Column(BaseModel):
@@ -92,7 +95,8 @@ def compare(ids: list[str], account: Account | None) -> Comparison:
         ("Опубликовано", [x.created_at.strftime("%d.%m.%Y") for x in listings]),
         ("Описание", [x.description or UNKNOWN for x in listings]),
     ]
-    rows = [Row(label=label, values=values, differs=len(set(values)) > 1) for label, values in base]
+    rows = [Row(label=_(label), values=values if label in AS_WRITTEN else [message(v) for v in values],
+                differs=len(set(values)) > 1) for label, values in base]
     return Comparison(columns=columns, rows=rows)
 
 

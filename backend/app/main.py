@@ -144,8 +144,13 @@ app.middleware("http")(observability.middleware)
 @app.middleware("http")
 async def remember_caller(request: Request, call_next):
     """The caller's address and browser for the journal (core/reqctx.py). Behind Caddy uvicorn runs with
-    --proxy-headers, so request.client is the visitor, not the proxy."""
+    --proxy-headers, so request.client is the visitor, not the proxy. The language is set here too, before the page
+    is put together: filter options are translated while the route runs, earlier than the template."""
     from .core import reqctx
+
+    hl = request.query_params.get("hl")
+    i18n.set_lang(hl if hl in i18n.LANGS else
+                  i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language")))
 
     reqctx.set_request(request.client.host if request.client else "", request.headers.get("user-agent", ""))
     return await call_next(request)
@@ -255,7 +260,6 @@ def metrics(authorization: str = Header(default="")):
 async def say_in_their_language(request: Request, exc: StarletteHTTPException):
     """Errors for the app and for page scripts: the reason in the reader's language."""
     if isinstance(exc.detail, str):
-        i18n.set_lang(i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language")))
         exc.detail = i18n.message(exc.detail)
     return await http_exception_handler(request, exc)
 

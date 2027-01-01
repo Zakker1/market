@@ -704,7 +704,7 @@ class _DisputeBoxState extends State<_DisputeBox> {
                       hintText: tr('Трек-номер, что произошло, что предлагаете'),
                     ),
                   ),
-                  FilledButton.tonal(
+                  OutlinedButton(
                     onPressed: _busy ? null : () {
                       if (_text.text.trim().length >= 2) _run(() => Api.instance.disputeMessage(widget.orderId, _text.text.trim()));
                     },

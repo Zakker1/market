@@ -65,6 +65,10 @@ class _SaudaAppState extends State<SaudaApp> with WidgetsBindingObserver {
         return MaterialApp(
           key: ValueKey(dark),
           title: 'Sauda',
+          // «Закрыть», «Назад», the date picker and the week that starts on Monday
+          locale: Locale(appLang.value),
+          supportedLocales: [for (final code in appLangs.keys) Locale(code)],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           debugShowCheckedModeBanner: false,
           theme: _light,
           darkTheme: _dark,

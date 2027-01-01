@@ -18,7 +18,7 @@
     </div>
     {% for r in data.rows %}
     <div class="cmp__row{% if r.differs %} cmp__row--diff{% endif %}"><span class="cmp__label">{{ r.label }}</span>
-      {% for v in r.values %}<span class="{% if v == 'не указано' %}muted{% endif %}">{{ v }}</span>{% endfor %}
+      {% for v in r.values %}<span class="{% if v == _('не указано') %}muted{% endif %}">{{ v }}</span>{% endfor %}
     </div>
     {% endfor %}
   </div>

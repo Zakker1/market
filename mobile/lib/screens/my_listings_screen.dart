@@ -68,7 +68,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (d) => AlertDialog(
-          title: Text('${p.name}: ${p.amount} ₸'),
+          title: Text('${p.name}: ${money(p.amount)}'),
           content: Text(tr('Тестовая касса, деньги не списываются.')),
           actions: [
             TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Отказ банка'))),

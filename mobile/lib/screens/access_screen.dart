@@ -33,7 +33,7 @@ class _AccessScreenState extends State<AccessScreen> {
       final pay = await showDialog<bool>(
         context: context,
         builder: (d) => AlertDialog(
-          title: Text('${p.name}: ${p.amount} ₸'),
+          title: Text('${p.name}: ${money(p.amount)}'),
           content: Text(tr('Тестовая касса, деньги не списываются.')),
           actions: [
             TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Отказ банка'))),
@@ -79,7 +79,7 @@ class _AccessScreenState extends State<AccessScreen> {
               Card(
                 child: ListTile(
                   title: Text(p.name),
-                  subtitle: Text('${p.price} ₸ · ${tr('без автопродления')}'
+                  subtitle: Text('${money(p.price)} · ${tr('без автопродления')}'
                       '${p.kind == 'pack' ? '\n${trf('До {n} публикаций в сутки, выдача и модерация не меняются', {'n': '${p.daily}'})}' : ''}'),
                   isThreeLine: p.kind == 'pack',
                   trailing: FilledButton(onPressed: () => _buy(p), child: Text(tr('Оплатить'))),
@@ -91,7 +91,7 @@ class _AccessScreenState extends State<AccessScreen> {
               Padding(padding: EdgeInsets.all(8), child: Text(tr('Платежей пока нет'))),
             for (final p in d.payments)
               ListTile(
-                title: Text('${p.name} · ${p.amount} ₸'),
+                title: Text('${p.name} · ${money(p.amount)}'),
                 subtitle: Text(shortDate(p.createdAt)),
                 trailing: Text(_statuses[p.status] ?? p.status,
                     style: TextStyle(color: p.status == 'paid' ? AppColors.green : AppColors.muted)),

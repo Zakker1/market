@@ -4,6 +4,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
+
 from app.core import i18n
 from app.core.models import SearchTaskParams
 from app.modules.bot import find_matches
@@ -125,3 +126,17 @@ def test_errors_speak_kazakh():
         assert i18n.message("Нет такой строки 7") == "Нет такой строки 7"
     finally:
         i18n.set_lang("ru")
+
+
+def test_kazakh_page_has_kazakh_filters_and_comparison():
+    token = login_as("+77010000511")
+    a, b = (_post(token, category="phones", title=f"Телефон {n}")["id"] for n in "AB")
+    client.cookies.set("lang", "kk")
+    try:
+        page = client.get("/catalog", params={"category": "cars"}).text
+        assert "Бір тәулікте" in page and ">За сутки<" not in page and "Сол жақта" in page
+        labels = {r["label"] for r in client.get(f"{API}/compare", params={"ids": f"{a},{b}"}).json()["rows"]}
+        assert "Сатушы деңгейі" in labels and "Город" not in labels
+        assert "көрсетілмеген" in client.get("/compare", params={"ids": f"{a},{b}"}).text
+    finally:
+        client.cookies.clear()
