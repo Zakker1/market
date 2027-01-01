@@ -202,3 +202,4 @@
 {"type": "relation", "from": "Русские подписи на казахском сайте", "to": "Sauda", "relationType": "affects"}
 {"type": "entity", "name": "Роботы проверки кнопок и фильтров", "entityType": "tool", "observations": ["tools/e2e/click_everything.py (сайт, роли из setup.json), app_press.py (веб-сборка Flutter), filters_audit.py (сверка с базой), fill_listings.py (наполнение). Кнопки внутри закрытых «Ещё» не поломка.", "pytest запускать подряд: с -n тесты падают из-за порядка."]}
 {"type": "relation", "from": "Роботы проверки кнопок и фильтров", "to": "Sauda", "relationType": "applies_to"}
+{"type": "entity", "name": "Реклама и презентация", "entityType": "решение", "observations": ["02.01.2027: план рекламы, 6 сценариев роликов и презентация для партнёров, ссылки в docs/JOURNAL.md", "До договоров не обещать в рекламе удержание денег, проверку через eGov, доставку и приложение в магазинах", "Название Sauda может смениться, материалы сделаны под лёгкую замену"]}
