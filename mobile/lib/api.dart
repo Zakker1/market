@@ -66,6 +66,7 @@ class Listing {
         ownerId = j['owner_id'],
         reservedUntil = _date(j['reserved_until']),
         reserveExtended = j['reserve_extended'] ?? false,
+        staleStage = j['stale_stage'] ?? 0,
         expiresAt = _date(j['expires_at']),
         photos = [
           for (final p in (j['photos'] as List? ?? []))
@@ -90,6 +91,7 @@ class Listing {
   final String? ownerId;
   final DateTime? reservedUntil, expiresAt;
   final bool reserveExtended;
+  final int staleStage; // 30 and 45 days without an answer: reminded, 60: shown lower
 
   bool get priceDropped => priceHistory.length > 1 && priceHistory.last.price < priceHistory.first.price;
 }
@@ -579,6 +581,7 @@ class Api {
     final uri = Uri.parse('$apiUrl$path').replace(queryParameters: query);
     final headers = {
       'Content-Type': 'application/json',
+      'Accept-Language': appLang.value, // the reason of a refusal comes in the language of the app
       if (_token != null) 'Authorization': 'Bearer $_token',
     };
     final req = http.Request(method, uri)..headers.addAll(headers);
@@ -900,11 +903,23 @@ class Api {
   Future<Listing> extendReserve(String id) async =>
       Listing.fromJson(await _send('POST', '/listings/$id/reserve/extend'));
 
+  Future<Listing> editListing(String id, Map<String, dynamic> body) async =>
+      Listing.fromJson(await _send('PATCH', '/listings/$id', body: body));
+
+  Future<Listing> changePrice(String id, num price) async =>
+      Listing.fromJson(await _send('PATCH', '/listings/$id/price', body: {'price': '$price'}));
+
+  Future<Listing> deletePhoto(String id, int photoId) async =>
+      Listing.fromJson(await _send('DELETE', '/listings/$id/photos/$photoId'));
+
+  /// «Да, актуально»: the listing of a seller who was away is fresh again.
+  Future<Listing> confirmRelevant(String id) async => Listing.fromJson(await _send('POST', '/listings/$id/confirm'));
+
   Future<Listing> copyListing(String id) async => Listing.fromJson(await _send('POST', '/listings/$id/copy'));
 
   Future<dynamic> _upload(String path, Uint8List bytes, String filename, {int seconds = 60}) async {
     final req = http.MultipartRequest('POST', Uri.parse('$apiUrl$path'))
-      ..headers.addAll({if (_token != null) 'Authorization': 'Bearer $_token'})
+      ..headers.addAll({'Accept-Language': appLang.value, if (_token != null) 'Authorization': 'Bearer $_token'})
       ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
     final res = await http.Response.fromStream(await req.send().timeout(Duration(seconds: seconds)));
     final data = res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));

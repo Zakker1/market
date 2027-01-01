@@ -2140,3 +2140,5 @@ body:has(main > :is(.auth, .bothero):last-child) .foot { margin-top: 0; }
 .wrap > p.muted + .grid { margin-top: 20px; }
 /* Filters: «Сбросить» readable next to the main button */
 .filters .btn--ghost-dark { box-shadow: inset 0 0 0 1px var(--line); color: var(--text); }
+/* Two cards in a row on a phone: «Алматы» was cut to a bare «…», so the city takes its own line there */
+@container (max-width: 200px) { .card__meta { flex-wrap: wrap; } .card__meta span:first-child { flex: 1 0 100%; } }

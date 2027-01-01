@@ -11,6 +11,7 @@ import 'compare_screen.dart';
 import 'realty_widgets.dart';
 import 'favorites_screen.dart';
 import 'orders_screen.dart';
+import 'post_screen.dart';
 import 'seller_screen.dart';
 
 class ListingScreen extends StatefulWidget {
@@ -58,6 +59,22 @@ class _ListingView extends StatelessWidget {
             ),
           ),
           actions: [
+            if (x.ownerId != null && x.ownerId == Api.instance.account.value?.id && x.status != 'archived')
+              Padding(
+                padding: const EdgeInsets.all(6),
+                child: IconButton.filled(
+                  tooltip: tr('Редактировать'),
+                  style: IconButton.styleFrom(backgroundColor: AppColors.card, foregroundColor: AppColors.text),
+                  onPressed: () async {
+                    final saved = await Navigator.push<Listing>(
+                        context, MaterialPageRoute(builder: (_) => PostScreen(editing: x)));
+                    if (saved != null && context.mounted) {
+                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => ListingScreen(listing: saved)));
+                    }
+                  },
+                  icon: const Icon(LucideIcons.pencil),
+                ),
+              ),
             if (Api.instance.account.value != null &&
                 Api.instance.account.value!.id != x.ownerId &&
                 (x.status == 'active' || x.status == 'reserved'))
