@@ -8,8 +8,8 @@
 {% block content %}
 <div class="pagehead">
   <div class="wrap">
-    <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/">{{ _("Главная") }}</a><span>/</span>{% if path %}<a href="/catalog">{{ _("Каталог") }}</a>{% for c in path %}<span>/</span>{% if loop.last %}<span>{{ c.name|t }}</span>{% else %}<a href="/catalog?category={{ c.slug }}">{{ c.name|t }}</a>{% endif %}{% endfor %}{% else %}<span>{{ _("Каталог") }}</span>{% endif %}</nav>
-    <h1>{{ current_category.name|t if current_category else (_("Результаты: «") ~ filters.q ~ "»" if filters.q else _("Все объявления")) }}{% if filters.city and not filters.q %} · {{ filters.city|t }}{% endif %}</h1>
+    <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/">{{ _("Главная") }}</a><span>/</span>{% if path %}<a href="/catalog">{{ _("Каталог") }}</a>{% for c in path %}<span>/</span>{% if loop.last and not facet %}<span>{{ c.name|t }}</span>{% else %}<a href="{{ cat_url(c.slug, filters.city) }}">{{ c.name|t }}</a>{% endif %}{% endfor %}{% if facet %}{% if facet.model %}<span>/</span><a href="{{ facet_up }}">{{ facet.make }}</a>{% endif %}<span>/</span><span>{{ facet.model or facet.make }}</span>{% endif %}{% else %}<span>{{ _("Каталог") }}</span>{% endif %}</nav>
+    <h1>{{ (current_category.name|t if current_category else _("Результаты: «") ~ filters.q ~ "»") if filters.q else seo_head }}</h1>
     {% if understood %}
     <p class="understood small" aria-live="polite">{{ _("Поняли так:") }}
       {% for chip in understood %}<span class="chip chip--soft">{{ chip|t }}</span>{% endfor %}
@@ -152,14 +152,14 @@
     {% if not filters.category and not filters.q %}
     <nav class="catstrip__row catstrip__row--one" aria-label="{{ _("Категории") }}">
       {% for top, children in sections %}
-      <a class="catchip" href="/catalog?category={{ top.slug }}{% if filters.direction %}&direction={{ filters.direction }}{% endif %}{% if filters.city %}&city={{ filters.city|urlencode }}{% endif %}"><span class="catchip__art">{{ cat_art(top.slug) }}</span><span class="catchip__name">{{ top.name|t }}</span></a>
+      <a class="catchip" href="{{ cat_url(top.slug, filters.city, filters.direction) }}"><span class="catchip__art">{{ cat_art(top.slug) }}</span><span class="catchip__name">{{ top.name|t }}</span></a>
       {% endfor %}
     </nav>
     {% endif %}
     {% if subcategories %}
     <nav class="subcats" aria-label="{{ _("Подкатегории") }}">
-      <a href="/catalog?category={{ path[0].slug }}&direction={{ filters.direction }}&city={{ filters.city }}" class="chip{% if filters.category == path[0].slug %} is-on{% endif %}">{{ _("Все") }}</a>
-      {% for c in subcategories %}<a href="/catalog?category={{ c.slug }}&direction={{ filters.direction }}&city={{ filters.city }}" class="chip{% if filters.category == c.slug %} is-on{% endif %}">{{ icon(c.icon) }}{{ c.name|t }}</a>{% endfor %}
+      <a href="{{ cat_url(path[0].slug, filters.city, filters.direction) }}" class="chip{% if filters.category == path[0].slug %} is-on{% endif %}">{{ _("Все") }}</a>
+      {% for c in subcategories %}<a href="{{ cat_url(c.slug, filters.city, filters.direction) }}" class="chip{% if filters.category == c.slug %} is-on{% endif %}">{{ icon(c.icon) }}{{ c.name|t }}</a>{% endfor %}
     </nav>
     {% endif %}
     <div class="results__bar">
@@ -192,7 +192,7 @@
     {% if active %}
     <div class="activefilters" aria-label="{{ _("Выбранные фильтры") }}">
       {% for label, href in active %}<a class="chip is-on" href="{{ href }}" aria-label="{{ _("Убрать фильтр") }}: {{ label }}">{{ label }} {{ icon("x") }}</a>{% endfor %}
-      <a class="linkbtn" href="/catalog?{% if filters.category %}category={{ filters.category }}{% endif %}">{{ _("Сбросить все") }}</a>
+      <a class="linkbtn" href="{{ cat_url(filters.category) }}">{{ _("Сбросить все") }}</a>
     </div>
     {% endif %}
     {% if items %}
@@ -228,6 +228,7 @@
     {% if more %}
     <div class="more"><a class="btn btn--soft" href="{{ request.url.include_query_params(page=page + 1) }}" data-more>{{ _("Показать ещё") }}</a></div>
     {% endif %}
+    {% if page > 1 %}<p class="more__back"><a class="link" href="{{ request.url.include_query_params(page=page - 1) if page > 2 else request.url.remove_query_params("page") }}">{{ _("Предыдущая страница") }}</a></p>{% endif %}
     {% else %}
     <div class="empty reveal">
       <span class="empty__ic">{{ icon("search") }}</span>
@@ -235,6 +236,18 @@
       <p>{{ _("Попробуйте изменить фильтры или поручите поиск боту: он сообщит, когда появится подходящее объявление.") }}</p>
       <a class="btn btn--primary" href="/bot?q={{ filters.q|urlencode }}">{{ icon("bot") }} {{ _("Поручить боту") }}</a>
     </div>
+    {% endif %}
+    {% if near_links and near_links.narrower %}
+    <nav class="seelinks" aria-label="{{ _("Популярные модели") if facet else _("Популярные марки") }}">
+      <h2>{{ _("Популярные модели") if facet else _("Популярные марки") }}</h2>
+      <div class="linkcloud">{% for name, href in near_links.narrower %}<a class="chip" href="{{ href }}">{{ name }}</a>{% endfor %}</div>
+    </nav>
+    {% endif %}
+    {% if near_links and near_links.cities %}
+    <nav class="seelinks" aria-label="{{ _("В других городах") }}">
+      <h2>{{ _("В других городах") }}</h2>
+      <div class="linkcloud">{% for city, href in near_links.cities %}<a class="chip" href="{{ href }}">{{ city|t }}</a>{% endfor %}</div>
+    </nav>
     {% endif %}
   </section>
 </div>

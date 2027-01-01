@@ -31,6 +31,7 @@ BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8011").rstrip("/
 OUT = Path(sys.argv[2] if len(sys.argv) > 2 else Path(__file__).resolve().parents[2] / "dist" / "audit")
 WIDTHS = [320, 390, 768, 1024, 1440, 1920]
 CRAWL_LIMIT = int(os.environ.get("SAUDA_AUDIT_PAGES", "700"))
+PLACE = re.compile(r"^/(?!(?:listing|user|legal|chats|order|tasks|lang|pay|static|media)/)[a-z-]+/[a-z-]+(?:/[a-z0-9-]+){0,2}$")
 SKIP = re.compile(r"^/(lang/|logout|static/|admin|moderation|staff|api/|media/|speculation)|/(delete|export|qr\.png)")
 
 RU_UI: dict[str, set[str]] = {}
@@ -165,10 +166,13 @@ def crawl(ctx, who: str, problems: list) -> list[str]:
         kind = re.sub(r"/[A-Za-z0-9-]{8,}", "/<id>", path)
         if kind == "/catalog" and "category=" in url:
             kind = "/catalog?category"
+        place = PLACE.match(path)  # /almaty/phones/apple: a catalog page in words (ADR-0026)
+        if place:
+            kind = "/<place>" + "/<name>" * (path.count("/") - 1)
         kinds.setdefault(kind, url)
-        if path == "/catalog":
+        if path == "/catalog" or (place and path.count("/") == 2):
             qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
-            slug = (qs.get("category") or [""])[0]
+            slug = path.split("/")[2] if place else (qs.get("category") or [""])[0]
             h1 = re.search(r"<h1[^>]*>(.*?)</h1>", body, re.DOTALL)
             h1 = html.unescape(re.sub(r"<[^>]+>", "", h1.group(1))).strip() if h1 else ""
             if slug and names.get(slug) and names[slug] not in h1:
@@ -185,7 +189,7 @@ def crawl(ctx, who: str, problems: list) -> list[str]:
             if href not in seen:
                 queue.append((href, url, label))
         # learn category names from the catalog's own category chips, for the «wrong page» check
-        for slug, name in re.findall(r'href="/catalog\?category=([a-z-]+)[^"]*"[^>]*>(?:<span[^>]*>.*?</span>)?<span class="catchip__name">([^<]+)<', body, re.DOTALL):
+        for slug, name in re.findall(r'href="/(?:catalog\?category=|[a-z-]+/)([a-z-]+)[^"]*"[^>]*>(?:<span[^>]*>.*?</span>)?<span class="catchip__name">([^<]+)<', body, re.DOTALL):
             names[slug] = html.unescape(name).strip()
     print(f"  {who}: {len(seen)} links followed, {len(kinds)} page types")
     return list(kinds.values())

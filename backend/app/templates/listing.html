@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/card.html" import icon, thumb, listing_card with context %}
-{% block title %}{{ listing.title }} · {{ app_name }}{% endblock %}
+{% block title %}{{ listing_title(listing) }} · {{ app_name }}{% endblock %}
 {% block description %}{{ listing.price|money }} · {{ listing.city|t }} · {{ listing.description[:150] }}{% endblock %}
 {% block og %}<meta property="og:type" content="product">
   <meta property="og:title" content="{{ listing.title }}">
@@ -39,7 +39,7 @@
     {% if request.query_params.get("skipped") %}{{ _("Часть фото не подошла по формату или размеру.") }}{% endif %}</div>
   {% endif %}
   <nav class="crumbs crumbs--pad" aria-label="{{ _("Навигация") }}">
-    <a href="/">{{ _("Главная") }}</a><span>/</span><a href="/catalog?category={{ listing.category }}">{{ category.name|t if category else _("Каталог") }}</a><span>/</span><span>{{ listing.title }}</span>
+    <a href="/">{{ _("Главная") }}</a><span>/</span>{% for c in cat_path %}<a href="{{ cat_url(c.slug, listing.city if loop.last else "") }}">{{ c.name|t }}{% if loop.last %} {{ where(listing.city) }}{% endif %}</a>{% if not loop.last %}<span>/</span>{% endif %}{% else %}<a href="/catalog">{{ _("Каталог") }}</a>{% endfor %}<span>/</span><span>{{ listing.title }}</span>
   </nav>
 
   <div class="detail">

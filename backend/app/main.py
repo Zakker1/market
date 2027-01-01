@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .core import errors, i18n, media, observability, prodcheck, repo
+from .core import errors, i18n, media, observability, places, prodcheck, repo
 from .core.config import settings
 from .modules import (
     account,
@@ -42,7 +42,7 @@ from .modules import (
     tasks,
     trust,
 )
-from .web import assets, routes, ui
+from .web import assets, langprefix, routes, ui
 
 
 @asynccontextmanager
@@ -150,9 +150,7 @@ async def remember_caller(request: Request, call_next):
     is put together: filter options are translated while the route runs, earlier than the template."""
     from .core import reqctx
 
-    hl = request.query_params.get("hl")
-    i18n.set_lang(hl if hl in i18n.LANGS else
-                  i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language")))
+    i18n.set_lang(i18n.of_request(request))
 
     reqctx.set_request(request.client.host if request.client else "", request.headers.get("user-agent", ""))
     return await call_next(request)
@@ -184,7 +182,7 @@ SPECULATION_RULES = {"prefetch": [
                        {"not": {"href_matches": "/*\\?*=*"}},
                        {"not": {"selector_matches": "[download], [target=_blank]"}}]},
      "eagerness": "moderate"},
-    {"where": {"and": [{"href_matches": ["/listing/*", "/catalog\\?*=*"]},
+    {"where": {"and": [{"href_matches": ["/listing/*", "/catalog\\?*=*", *[f"/{p}" for p in places.SLUGS], *[f"/{p}/*" for p in places.SLUGS]]},
                        {"not": {"href_matches": "/*\\?*hl=*"}},
                        {"not": {"selector_matches": "[download], [target=_blank]"}}]},
      "eagerness": "conservative"},
@@ -225,6 +223,9 @@ async def security_headers(request: Request, call_next):
     if settings.environment != "development":
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
+
+
+app.add_middleware(langprefix.LangPrefix)  # the last one added is the first to see a request
 
 
 @app.get(f"{settings.api_prefix}/health", tags=["system"])

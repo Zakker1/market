@@ -39,6 +39,14 @@ def pick(cookie: str | None, accept_language: str | None) -> str:
     return DEFAULT
 
 
+def of_request(request) -> str:
+    """The language of a page: its address (/kk/…), then ?hl=, then the cookie, then the browser."""
+    for asked in (getattr(request.state, "lang", None), request.query_params.get("hl")):
+        if asked in LANGS:
+            return asked
+    return pick(request.cookies.get(COOKIE), request.headers.get("accept-language"))
+
+
 def set_lang(lang: str) -> None:
     _current.set(lang if lang in LANGS else DEFAULT)
 

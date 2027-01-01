@@ -30,10 +30,13 @@ os.environ["SAUDA_MEDIA_BACKEND"] = "local"
 
 import sqlite3
 
-from app.core import repo
+from app.core import places, repo
 from app.main import app
 from fastapi.testclient import TestClient
 
+# The mock-up shows invented listings: it opens by its link and stays out of search engines
+NOINDEX = '<meta name="robots" content="noindex">'
+CATALOG = r"/(?:catalog|" + "|".join(places.SLUGS) + r")(?=[/?\"]|$)"  # /catalog?… and /almaty/phones
 ME, OTHER = "+77011234567", "+77019876543"
 
 
@@ -88,7 +91,7 @@ def render_pages() -> tuple[dict[str, str], list[str]]:
     for _ in range(3):  # categories link to their subcategories: follow a few levels
         todo = {}
         for html in list(pages.values()):
-            for href in re.findall(r'href="(/catalog\?[^"]*)"', html):
+            for href in re.findall(rf'href="({CATALOG}[^"]*)"', html):
                 name = catalog_name(href.replace("&amp;", "&"))
                 if name != "catalog" and name not in pages and name not in seen:
                     todo[name] = href.replace("&amp;", "&")
@@ -116,7 +119,11 @@ def render_pages() -> tuple[dict[str, str], list[str]]:
 
 
 def catalog_query(url: str) -> dict[str, str]:
-    qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+    parts = urllib.parse.urlsplit(url)
+    qs = urllib.parse.parse_qs(parts.query)
+    seg = parts.path.strip("/").split("/")
+    if seg[0] in places.SLUGS:  # /almaty/phones/apple: the mock-up keeps one page per category
+        qs = {"category": [seg[1]]} if len(seg) > 1 else {}
     q = {k: qs[k][0] for k in ("category", "direction") if qs.get(k) and qs[k][0]}
     if "category" in q:  # one page per category (all directions), not every category x direction pair
         q.pop("direction", None)
@@ -160,7 +167,7 @@ def make_target(pages: dict[str, str], ids: list[str]):
         m = re.match(r"^/(legal|user)/([\w-]+)", path)
         if m and f"{m.group(1)}-{m.group(2)}" in pages:
             return f"{m.group(1)}-{m.group(2)}.html"
-        if path == "/catalog":
+        if re.match(CATALOG, path):
             name = catalog_name(url)
             return f"{name}.html" if name in pages else "catalog.html"
         seg = path.strip("/").split("/")[0]
@@ -216,12 +223,17 @@ def main(out: Path) -> None:
 
         html = re.sub(r'<link rel="(manifest|canonical|alternate|preload)"[^>]*>\s*', "", html)
         html = re.sub(r'(href|src|action|data-href)="(/[^"]*)"', link, html)
-        html = html.replace("<head>", "<head>\n<script>" + shim + "</script>", 1)
+        html = re.sub(r'<meta name="robots"[^>]*>', "", html)
+        html = html.replace("<head>", "<head>\n" + NOINDEX + "\n<script>" + shim + "</script>", 1)
         (site / f"{name}.html").write_text(html, encoding="utf-8")
     phone = next((n for n, h in pages.items() if n.startswith("listing-") and "<title>iPhone 15 Pro 256" in h), f"listing-{ids[0]}")
     shutil.copy(site / f"{phone}.html", site / "listing.html")  # a stable name for the cover and the phone frames
     shutil.copy(HERE / "cover.html", out / "index.html")
     shutil.copy(HERE / "mobile.html", out / "mobile.html")
+    for page in ("index.html", "mobile.html"):
+        replace(out / page, [("<head>", "<head>\n" + NOINDEX)])
+    (out / "vercel.json").write_text(json.dumps({"headers": [{"source": "/(.*)", "headers": [
+        {"key": "X-Robots-Tag", "value": "noindex"}]}]}), encoding="utf-8")
     shutil.copytree(HERE / "img", out / "img")
     (out / "Открыть макет.bat").write_text(
         "@echo off\r\ncd /d \"%~dp0\"\r\necho Макет: http://localhost:8765  (закройте это окно, чтобы остановить)\r\n"

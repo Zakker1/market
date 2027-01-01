@@ -304,6 +304,25 @@ def find_briefs(*, direction=None, categories_in: set[str] | None = None, city=N
         return [_brief(r) for r in s.execute(q)]
 
 
+def _public():
+    blocked = select(AccountRow.id).where(or_(AccountRow.blocked.is_(True), AccountRow.deactivated.is_(True)))
+    return (ListingRow.status == ListingStatus.active.value,
+            or_(ListingRow.owner_id.is_(None), ListingRow.owner_id.not_in(blocked)))
+
+
+def count_public() -> int:
+    with SessionLocal() as s:
+        return s.scalar(select(func.count()).select_from(ListingRow).where(*_public())) or 0
+
+
+def public_dates(offset: int, limit: int) -> list[tuple[str, datetime]]:
+    """Listings on sale with the day they last changed, for the sitemap."""
+    q = (select(ListingRow.id, func.coalesce(ListingRow.updated_at, ListingRow.created_at)).where(*_public())
+         .order_by(ListingRow.created_at, ListingRow.id).offset(offset).limit(limit))
+    with SessionLocal() as s:
+        return [(i, d) for i, d in s.execute(q)]
+
+
 def briefs_of(owner_ids: list[str]) -> dict[str, list[tuple]]:
     """Owner -> (id, category, title, created_at, copied_from) of all their listings, in any status."""
     out: dict[str, list[tuple]] = {}

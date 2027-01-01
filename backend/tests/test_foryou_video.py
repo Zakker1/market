@@ -230,12 +230,11 @@ def test_recently_viewed_row_and_guest_seen_param():
 
 def test_seo_category_pages_are_canonical_and_filters_are_not_indexed():
     page = client.get("/catalog", params={"category": "phones", "city": "Алматы"}).text
-    assert 'rel="canonical" href="http://127.0.0.1:8010/catalog?category=phones&amp;city=%D0%90%D0%BB%D0%BC%D0%B0%D1%82%D1%8B"' in page \
-        or "catalog?category=phones&amp;city=" in page
-    assert 'content="noindex' not in page and "<title>Смартфоны: купить новые и б/у (Алматы)" in page
+    assert 'rel="canonical" href="http://127.0.0.1:8010/almaty/phones"' in page
+    assert 'content="noindex' not in page and "<title>Смартфоны в Алматы: купить новые и б/у, цены" in page
     assert '"@type": "ItemList"' in page and '"@type": "BreadcrumbList"' in page
     filtered = client.get("/catalog", params={"category": "phones", "sort": "cheap"}).text
-    assert 'content="noindex, follow"' in filtered and 'href="http://127.0.0.1:8010/catalog?category=phones"' in filtered
+    assert 'content="noindex, follow"' in filtered and 'href="http://127.0.0.1:8010/kz/phones"' in filtered
     home = client.get("/").text
     assert '"SearchAction"' in home and '"Organization"' in home
     robots = client.get("/robots.txt").text

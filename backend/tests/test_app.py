@@ -1094,7 +1094,8 @@ def test_seo_pages_and_app_links(monkeypatch):
     robots = client.get("/robots.txt").text
     assert "Disallow: /profile" in robots and "Sitemap:" in robots
     sitemap = client.get("/sitemap.xml")
-    assert sitemap.headers["content-type"].startswith("application/xml") and "/listing/" in sitemap.text
+    assert sitemap.headers["content-type"].startswith("application/xml") and "/sitemap-listings-1.xml" in sitemap.text
+    assert "/listing/" in client.get("/sitemap-listings-1.xml").text
     seller = login_as("+77010000097")
     x = _post(seller, title="SEO телефон")
     page = client.get(f"/listing/{x['id']}").text

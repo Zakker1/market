@@ -5,9 +5,10 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from starlette.convertors import StringConvertor, register_url_convertor
 from starlette.datastructures import UploadFile  # request.form() returns the Starlette class
 
-from ...core import analytics, geo, i18n, query, repo, search_index
+from ...core import analytics, geo, i18n, places, query, repo, search_index
 from ...core.config import settings
 from ...core.models import Condition, Direction, SellerType
 from ...modules import bot, ranking
@@ -24,10 +25,19 @@ from ...modules.search import (
     search_briefs,
     search_listings,
 )
+from .. import landing
 from ..seo import catalog_seo, site_jsonld
 from ..ui import parse_decimal, render, safe_path, user_of
 
 router = APIRouter(include_in_schema=False)
+
+
+class _Place(StringConvertor):
+    """`{place:place}` in a path: one of the cities or the whole country, so /login or /help is never taken for a city."""
+    regex = "|".join(places.SLUGS)
+
+
+register_url_convertor("place", _Place())
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -48,7 +58,7 @@ def home(request: Request):
     if for_you is not None and not for_you.personal:
         for_you = None
     return render(request, "home.html", fresh=fresh, requests=requests_, examples=examples, for_you=for_you,
-                  page_jsonld=site_jsonld())
+                  page_jsonld=site_jsonld(), towns=landing.links("", "", None)["cities"])
 
 
 @router.get("/for-you/cards", response_class=HTMLResponse)
@@ -115,6 +125,17 @@ def map_points(request: Request, q: str = "", category: str = "", city: str = ""
     return JSONResponse({"total": len(items), "places": out}, headers={"Cache-Control": "no-store"})
 
 
+FORM_KEYS = {"q", "direction", "category", "city", "price_min", "price_max", "condition", "sort", "attr", "range", "seller_type",
+             "with_photo", "delivery", "district", "posted", "check_in", "check_out", "exact"}
+
+
+def _narrowed(request: Request, besides: tuple = ()) -> list[tuple[str, str]]:
+    """Filters in the query string that change the list (an empty field or the usual order does not)."""
+    return [(k, v) for k, v in request.query_params.multi_items()
+            if v.strip() and (k in FORM_KEYS or k.startswith(("t.", "rmin.", "rmax."))) and k not in besides
+            and not (k == "sort" and v == "new")]
+
+
 @router.get("/catalog", response_class=HTMLResponse)
 def catalog(request: Request, q: str = "", direction: str = "", category: str = "", city: str = "",
             price_min: str = "", price_max: str = "", condition: str = "", sort: str = "new",
@@ -123,6 +144,52 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
             seller_type: str = "", with_photo: str = "", delivery: str = "", district: str = "", posted: str = "",
             group: str = "", nogroup: str = "", exact: str = "", page: int = Query(1, ge=1, le=1000),
             check_in: str = Query("", max_length=10), check_out: str = Query("", max_length=10)):
+    # A category and a city without other filters have an address in words (ADR-0026)
+    if (category or city) and not _narrowed(request, ("category", "city")) and (not city or city in places.CITIES) \
+            and (not category or repo.category_by_slug(category)):
+        rest = [(k, v) for k, v in request.query_params.multi_items()
+                if k not in FORM_KEYS and not k.startswith(("t.", "rmin.", "rmax."))]
+        prefix = "/kk" if getattr(request.state, "lang", None) == "kk" else ""
+        return RedirectResponse(prefix + places.path(category, city) + (f"?{urlencode(rest)}" if rest else ""), 301)
+    return _catalog_page(request, q, direction, category, city, price_min, price_max, condition, sort, attr, range_,
+                         seller_type, with_photo, delivery, district, posted, group, nogroup, exact, page, check_in,
+                         check_out)
+
+
+@router.get("/{place:place}", response_class=HTMLResponse)
+@router.get("/{place:place}/{category}", response_class=HTMLResponse)
+@router.get("/{place:place}/{category}/{make}", response_class=HTMLResponse)
+@router.get("/{place:place}/{category}/{make}/{model}", response_class=HTMLResponse)
+def catalog_place(request: Request, place: str, category: str = "", make: str = "", model: str = "", group: str = "",
+                  nogroup: str = "", page: int = Query(1, ge=1, le=1000)):
+    """/almaty, /kz/phones, /almaty/phones/apple/iphone-13: the catalog pages people find through a search engine."""
+    city = places.BY_SLUG.get(place, "")
+    prefix = "/kk" if getattr(request.state, "lang", None) == "kk" else ""
+    if not category and not city:
+        return RedirectResponse(f"{prefix}/catalog", 301)
+    if category and repo.category_by_slug(category) is None:
+        raise HTTPException(404)
+    facet = landing.find(category, make) if make else None
+    if make and facet is None:
+        raise HTTPException(404)
+    if model:
+        whole = landing.find(category, make, model)
+        if whole is None:  # the last one was sold: the make is the nearest page
+            return RedirectResponse(prefix + places.path(category, city, facet.make), 302)
+        facet = whole
+    more = _narrowed(request, ("category", "city"))
+    if more:  # a filter typed or added by a script goes to the filter form's own address
+        own = [("category", category), ("city", city)]
+        own += [("attr", f"{k}:{v}") for k, vs in (facet.chosen() if facet else {}).items() for v in vs]
+        return RedirectResponse(f"{prefix}/catalog?" + urlencode([(k, v) for k, v in own if v] + more), 302)
+    return _catalog_page(request, category=category, city=city, group=group, nogroup=nogroup, page=page, facet=facet)
+
+
+def _catalog_page(request: Request, q: str = "", direction: str = "", category: str = "", city: str = "",
+                  price_min: str = "", price_max: str = "", condition: str = "", sort: str = "new", attr=(), range_=(),
+                  seller_type: str = "", with_photo: str = "", delivery: str = "", district: str = "", posted: str = "",
+                  group: str = "", nogroup: str = "", exact: str = "", page: int = 1, check_in: str = "",
+                  check_out: str = "", facet: landing.Facet | None = None):
     q = q[:300]  # a query is a phrase; a page of text only burns CPU in the query parser
     # The filter form sends free-text characteristics as `t.Модель` and number ranges as `rmin.Год`/`rmax.Год`;
     # links and the API use the canonical `attr=Модель:…` and `range=Год:2015-2020`.
@@ -142,6 +209,8 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
     spec = filter_spec(current.slug if current else None, city, i18n.current())
     kinds = {a["name"]: a["type"] for a in spec["attributes"]}
     chosen = {k: v for k, v in parse_attrs(attr).items() if kinds.get(k) in ("select", "text")}
+    if facet:
+        chosen = facet.chosen()
     spans = {k: v for k, v in parse_ranges(range_).items() if kinds.get(k) == "range"}
     district = district if district in geo.DISTRICTS.get(city, {}) else ""
     posted = posted if posted in POSTED else ""
@@ -161,6 +230,8 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
                           c, sort, chosen, near=near, seller_type=st, with_photo=bool(with_photo),
                           delivery=bool(delivery), district=district or None, posted=posted or None, ranges=spans,
                           exact=bool(exact), stay=stay)
+    if facet:
+        items = [x for x in items if facet.has(x)]
     read = query.understand(q) if q.strip() and not exact else None  # «поняли так» chips above the results
     if read is not None:  # a field the person set wins over the text, so the chips show what was applied
         read.city = None if city else read.city
@@ -189,7 +260,11 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
             lead = next((x for x in items if x.id == group), None)
     # «Показать ещё»: PAGE cards at a time; the button fetches only the next part (no full reload)
     part = request.headers.get("x-requested-with") == "fetch" and page > 1
-    shown = items[PAGE * (page - 1) if part else 0: PAGE * page]
+    if page > 1 and not part and PAGE * (page - 1) >= len(items):  # past the end, for example after listings were sold
+        url = request.url.remove_query_params("page")
+        prefix = "/kk" if getattr(request.state, "lang", None) == "kk" else ""
+        return RedirectResponse(prefix + url.path + (f"?{url.query}" if url.query else ""), 302)
+    shown = items[PAGE * (page - 1): PAGE * page]
     opened = [lead, *(x for x, _score in groups[lead.id])] if lead else []
     fresh = ranking.fresh_dates(shown + opened)
     why = {x.id: ranking.explain(x, q=q, city=city or None, sort=sort, fresh=fresh.get(x.id), near=near)
@@ -202,15 +277,19 @@ def catalog(request: Request, q: str = "", direction: str = "", category: str = 
     if part:
         return render(request, "partials/cards.html", items=shown, why=why,
                       groups=groups, more=len(items) > PAGE * page, page=page)
-    # SEO: a category, or a category in a city, is its own page; any other filter, a text search, a sort or a
-    # further page is the same page narrowed down, so it points to that page and is not indexed itself.
-    canon_q = [("category", current.slug)] if current else []
-    if city in repo.CITIES:
-        canon_q.append(("city", city))
-    canon = "/catalog" + (f"?{urlencode(canon_q)}" if canon_q else "")
+    # SEO: a category, a city, a make or a model is its own page, and so is each next part of its list. Any other
+    # filter, a text search or a sort is the same page narrowed down: it points to that page and is not indexed.
+    place = city if city in places.CITIES else ""
+    canon = places.path(current.slug if current else "", place, *(facet.parts() if facet else ()))
     extra = {k for k, v in filters.items() if v and k not in ("category", "city") and not (k == "sort" and v == "new")}
-    seo_title, seo_description, seo_ld = catalog_seo(current, city if city in repo.CITIES else "", items, i18n.current())
-    return render(request, "catalog.html", canon_path=canon, noindex=bool(extra or chosen or spans or page > 1 or not items),
+    narrowed = bool(extra or spans or group or (chosen and not facet))
+    if page > 1 and not narrowed:
+        canon += f"?page={page}"
+    thin = total < (landing.MIN_FACET if facet else 1)
+    seo_head, seo_title, seo_description, seo_ld = catalog_seo(current, place, items, i18n.current(), facet, page)
+    return render(request, "catalog.html", canon_path=canon, noindex=narrowed or thin, seo_head=seo_head, facet=facet,
+                  facet_up=places.path(current.slug, place, facet.make) if facet else "",
+                  near_links=None if narrowed else landing.links(current.slug if current else "", place, facet),
                   seo_title=seo_title, seo_description=seo_description, page_jsonld=seo_ld,
                   items=shown, more=len(items) > len(shown), page=page, found=len(items),
                   filters=filters, tab_query=_query(filters, chosen, ranges_in, drop=("direction",)), sorts=SORTS, current_category=current, why=why,
