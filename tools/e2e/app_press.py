@@ -21,7 +21,7 @@ from playwright.sync_api import Error, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 START = {"home": "Главная", "catalog": "Каталог", "bot": "Бот", "profile": "Профиль", "post": "Подать объявление"}
-SKIP = re.compile(r"Выйти|Удалить аккаунт|Добавить фото|Добавить видео|^Назад$|^Закрыть")
+SKIP = re.compile(r"Выйти|Қазақ тілі|Удалить аккаунт|Добавить фото|Добавить видео|^Назад$|^Закрыть")
 NODES = """() => [...document.querySelectorAll('flt-semantics[role=button],flt-semantics[role=tab],flt-semantics[role=checkbox],flt-semantics[role=switch],flt-semantics[role=radio],flt-semantics[flt-tappable]')]
   .map(e => { const r = e.getBoundingClientRect(); return {id: e.id, off: e.getAttribute('aria-disabled') === 'true',
     name: (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 70), w: r.width, h: r.height,
@@ -52,7 +52,11 @@ class App:
             self.calls.append(f"{r.request.method} {r.status} {r.url.split('/api/v1')[1][:60]}")
 
     def open(self, tab: str, path: tuple[str, ...]) -> None:
-        self.page.goto(self.base, wait_until="load")
+        try:
+            self.page.goto(self.base, wait_until="load")
+        except Error:  # «Back» is still leaving the app
+            self.page.wait_for_timeout(500)
+            self.page.goto(self.base, wait_until="load")
         self.page.wait_for_selector("flt-semantics-placeholder", state="attached", timeout=20000)
         self.page.evaluate("document.querySelector('flt-semantics-placeholder').click()")
         self.page.wait_for_selector("flt-semantics[role=button]", state="attached", timeout=20000)
@@ -99,7 +103,8 @@ def main() -> None:
         exe = os.environ.get("SAUDA_CHROME")
         app = App(p.chromium.launch(executable_path=exe) if exe else p.chromium.launch(), base, None if token == "-" else token)
         for tab in tabs:
-            todo: list[tuple[str, ...]] = [()]
+            tab, *start = tab.split("/")  # «profile/Мои объявления» starts at that screen
+            todo: list[tuple[str, ...]] = [tuple(start)]
             while todo:
                 path = todo.pop(0)
                 if len(path) and path[-1] in done:
@@ -131,7 +136,10 @@ def main() -> None:
                         except Error:  # there was nothing to close, the browser left the app
                             same = False
                         if not same:
-                            app.open(tab, path)
+                            try:
+                                app.open(tab, path)
+                            except LookupError:  # the last press changed the way here
+                                break
                     app.errors.clear()
                     app.calls.clear()
                     before = app.page.evaluate(STATE)

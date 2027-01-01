@@ -5,8 +5,13 @@ import '../i18n.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../deep_link.dart';
+import 'access_screen.dart';
 import 'chat_screen.dart';
+import 'favorites_screen.dart';
 import 'orders_screen.dart';
+import 'profile_screen.dart';
+import 'tasks_screen.dart';
 
 const _icons = {
   'chat': LucideIcons.messageCircle,
@@ -35,22 +40,35 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   void _open(AppNotification n) {
-    final chat = RegExp(r'^/chats/(\d+)$').firstMatch(n.link);
+    final path = Uri.parse(n.link).path; // without «#dispute» and the like
+    final chat = RegExp(r'^/chats/(\d+)$').firstMatch(path);
     if (chat != null) {
       Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(id: int.parse(chat.group(1)!))));
       return;
     }
-    final order = RegExp(r'^/order/(\w+)$').firstMatch(n.link);
+    final order = RegExp(r'^/order/(\w+)$').firstMatch(path);
     if (order != null) {
       Navigator.push(context, MaterialPageRoute(builder: (_) => OrderScreen(id: order.group(1)!)));
       return;
     }
-    final listing = RegExp(r'^/listing/(\w+)$').firstMatch(n.link);
+    final listing = RegExp(r'^/listing/(\w+)$').firstMatch(path);
     if (listing != null) {
       Api.instance.listing(listing.group(1)!).then((x) {
         if (mounted) openListing(context, x);
       }).catchError((_) {});
+      return;
     }
+    final screen = switch (path.split('/').elementAtOrNull(1)) {
+      'tasks' => const TasksScreen(),
+      'favorites' => const FavoritesScreen(),
+      'access' => const AccessScreen(),
+      'profile' => Scaffold(appBar: AppBar(), body: const ProfileScreen()),
+      _ => null,
+    };
+    final route = screen != null
+        ? MaterialPageRoute<void>(builder: (_) => screen)
+        : routeForLink(RouteSettings(name: path));
+    if (route != null) Navigator.push(context, route);
   }
 
   @override

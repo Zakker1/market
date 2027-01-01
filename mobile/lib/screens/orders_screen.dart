@@ -527,7 +527,11 @@ class _OrderScreenState extends State<OrderScreen> {
                 ),
                 const SizedBox(height: 8),
                 FilledButton.icon(
-                  onPressed: _busy ? null : () => _do('receive', {'code': _code.text}, tr('Сделка завершена')),
+                  onPressed: _busy
+                      ? null
+                      : () => _code.text.trim().length < 6
+                          ? _snack(context, tr('Введите 6 цифр кода получения'))
+                          : _do('receive', {'code': _code.text}, tr('Сделка завершена')),
                   icon: const Icon(LucideIcons.check, size: 18),
                   label: Text(tr('Товар получен')),
                 ),
