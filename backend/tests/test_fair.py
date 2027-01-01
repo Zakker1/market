@@ -308,8 +308,10 @@ def test_seo_languages_sitemap_and_markup():
     page = client.get(f"/listing/{x['id']}?hl=kk").text
     assert 'hreflang="kk"' in page and 'hreflang="x-default"' in page and "BreadcrumbList" in page
     assert 'lang="kk"' in page or "Қазақ" in page
-    sm = client.get("/sitemap.xml").text
-    assert f"/listing/{x['id']}</loc>" in sm and f"/listing/{x['id']}?hl=kk</loc>" in sm
+    client.cookies.clear()  # a /kk/ page keeps the visitor in Kazakh
+    assert "/sitemap-listings-1.xml</loc>" in client.get("/sitemap.xml").text
+    sm = client.get("/sitemap-listings-1.xml").text
+    assert f"8010/listing/{x['id']}</loc>" in sm and f"8010/kk/listing/{x['id']}</loc>" in sm
 
 
 def test_erase_removes_identity_check_and_kazakh_pages_have_no_russian_labels():

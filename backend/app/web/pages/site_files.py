@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
@@ -10,7 +9,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTex
 from ...core import i18n, repo
 from ...core.config import settings
 from ...modules.search import search_briefs
-from .. import assets
+from .. import assets, landing
 from ..ui import render
 
 router = APIRouter(include_in_schema=False)
@@ -22,32 +21,53 @@ PRIVATE_PATHS = ["/offline", "/history", "/for-you/", "/profile", "/chats", "/no
 
 @router.get("/robots.txt", response_class=PlainTextResponse)
 def robots():
-    lines = ["User-agent: *", *[f"Disallow: {p}" for p in PRIVATE_PATHS],
+    lines = ["User-agent: *", *[f"Disallow: {lang}{p}" for p in PRIVATE_PATHS for lang in ("", "/kk")],
              f"Sitemap: {settings.public_url.rstrip('/')}/sitemap.xml"]
     return "\n".join(lines) + "\n"
 
 
-@router.get("/sitemap.xml")
-def sitemap():
-    """Home, categories, category × city pages that have listings, and every active listing."""
+MAP_PART = 20000  # listings in one sitemap file; with the Kazakh version 40 000 addresses, the limit is 50 000
+
+
+def _xml(tag: str, item: str, rows: list[tuple[str, str]]) -> Response:
     from xml.sax.saxutils import escape
 
+    body = "".join(f"<{item}><loc>{escape(u)}</loc>{f'<lastmod>{d}</lastmod>' if d else ''}</{item}>" for u, d in rows)
+    return Response(f'<?xml version="1.0" encoding="UTF-8"?><{tag} xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                    f"{body}</{tag}>", media_type="application/xml")
+
+
+def _both(rows: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Every address in Russian and in Kazakh."""
     base = settings.public_url.rstrip("/")
-    items = search_briefs(direction=None)
-    urls = [(f"{base}/", None), (f"{base}/catalog", None), (f"{base}/bot", None), (f"{base}/help", None)]
-    pairs = sorted({(x.category, x.city) for x in items})
-    # an empty category page is thin content for a search engine (and is noindex): only categories with listings
-    filled = {c.slug for x in items for c in repo.category_path(x.category)}
-    urls += [(f"{base}/catalog?category={c.slug}", None) for c in repo.categories() if c.slug in filled]
-    urls += [(f"{base}/catalog?category={cat}&city={quote(city)}", None) for cat, city in pairs]
-    active = [x for x in items if x.status.value == "active"]
-    urls += [(f"{base}/listing/{x.id}", x.created_at.date().isoformat()) for x in active]
-    # shop pages of business sellers with something on sale
-    urls += [(f"{base}/user/{o}", None) for o in sorted({x.owner_id for x in active if x.seller_type.value == "business"})]
-    urls += [(f"{u}{'&' if '?' in u else '?'}hl=kk", d) for u, d in list(urls)]  # the Kazakh version of each page
-    body = "".join(f"<url><loc>{escape(u)}</loc>{f'<lastmod>{d}</lastmod>' if d else ''}</url>" for u, d in urls)
-    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>'
-    return Response(xml, media_type="application/xml")
+    return [(f"{base}{lang}{u}", d) for lang in ("", "/kk") for u, d in rows]
+
+
+@router.get("/sitemap.xml")
+def sitemap():
+    """The list of sitemap files: pages of the site, then listings in parts."""
+    base = settings.public_url.rstrip("/")
+    parts = max(1, -(-repo.count_public() // MAP_PART))
+    return _xml("sitemapindex", "sitemap", [(f"{base}/sitemap-pages.xml", ""),
+                                            *((f"{base}/sitemap-listings-{n}.xml", "") for n in range(1, parts + 1))])
+
+
+@router.get("/sitemap-pages.xml")
+def sitemap_pages():
+    """Home, catalog pages that have listings (category, city, make, model) and shops with something on sale."""
+    rows = [(u, "") for u in ("/", "/catalog", "/bot", "/help")]
+    rows += [(u, d.date().isoformat() if d else "") for u, d in landing.all_pages()]
+    shops = {x.owner_id for x in search_briefs(direction=None)
+             if x.status.value == "active" and x.seller_type.value == "business" and x.owner_id}
+    return _xml("urlset", "url", _both(rows + [(f"/user/{o}", "") for o in sorted(shops)]))
+
+
+@router.get("/sitemap-listings-{part}.xml")
+def sitemap_listings(part: int):
+    rows = repo.public_dates(MAP_PART * (part - 1), MAP_PART) if part > 0 else []
+    if not rows and part != 1:
+        raise HTTPException(404)
+    return _xml("urlset", "url", _both([(f"/listing/{i}", d.date().isoformat()) for i, d in rows]))
 
 
 @router.get("/.well-known/assetlinks.json")
@@ -80,7 +100,7 @@ def favicon():
 
 @router.get("/manifest.webmanifest")
 def manifest(request: Request):
-    lang = i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language"))
+    lang = i18n.of_request(request)
     i18n.set_lang(lang)
     data = {
         "name": f"{settings.app_name}: " + i18n.gettext("покупка, продажа и обмен"),

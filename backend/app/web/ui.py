@@ -12,7 +12,7 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from ..core import geo, i18n, legal, notify, repo
+from ..core import geo, i18n, legal, notify, places, repo
 from ..core.config import settings
 from ..core.models import Account, Direction, MatchType
 from ..core.rbac import ROLE_NAMES, Perm, can
@@ -196,10 +196,15 @@ JS_STRINGS = (
 )
 
 
+# Links to pages that exist for search engines in both languages (the rest follows the cookie)
+PUBLIC_LINK = re.compile(r'(<a\b[^>]*?\shref=")(/(?:(?:' + "|".join(places.SLUGS)
+                         + r')(?:/[^"?]*)?|listing/[^"/?]+|user/[^"/?]+|catalog|bot|help|map|legal/[^"/?]+)?")')
+
+
 def render(request: Request, name: str, **ctx) -> HTMLResponse:
-    # ?hl=kk gives every page its own address per language, so search engines index both versions (hreflang)
-    hl = request.query_params.get("hl")
-    lang = hl if hl in i18n.LANGS else i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language"))
+    # /kk/… gives every page its own address per language, so search engines index both versions (hreflang)
+    lang = i18n.of_request(request)
+    prefix = "/kk" if getattr(request.state, "lang", None) == "kk" else ""
     i18n.set_lang(lang)
     cats = repo.categories()
     user = user_of(request)
@@ -208,12 +213,18 @@ def render(request: Request, name: str, **ctx) -> HTMLResponse:
               "fav_ids": repo.favorite_ids(user.id) if user else set(),
               "top_categories": [c for c in cats if c.parent is None and c.slug != "other"],
               "sections": [(c, [x for x in cats if x.parent == c.slug]) for c in cats if c.parent is None],
-              "lang": lang, "langs": i18n.LANGS,
+              "lang": lang, "lang_prefix": prefix, "langs": i18n.LANGS,
               "js_i18n": {x: i18n.gettext(x) for x in JS_STRINGS} if lang != i18n.DEFAULT else None, "consent_docs": legal.missing(user.id) if user else [],
               "legal_docs": legal.DOCS,
               # light or dark, chosen with the toggle in the header and kept in a cookie (no inline script under the CSP)
               "theme": "dark" if request.cookies.get("theme") == "dark" else "light"}
-    return templates.TemplateResponse(request, name, {**common, **ctx})
+    response = templates.TemplateResponse(request, name, {**common, **ctx})
+    if prefix:  # links from a /kk/ page lead to /kk/ pages: a search engine walks the Kazakh site without a cookie
+        response.body = PUBLIC_LINK.sub(r'\1/kk\2', response.body.decode("utf-8")).encode("utf-8")
+        response.headers["content-length"] = str(len(response.body))
+        # and a person who came from a search stays in Kazakh after a form or a sign-in
+        response.set_cookie(i18n.COOKIE, lang, max_age=365 * 24 * 3600, samesite="lax", httponly=True)
+    return response
 
 
 def parse_decimal(raw: str | None) -> Decimal | None:

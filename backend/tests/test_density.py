@@ -94,7 +94,7 @@ def test_catalog_pages_and_fetch_part(monkeypatch):
     assert page.count('class="card reveal"') == 3 and "data-more" in page
     part = client.get("/catalog", params={"page": 2}, headers={"x-requested-with": "fetch"}).text
     assert part.count('class="card reveal"') == 3 and "<html" not in part and "data-more-next" in part
-    assert client.get("/catalog", params={"page": 2}).text.count('class="card reveal"') == 6
+    assert client.get("/catalog", params={"page": 2}).text.count('class="card reveal"') == 3  # its own part, for a search engine
 
 
 def test_listing_page_quick_questions_tips_and_seen():

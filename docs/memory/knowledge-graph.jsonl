@@ -210,3 +210,5 @@
 {"type": "relation", "from": "Подпись eGov Mobile через SIGEX", "to": "Sauda", "relationType": "part_of"}
 {"type": "entity", "name": "setState с результатом Future", "entityType": "solved_problem", "observations": ["Flutter: setState(() => _future = load()) возвращает Future и в отладочной сборке и тестах падает. Писать setState(() { _future = load(); })."]}
 {"type": "relation", "from": "setState с результатом Future", "to": "Sauda", "relationType": "affects"}
+{"type": "entity", "name": "Адреса для поиска", "entityType": "decision", "observations": ["ADR-0026: /город/категория/марка/модель, /kz/ вся страна, /kk/ казахская версия; core/places.py, web/landing.py, web/langprefix.py", "Ссылку на категорию в шаблоне строить через cat_url(category, city, direction)", "Марка и модель открываются для поиска от 3 объявлений (landing.MIN_FACET)", "Страница /kk/ ставит cookie lang=kk: в тестах после неё client.cookies.clear()"]}
+{"type": "relation", "from": "Адреса для поиска", "to": "Sauda", "relationType": "part_of"}

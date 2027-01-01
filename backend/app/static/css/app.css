@@ -2148,3 +2148,12 @@ body:has(main > :is(.auth, .bothero):last-child) .foot { margin-top: 0; }
 @container (max-width: 200px) { .card__meta { flex-wrap: wrap; } .card__meta span:first-child { flex: 1 0 100%; } }
 /* Admin tables scroll inside their panel on a phone: the whole page used to become 900 px wide, and taps missed */
 @media (max-width: 819px) { .panel:has(> .tbl) { overflow-x: auto; } }
+
+/* Links to other cities, makes and models under the list and on the home page (ADR-0026) */
+.linkcloud { display: flex; flex-wrap: wrap; gap: 8px; }
+.linkcloud .chip { display: inline-flex; align-items: center; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--text); }
+.linkcloud .chip:hover { border-color: var(--sky-2); }
+.seelinks { margin-top: 28px; }
+.seelinks h2 { margin-bottom: 12px; font-size: 18px; }
+.more__back { margin-top: 12px; text-align: center; }

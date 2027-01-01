@@ -6,12 +6,11 @@
   <meta name="theme-color" content="{{ '#0a1122' if theme == 'dark' else '#0b1530' }}">
   <title>{% block title %}{{ app_name }}{{ _(": покупка, продажа и обмен в Казахстане") }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ _("Маркетплейс объявлений с умным поиском: продавайте, покупайте и меняйте товары по всему Казахстану.") }}{% endblock %}">
-  {% set hl = request.query_params.get("hl") %}
-  {# canon_path: the page's own address with only the parameters that make it a separate page (catalog: category, city) #}
-  {% set canon = canon_path or request.url.path %}{% set sep = "&" if "?" in canon else "?" %}
-  {% set canon_url = public_url ~ canon ~ ((sep ~ "hl=" ~ hl) if hl in langs and hl != "ru" else "") %}
+  {# canon_path: the page's own address with only the parameters that make it a separate page (catalog: page) #}
+  {% set canon = canon_path or request.url.path %}
+  {% set canon_url = public_url ~ lang_prefix ~ canon %}
   {% block canonical %}<link rel="canonical" href="{{ canon_url }}">
-  {% for code in langs %}<link rel="alternate" hreflang="{{ code }}" href="{{ public_url }}{{ canon }}{% if code != "ru" %}{{ sep }}hl={{ code }}{% endif %}">
+  {% for code in langs %}<link rel="alternate" hreflang="{{ code }}" href="{{ public_url }}{% if code != "ru" %}/{{ code }}{% endif %}{{ canon }}">
   {% endfor %}<link rel="alternate" hreflang="x-default" href="{{ public_url }}{{ canon }}">{% endblock %}
   <meta property="og:site_name" content="{{ app_name }}">
   <meta property="og:locale" content="{{ 'kk_KZ' if lang == 'kk' else 'ru_RU' }}">

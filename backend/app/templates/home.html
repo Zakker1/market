@@ -46,10 +46,10 @@
 
       <div class="hero__chips rise" style="--d:4">
         <span>{{ _("Часто ищут:") }}</span>
-        <a href="/catalog?category=phones">{{ _("Смартфоны") }}</a>
-        <a href="/catalog?category=laptops">{{ _("Ноутбуки") }}</a>
-        <a href="/catalog?category=gaming">PS5</a>
-        <a href="/catalog?category=free">{{ _("Отдам даром") }}</a>
+        <a href="{{ cat_url('phones') }}">{{ _("Смартфоны") }}</a>
+        <a href="{{ cat_url('laptops') }}">{{ _("Ноутбуки") }}</a>
+        <a href="{{ cat_url('gaming') }}">PS5</a>
+        <a href="{{ cat_url('free') }}">{{ _("Отдам даром") }}</a>
       </div>
     </div>
 
@@ -88,7 +88,7 @@
   <div class="wrap catstrip__in">
     <nav class="catstrip__row" data-catstrip>
       {% for c in top_categories %}
-      <a class="catchip" href="/catalog?category={{ c.slug }}" style="--i:{{ loop.index0 }}">
+      <a class="catchip" href="{{ cat_url(c.slug) }}" style="--i:{{ loop.index0 }}">
         <span class="catchip__art">{{ cat_art(c.slug) }}</span>
         <span class="catchip__name">{{ c.name|t }}</span>
       </a>
@@ -241,6 +241,17 @@
     </div>
   </div>
 </section>
+
+{% if towns %}
+<section class="section section--towns">
+  <div class="wrap">
+    <div class="section__head reveal"><h2>{{ _("Объявления по городам") }}</h2></div>
+    <nav class="linkcloud" aria-label="{{ _("Объявления по городам") }}">
+      {% for city, href in towns %}<a class="chip" href="{{ href }}">{{ city|t }}</a>{% endfor %}
+    </nav>
+  </div>
+</section>
+{% endif %}
 
 <section class="cta">
   <div class="wrap"><div class="cta__in reveal">

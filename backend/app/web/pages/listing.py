@@ -50,7 +50,7 @@ def listing_page(request: Request, listing_id: str):
     market = bot.price_market(listing)
     from ...core import translate
 
-    ui = i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language"))
+    ui = i18n.of_request(request)
     translate_to = (ui if translate.language_of(f"{listing.title} {listing.description}") != ui else None) \
         if translate.configured() else None
     seller = rep.profile(listing.owner_id) if listing.owner_id else None
@@ -63,7 +63,7 @@ def listing_page(request: Request, listing_id: str):
                   vin=vin_mod.decode(listing.attributes.get("VIN"), listing.attributes),
                   history=repo.events_of(listing.id)[-12:][::-1] if is_owner else [],
                   moderation=moderation_info, can_report=can_report, report_reasons=mod.REPORT_REASONS,
-                  category=repo.category_by_slug(listing.category), watching=watching,
+                  category=repo.category_by_slug(listing.category), cat_path=path_, watching=watching,
                   fav_count=repo.favorites_count(listing.id) if is_owner else 0,
                   stats=rep.stats(listing.id) if is_owner else None, seller=seller, deal_id=deal_id,
                   reviewed=reviewed, can_confirm=can_confirm, cmp_candidates=_compare_candidates(listing),

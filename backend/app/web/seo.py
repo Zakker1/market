@@ -1,9 +1,9 @@
 """Structured data (JSON-LD), titles and descriptions for search engines."""
 from __future__ import annotations
 
-from ..core import i18n, repo
+from ..core import i18n, places, repo
 from ..core.config import settings
-from .ui import money, templates
+from .ui import money, price_unit, templates
 
 
 def listing_jsonld(x) -> dict:
@@ -32,14 +32,38 @@ def listing_jsonld(x) -> dict:
     return data
 
 
-def breadcrumbs_jsonld(x) -> dict:
-    """BreadcrumbList: Главная > category > listing, shown by search engines above the title."""
-    base = settings.public_url.rstrip("/")
-    cat = next((c for c in repo.categories() if c.slug == x.category), None)
-    items = [("Sauda", f"{base}/"), (cat.name if cat else x.category, f"{base}/catalog?category={x.category}"),
-             (x.title, f"{base}/listing/{x.id}")]
+def _name(c, lang: str) -> str:
+    return c.name_kk if lang == "kk" and c.name_kk else c.name
+
+
+def _crumbs(items: list[tuple[str, str]]) -> dict:
+    base = settings.public_url.rstrip("/") + ("/kk" if i18n.current() == "kk" else "")
     return {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
-        {"@type": "ListItem", "position": i + 1, "name": n, "item": u} for i, (n, u) in enumerate(items)]}
+        {"@type": "ListItem", "position": i + 1, "name": n, "item": base + u} for i, (n, u) in enumerate(items)]}
+
+
+def breadcrumbs_jsonld(x) -> dict:
+    """BreadcrumbList: site > section > category > category in the city > listing, shown by search engines."""
+    lang = i18n.current()
+    items = [(settings.app_name, "/")]
+    tree = repo.category_path(x.category)
+    items += [(_name(c, lang), places.path(c.slug)) for c in tree]
+    if tree and x.city in places.CITIES:
+        items.append((f"{_name(tree[-1], lang)} {places.where(x.city, lang)}", places.path(x.category, x.city)))
+    return _crumbs([*items, (x.title, f"/listing/{x.id}")])
+
+
+def listing_title(x) -> str:
+    """«iPhone 13: купить за 210 000 ₸ в Алматы»: the price and the place are what people compare in a search."""
+    lang, place = i18n.current(), places.where(x.city, i18n.current()) if x.city in places.CITIES else x.city
+    if x.direction.value != "sale" or x.price <= 0:
+        return f"{x.title} {place}"
+    unit = price_unit(x)
+    price = money(x.price) + (f" {unit}" if unit else "")
+    section = repo.category_path(x.category)[:1]
+    if unit or (section and section[0].slug == "services"):
+        return f"{x.title}: {price}, {place}"
+    return f"{x.title}: {place} {price} сатып алу" if lang == "kk" else f"{x.title}: купить за {price} {place}"
 
 
 templates.env.globals["breadcrumbs_jsonld"] = breadcrumbs_jsonld
@@ -69,27 +93,60 @@ def ads_word(n: int, lang: str) -> str:
     return "объявлений"
 
 
-def catalog_seo(current, city: str, items: list, lang: str) -> tuple[str, str, list[dict]]:
-    """Title, description and structured data of a category (× city) page, from what is really on it."""
+# What a person can do in a category, added to its name in the title: (Russian, Kazakh)
+GOODS = ("купить новые и б/у, цены", "жаңа және қолданылған, бағалары")
+OFFER = {
+    "": ("купить, продать, обменять", "сатып алу, сату, айырбастау"),
+    "cars": ("купить новые и с пробегом, цены", "жаңа және жүріп өткен, бағалары"),
+    "realty": ("купить и снять, цены", "сатып алу және жалға алу, бағалары"),
+    "services": ("цены мастеров и компаний", "шеберлер мен компаниялардың бағалары"),
+    "free": ("бесплатно, даром", "тегін"),
+    "pet-goods": GOODS,
+    "pets": ("купить, цены", "сатып алу, бағалары"),
+    "ready-business": ("купить, цены", "сатып алу, бағалары"),
+    "tickets": ("купить, цены", "сатып алу, бағалары"),
+}
+
+
+def catalog_head(current, city: str, facet, lang: str) -> str:
+    """Heading of a catalog page as people search for it: «Смартфоны Apple в Алматы», «Toyota Camry в Астане»."""
+    where = places.where(city, lang)
+    if facet and facet.model:
+        name = facet.model if facet.model.casefold().startswith(facet.make.casefold()) else f"{facet.make} {facet.model}"
+    elif current:
+        name = _name(current, lang) + (f" {facet.make}" if facet else "")
+    else:
+        name = "Хабарландырулар" if lang == "kk" else "Объявления"
+    return f"{name} {where}"
+
+
+def catalog_seo(current, city: str, items: list, lang: str, facet=None, page: int = 1) -> tuple[str, str, str, list[dict]]:
+    """Heading, title, description and structured data of a catalog page, from what is really on it."""
     base = settings.public_url.rstrip("/")
-    name = (current.name_kk if lang == "kk" and current.name_kk else current.name) if current else i18n.gettext("Все объявления")
-    where = i18n.gettext(city) if city else i18n.gettext("Казахстан")
-    title = f"{name}: {i18n.gettext('купить новые и б/у')} ({where})"
-    prices = sorted(x.price for x in items if x.price > 0 and x.direction.value == "sale")
-    desc = f"{len(items)} {ads_word(len(items), lang)} · {name} · {where}."
-    if prices:
-        desc += f" {i18n.gettext('Цены от')} {money(prices[0])}."
+    head = catalog_head(current, city, facet, lang)
+    tree = repo.category_path(current.slug) if current else []
+    offer = next((OFFER[c.slug] for c in reversed(tree) if c.slug in OFFER), GOODS) if tree else OFFER[""]
+    title = f"{head}: {offer[lang == 'kk']}"
+    if page > 1:
+        title += f", {page}-бет" if lang == "kk" else f", страница {page}"
+    desc = f"{head}: {len(items)} {ads_word(len(items), lang)}."
+    # a price «from» means something only among like things: not for a rent next to a sale, nor for all categories
+    prices = [x.price for x in items if x.price > 0 and x.direction.value == "sale"]
+    if prices and tree and tree[0].slug not in ("realty", "services"):
+        desc += f" Бағалар {money(min(prices))} бастап." if lang == "kk" else f" Цены от {money(min(prices))}."
     desc += " " + i18n.gettext("Свежие сверху, без платного поднятия. История цены у каждого объявления.")
-    crumbs = [("Sauda", f"{base}/"), (i18n.gettext("Каталог"), f"{base}/catalog")]
-    for c in repo.category_path(current.slug) if current else []:
-        crumbs.append((c.name_kk if lang == "kk" and c.name_kk else c.name, f"{base}/catalog?category={c.slug}"))
-    data = [{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
-        {"@type": "ListItem", "position": i + 1, "name": n, "item": u} for i, (n, u) in enumerate(crumbs)]}]
+    crumbs = [(settings.app_name, "/"), (i18n.gettext("Каталог"), "/catalog")]
+    crumbs += [(_name(c, lang), places.path(c.slug, city)) for c in tree]
+    if facet:
+        crumbs += [(n, places.path(current.slug, city, *facet.parts()[:i + 1])) for i, n in enumerate(facet.parts())]
+    data = [_crumbs(crumbs)]
     if items:
         data.append({"@context": "https://schema.org", "@type": "ItemList", "numberOfItems": len(items),
                      "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": f"{base}/listing/{x.id}",
                                           "name": x.title} for i, x in enumerate(items[:24])]})
-    return title, desc[:300], data
+    return head, title, desc[:300], data
 
 
+templates.env.globals["listing_title"] = listing_title
+templates.env.globals["where"] = lambda city: places.where(city, i18n.current()) if city in places.CITIES else city
 templates.env.globals["listing_jsonld"] = listing_jsonld
