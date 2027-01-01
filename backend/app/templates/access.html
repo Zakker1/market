@@ -6,7 +6,7 @@
 <div class="wrap wrap--narrow access">
   <div class="section__head reveal"><h1>{{ _("Доступ и платежи") }}</h1></div>
   {% if request.query_params.get("done") %}<div class="toast toast--in">{{ icon("check") }} {{ request.query_params.get("done") }}</div>{% endif %}
-  {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
+  {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err")|msg }}</div>{% endif %}
 
   <section class="panel access__status">
     {% if not paywall %}

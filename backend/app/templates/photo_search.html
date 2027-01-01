@@ -11,7 +11,7 @@
         <input class="sr" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required data-file></label>
       <button class="btn btn--accent" type="submit">{{ icon("search") }} {{ _("Найти похожие") }}</button>
       <p class="muted small">{{ _("Сравнивается внешний вид снимка, поэтому лучше всего находятся те же модели на похожем фоне.") }}</p>
-      {% if error %}<p class="err" role="alert">{{ error|t }}</p>{% endif %}
+      {% if error %}<p class="err" role="alert">{{ error|msg }}</p>{% endif %}
     </form>
     {% if searched %}
       {% if results %}

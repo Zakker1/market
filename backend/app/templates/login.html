@@ -50,7 +50,7 @@
       {% endif %}
       {% if dev_code %}<p class="hint">{{ icon("spark") }} {{ _("Режим разработки: SMS не отправляется, код") }} {{ dev_code }}</p>{% endif %}
     {% endif %}
-    {% if error %}<div class="alert">{{ error|t }}</div>{% endif %}
+    {% if error %}<div class="alert">{{ error|msg }}</div>{% endif %}
     {% if step == "code" and terms %}
     <label class="check check--terms"><input type="checkbox" name="accept" required>
       <span>{{ _("Принимаю") }} <a href="/legal/terms" target="_blank" rel="noopener">{{ _("пользовательское соглашение") }}</a>, <a href="/legal/privacy" target="_blank" rel="noopener">{{ _("политику конфиденциальности") }}</a> {{ _("и") }} <a href="/legal/rules" target="_blank" rel="noopener">{{ _("правила") }}</a></span></label>

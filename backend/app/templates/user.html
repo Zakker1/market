@@ -26,7 +26,7 @@
       {% endif %}
     </div>
   </section>
-  {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
+  {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err")|msg }}</div>{% endif %}
 
   <div class="section__head"><h2>{{ _("Объявления") }}</h2><span class="muted">{{ active|length }}</span></div>
   {% if shop and p.active|length > 6 %}

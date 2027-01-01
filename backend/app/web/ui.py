@@ -72,6 +72,7 @@ templates.env.add_extension("jinja2.ext.i18n")
 templates.env.add_extension(AssetVersions)
 templates.env.install_gettext_callables(i18n.gettext, i18n.ngettext, newstyle=True)
 templates.env.filters["t"] = i18n.gettext  # for labels that come from data: categories, statuses
+templates.env.filters["msg"] = i18n.message  # finished messages: errors from the API layer
 templates.env.filters["money"] = money
 
 

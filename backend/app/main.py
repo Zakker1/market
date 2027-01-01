@@ -7,12 +7,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .core import errors, media, observability, prodcheck, repo
+from .core import errors, i18n, media, observability, prodcheck, repo
 from .core.config import settings
 from .modules import (
     account,
@@ -249,10 +251,19 @@ def metrics(authorization: str = Header(default="")):
     return PlainTextResponse(observability.render(), media_type="text/plain; version=0.0.4")
 
 
+@app.exception_handler(StarletteHTTPException)
+async def say_in_their_language(request: Request, exc: StarletteHTTPException):
+    """Errors for the app and for page scripts: the reason in the reader's language."""
+    if isinstance(exc.detail, str):
+        i18n.set_lang(i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language")))
+        exc.detail = i18n.message(exc.detail)
+    return await http_exception_handler(request, exc)
+
+
 @app.exception_handler(404)
 async def not_found(request: Request, exc):
     if request.url.path.startswith(settings.api_prefix):
-        return JSONResponse({"detail": getattr(exc, "detail", "Not found")}, status_code=404)
+        return await say_in_their_language(request, exc)
     response = ui.render(request, "404.html")
     response.status_code = 404
     return response

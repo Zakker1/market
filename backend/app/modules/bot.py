@@ -69,12 +69,13 @@ def _deviations(x: repo.Brief, p: SearchTaskParams) -> list[str]:
 def find_matches(p: SearchTaskParams) -> list[Match]:
     pool = _pool(p)
     pool = [x for x in pool if not x.stale]  # ADV-007: the bot does not offer listings of inactive sellers
-    if p.city:
-        pool = [x for x in pool if x.city == p.city] or ([] if p.filters else pool)
-    if p.condition:  # like the city: when there is nothing in this condition, the others are shown as deviations
-        pool = [x for x in pool if x.condition == p.condition.value] or ([] if p.filters else pool)
     scored = sorted(((x, _score(x, p.keywords)) for x in pool), key=lambda t: -t[1])
     relevant = [(x, s) for x, s in scored if s >= 0.34 or (p.category and not p.keywords)]
+    # Nothing suitable in this city or condition: the others are shown, and each says how it differs.
+    if p.city:
+        relevant = [t for t in relevant if t[0].city == p.city] or ([] if p.filters else relevant)
+    if p.condition:
+        relevant = [t for t in relevant if t[0].condition == p.condition.value] or ([] if p.filters else relevant)
 
     # Budget is for the whole batch when quantity > 1, otherwise for one item.
     def fits(total: Decimal) -> bool:

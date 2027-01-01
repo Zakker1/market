@@ -98,7 +98,7 @@
       {% if spec.stay %}
       <fieldset class="field" id="stay-filter"><legend>{{ _("Посуточно: свободно") }}</legend>
         <div class="range"><input type="date" name="check_in" value="{{ filters.check_in }}" aria-label="{{ _("Заезд") }}"><input type="date" name="check_out" value="{{ filters.check_out }}" aria-label="{{ _("Выезд") }}"></div>
-        {% if stay_error %}<p class="small err">{{ stay_error }}</p>{% else %}<p class="muted small">{{ _("Покажем только посуточные квартиры и дома, свободные на все ночи.") }}</p>{% endif %}
+        {% if stay_error %}<p class="small err">{{ stay_error|msg }}</p>{% else %}<p class="muted small">{{ _("Покажем только посуточные квартиры и дома, свободные на все ночи.") }}</p>{% endif %}
       </fieldset>
       {% endif %}
       <label class="field"><span>{{ _("Город") }}</span>

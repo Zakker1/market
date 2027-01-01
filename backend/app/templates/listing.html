@@ -13,7 +13,7 @@
 {% block content %}
 <div class="wrap" data-seen="{{ listing.id }}">
   {% if request.query_params.get("err") %}
-  <div class="toast toast--err reveal">{{ request.query_params.get("err") }}</div>
+  <div class="toast toast--err reveal">{{ request.query_params.get("err")|msg }}</div>
   {% elif request.query_params.get("done") == "calendar" %}
   <div class="toast reveal">{{ icon("check") }} {{ _("Календарь сохранён. Гости видят занятые даты.") }}</div>
   {% elif request.query_params.get("done") %}

@@ -13,7 +13,7 @@
     <p class="muted">{{ _("Заполните главное. Остальное можно добавить позже, черновик сохранится.") }}</p>{% endif %}
   </div>
 
-  {% for e in errors %}<div class="alert">{{ e|t }}</div>{% endfor %}
+  {% for e in errors %}<div class="alert">{{ e|msg }}</div>{% endfor %}
   <p class="draftnote" data-draftnote hidden>{{ icon("check") }} {{ _("Восстановили то, что вы не дописали в прошлый раз.") }} <button type="button" class="linkbtn" data-draft-clear>{{ _("Начать заново") }}</button></p>
 
   <form method="post" class="panel form" enctype="multipart/form-data" data-postform{% if editing %} data-editing{% endif %}>

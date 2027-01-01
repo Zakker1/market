@@ -84,8 +84,9 @@ def chat_page(request: Request, conversation_id: int):
     if isinstance(user, RedirectResponse):
         return user
     t = ch.thread(conversation_id, user)
+    listing = repo.listing_by_id(t.conversation.listing_id)
     return render(request, "chats.html", conversations=repo.conversations_of(user.id), current=t.conversation,
-                  messages=t.messages, risky_note=any(m.warning for m in t.messages))
+                  messages=t.messages, can_invoice=listing is not None and ords.can_buy(listing), risky_note=any(m.warning for m in t.messages))
 
 
 @router.post("/chats/{conversation_id}/call")

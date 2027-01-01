@@ -21,7 +21,7 @@
     <form class="panel form notif__settings" id="settings" method="post" action="/notifications/settings">
       <h2>{{ _("Куда присылать") }}</h2>
       {% if request.query_params.get("done") %}<div class="toast toast--in">{{ icon("check") }} {{ _("Настройки сохранены") }}</div>{% endif %}
-      {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err") }}</div>{% endif %}
+      {% if request.query_params.get("err") %}<div class="toast toast--err toast--in">{{ request.query_params.get("err")|msg }}</div>{% endif %}
       <table class="notif__table">
         <thead><tr><th>{{ _("Событие") }}</th>{% for c, name in channels.items() %}<th>{{ name|t }}</th>{% endfor %}</tr></thead>
         <tbody>

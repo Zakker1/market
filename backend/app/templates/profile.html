@@ -40,7 +40,7 @@
         {% if identity_at %}<p class="verified">{{ icon("check") }} {{ _("Проверенный продавец: телефон и личность подтверждены") }} {{ identity_at|local("%d.%m.%Y") }}</p>
         <p class="small muted">{{ _("В профиле видна только отметка. ИИН, ФИО по документам и адрес мы не храним и не показываем.") }}</p>
         {% else %}
-          {% if request.query_params.get("ierr") %}<div class="alert">{{ request.query_params.get("ierr")|t }}</div>{% endif %}
+          {% if request.query_params.get("ierr") %}<div class="alert">{{ request.query_params.get("ierr")|msg }}</div>{% endif %}
           {% set pending = identity_checks|selectattr("status", "equalto", "pending")|list %}
           {% if pending %}<p class="small muted">{{ _("Заявка на проверке. Мы пришлём уведомление с результатом.") }}</p>
           {% else %}
@@ -63,7 +63,7 @@
         {% elif last and last.status == "open" %}<p class="small muted">{{ _("Заявка на проверке. Сотрудник сравнит данные с документами и пришлёт решение.") }}</p>
         {% else %}
           {% if last and last.decision == "reject" %}<div class="alert">{{ _("Прошлая заявка отклонена.") }} {{ last.note }}</div>{% endif %}
-          {% if request.query_params.get("berr") %}<div class="alert">{{ request.query_params.get("berr")|t }}</div>{% endif %}
+          {% if request.query_params.get("berr") %}<div class="alert">{{ request.query_params.get("berr")|msg }}</div>{% endif %}
           <p class="small muted">{{ _("Отметка «Бизнес подтверждён» появится в профиле и объявлениях после проверки документов.") }}</p>
           <form method="post" action="/profile/business" class="form">
             <label class="field"><span>{{ _("Название компании или ИП") }}</span><input name="company" maxlength="200" required></label>
@@ -75,7 +75,7 @@
       </details>
       <details class="privacy" id="shop"{% if request.query_params.get("serr") or request.query_params.get("sdone") %} open{% endif %}>
         <summary>{{ icon("bag") }} {{ _("Страница магазина") }}</summary>
-        {% if request.query_params.get("serr") %}<div class="alert">{{ request.query_params.get("serr")|t }}</div>{% endif %}
+        {% if request.query_params.get("serr") %}<div class="alert">{{ request.query_params.get("serr")|msg }}</div>{% endif %}
         {% if request.query_params.get("sdone") %}<p class="verified">{{ icon("check") }} {{ _("Сохранено") }}</p>{% endif %}
         <form method="post" action="/profile/shop" class="form">
           <label class="field"><span>{{ _("Название магазина") }}</span><input name="name" maxlength="80" value="{{ shop.name }}"></label>
@@ -100,7 +100,7 @@
           <p class="small muted">{{ _("Приостановка скрывает объявления и останавливает поиски. Чтобы вернуться, просто войдите снова.") }}</p>
           <button class="btn btn--ghost-dark btn--block" type="submit">{{ _("Приостановить аккаунт") }}</button>
         </form>
-        {% if request.query_params.get("err") %}<div class="alert">{{ request.query_params.get("err")|t }}</div>{% endif %}
+        {% if request.query_params.get("err") %}<div class="alert">{{ request.query_params.get("err")|msg }}</div>{% endif %}
         <form method="post" action="/profile/delete" class="privacy__erase">
           <p class="small muted">{{ _("Удаление выполняется через 30 дней. Если за это время войти в аккаунт, удаление отменится.") }}</p>
           {% if request.query_params.get("erase") == "code" %}
