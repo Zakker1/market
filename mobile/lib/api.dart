@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -575,6 +576,7 @@ class Api {
         await logout();
       }
     }
+    unawaited(loadHearts()); // the start of the app does not wait for the hearts
   }
 
   Future<dynamic> _send(String method, String path, {Object? body, Map<String, dynamic>? query}) async {
@@ -651,7 +653,30 @@ class Api {
     account.value = Account.fromJson(data['account']);
     await SecureStore.instance.write('token', _token!);
     await mergeGuestFavorites();
+    await loadHearts();
   }
+
+  /// Every heart in the app reads this set, so a card, the listing and «Избранное» always agree.
+  final hearts = ValueNotifier<Set<String>>(const {});
+
+  Future<void> loadHearts() async {
+    try {
+      hearts.value = _token == null ? (await guestFavoriteIds()).toSet() : await favoriteIds();
+    } catch (_) {} // offline: the hearts stay as they were
+  }
+
+  /// The heart on a card: saved in the account, or on the device before sign-in. Returns whether it is now on.
+  Future<bool> toggleHeart(String id) async {
+    if (_token == null) return toggleGuestFavorite(id);
+    if (hearts.value.contains(id)) {
+      await removeFavorite(id);
+      return false;
+    }
+    await saveFavorite(id);
+    return true;
+  }
+
+  void _heart(String id, bool on) => hearts.value = on ? {...hearts.value, id} : ({...hearts.value}..remove(id));
 
   // ---- guest favorites (USER-001): kept on the device, joined with the account after sign-in without duplicates.
   // Listing ids are not secrets, so SharedPreferences is enough here.
@@ -667,6 +692,7 @@ class Api {
     final on = !ids.remove(id);
     if (on) ids.insert(0, id);
     await prefs.setStringList(_guestFavKey, ids.take(200).toList());
+    _heart(id, on);
     return on;
   }
 
@@ -709,6 +735,7 @@ class Api {
     _token = null;
     account.value = null;
     await SecureStore.instance.delete('token');
+    await loadHearts();
   }
 
   Future<Listing> createListing(Map<String, dynamic> body) async =>
@@ -795,10 +822,16 @@ class Api {
 
   Future<Set<String>> favoriteIds() async => {for (final id in await _send('GET', '/favorites/ids')) id as String};
 
-  Future<Favorite> saveFavorite(String id, {bool? watch}) async =>
-      Favorite.fromJson(await _send('PUT', '/favorites/$id', body: {'watch': ?watch}));
+  Future<Favorite> saveFavorite(String id, {bool? watch}) async {
+    final f = Favorite.fromJson(await _send('PUT', '/favorites/$id', body: {'watch': ?watch}));
+    _heart(id, true);
+    return f;
+  }
 
-  Future<void> removeFavorite(String id) async => _send('DELETE', '/favorites/$id');
+  Future<void> removeFavorite(String id) async {
+    await _send('DELETE', '/favorites/$id');
+    _heart(id, false);
+  }
 
   Future<(bool paywall, List<PaymentPlan> plans)> paymentPlans() async {
     final data = await _send('GET', '/payments/plans');

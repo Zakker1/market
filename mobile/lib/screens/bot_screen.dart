@@ -30,7 +30,10 @@ class BotScreenState extends State<BotScreen> {
 
   Future<void> run([String? text]) async {
     if (text != null) _text.text = text;
-    if (_text.text.trim().isEmpty) return;
+    if (_text.text.trim().isEmpty) {
+      setState(() => _error = tr('Напишите, что ищете'));
+      return;
+    }
     FocusScope.of(context).unfocus();
     setState(() { _busy = true; _error = null; });
     try {

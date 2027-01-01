@@ -222,6 +222,7 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
                   suffixIcon: Padding(
                     padding: const EdgeInsets.all(6),
                     child: IconButton.filled(
+                      tooltip: tr('Найти'),
                       style: IconButton.styleFrom(backgroundColor: AppColors.sun, foregroundColor: AppColors.onSun),
                       onPressed: () => Shell.openCatalog(context, q: _search.text),
                       icon: const Icon(LucideIcons.arrowRight),

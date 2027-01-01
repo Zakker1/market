@@ -215,6 +215,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
+                  tooltip: tr('Отправить'),
                   onPressed: _sending ? null : _send,
                   icon: const Icon(LucideIcons.send),
                 ),

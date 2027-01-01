@@ -53,6 +53,7 @@ class _ListingView extends StatelessWidget {
           leading: Padding(
             padding: const EdgeInsets.all(6),
             child: IconButton.filled(
+              tooltip: tr('Назад'),
               style: IconButton.styleFrom(backgroundColor: AppColors.card, foregroundColor: AppColors.text),
               onPressed: () => Navigator.pop(context),
               icon: const Icon(LucideIcons.arrowLeft),

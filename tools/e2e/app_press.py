@@ -82,7 +82,7 @@ class App:
         n = next((n for n in self.nodes() if n["name"] == name), None)
         if n is None:
             raise LookupError(name)
-        if 0 < n["y"] < 1600:
+        if 0 < n["y"] < 1600 and 0 < n["x"] < 412:
             self.page.mouse.click(n["x"], n["y"])
         else:
             self.page.evaluate("id => document.getElementById(id).click()", n["id"])
@@ -94,6 +94,7 @@ def main() -> None:
     pressed, problems, said, t0 = 0, [], [], time.time()
     seen: set[str] = set()
     told = 0
+    done: set[str] = set()
     with sync_playwright() as p:
         exe = os.environ.get("SAUDA_CHROME")
         app = App(p.chromium.launch(executable_path=exe) if exe else p.chromium.launch(), base, None if token == "-" else token)
@@ -101,6 +102,9 @@ def main() -> None:
             todo: list[tuple[str, ...]] = [()]
             while todo:
                 path = todo.pop(0)
+                if len(path) and path[-1] in done:
+                    continue
+                done.add(path[-1] if path else tab)
                 try:
                     app.open(tab, path)
                 except LookupError as lost:
@@ -133,7 +137,8 @@ def main() -> None:
                     before = app.page.evaluate(STATE)
                     try:
                         app.press(name)
-                    except LookupError:
+                    except (LookupError, Error):
+                        fresh = False
                         continue  # the feed is different each time
                     pressed += 1
                     print(f"{time.time() - t0:5.0f} {tab} {'/'.join(path)} «{name}»", flush=True)
