@@ -19,7 +19,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
   late Future<List<Conversation>> _future = Api.instance.chats();
 
   Future<void> _reload() async {
-    setState(() => _future = Api.instance.chats());
+    setState(() { _future = Api.instance.chats(); });
     await _future;
   }
 

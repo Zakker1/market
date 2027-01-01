@@ -133,6 +133,8 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
 def map_tiles_origin() -> str:
     from urllib.parse import urlsplit
 
+    if settings.map_pmtiles_url:
+        return ""  # our own file on our own address: no outside origin on the page
     u = urlsplit(settings.map_tiles_url)
     host = u.netloc.replace("{s}.", "*.")  # tile servers with a, b, c subdomains
     return f"{u.scheme}://{host}" if u.scheme in ("https", "http") and host and "{" not in host else ""

@@ -333,6 +333,8 @@
         <p class="small muted">{{ _("VIN совпадает с маркой и годом в объявлении.") if vin.maker else _("Номер записан правильно.") }}</p>
         {% endfor %}
         <p class="small muted">{{ _("Историю владения, залоги и ограничения проверьте бесплатно в eGov Mobile: «Услуги» → «Вождение и транспорт» → «История владения авто». Понадобятся госномер и номер техпаспорта, попросите их у продавца. Сравните VIN в техпаспорте и на машине.") }}</p>
+        {% if vin_report %}<a class="btn btn--soft" href="{{ vin_report|replace("{vin}", vin.vin|urlencode) }}" target="_blank" rel="noopener nofollow">{{ icon("search") }} {{ _("Полный отчёт по VIN у партнёра") }}</a>
+        <p class="small muted">{{ _("Платный отчёт другой компании. Мы передадим ей только VIN.") }}</p>{% endif %}
       </section>
       {% endif %}
       {% if realty and realty.kind == "mortgage" %}

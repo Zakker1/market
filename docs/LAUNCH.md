@@ -35,6 +35,9 @@ PS.kz, Hoster.kz, Pro-Data.
   `openssl rand -hex 32`. Каналы кодов входа: минимум один (Mobizon SMS, Telegram-бот или WhatsApp).
 - [ ] `sh deploy/deploy.sh`. Если настройки опасные (демо-данные, SQLite, нет https, тестовый ключ платежей),
   сервер не стартует и пишет причину: `docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env logs app`.
+- [ ] Карта: `deploy.sh` при первом запуске сам вырезает Казахстан из карты OpenStreetMap (`deploy/get-map.sh`) и кладёт
+  файл в `deploy/maps/`. Откройте `https://<домен>/map`: улицы и подписи должны появиться. Серо: повторите
+  `sh deploy/get-map.sh`. Обновлять карту раз в полгода или год той же командой.
 - [ ] Проверить: `https://<домен>/api/v1/health/ready` отвечает `{"status":"ready"}`.
 - [ ] Админка: впишите свой номер в `deploy/.env` (`SAUDA_ADMIN_PHONES=+77XXXXXXXXX`), откройте
   `https://<домен>/admin` и войдите по SMS. Второй шаг: отсканируйте QR в Google Authenticator (или Aegis,
@@ -84,7 +87,9 @@ PS.kz, Hoster.kz, Pro-Data.
 - [ ] `SAUDA_IOS_APP_ID=<TEAMID>.kz.sauda.sauda` в `deploy/.env`.
 
 ## 8. Перед открытием для людей
-- [ ] Убрать `SAUDA_REVIEW_PHONE` и `SAUDA_REVIEW_CODE` после одобрения магазинами.
+
+- [ ] Договоры с доставкой, eGov, VIN и банком: что сделать и какие ключи вписать, по шагам в `docs/CONTRACTS.md`.
+  Открыться можно и без них.- [ ] Убрать `SAUDA_REVIEW_PHONE` и `SAUDA_REVIEW_CODE` после одобрения магазинами.
 - [ ] Нагрузочный тест на боевом сервере: `backend/scripts/load_test.py`.
 - [ ] Проверка качества на боевом адресе: скил `web-quality-audit` (скорость, доступность, SEO).
 - [ ] Записать обычные значения из Prometheus (доля ошибок, время ответа p95): с ними сравнивать после обновлений.

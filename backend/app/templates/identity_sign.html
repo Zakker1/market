@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "partials/card.html" import icon with context %}
+{% block title %}{{ _("Подтверждение через eGov") }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="wrap wrap--narrow">
+  <section class="panel form egov"{% if signing %} data-sign-poll="/identity/egov/{{ check.id }}/status"{% endif %}>
+    <h1>{{ icon("shield") }} {{ _("Подтверждение через eGov Mobile") }}</h1>
+    {% if signing %}
+    <div class="form" data-sign-live>
+      <div class="egov__qr"><img src="data:image/gif;base64,{{ signing.qr }}" alt="{{ _("QR-код для eGov Mobile") }}" width="240" height="240"></div>
+      <p>{{ _("Откройте eGov Mobile, выберите «QR подпись», наведите камеру на код и подпишите.") }}</p>
+      {% if signing.link %}<a class="btn btn--accent btn--block" href="{{ signing.link }}" rel="noopener noreferrer">{{ icon("shield") }} {{ _("Открыть eGov Mobile на этом телефоне") }}</a>{% endif %}
+      <p class="muted small">{{ icon("clock") }} {{ _("Ждём подпись. Страница обновится сама.") }}</p>
+    </div>
+    <div class="form" data-sign-late hidden>
+      <p class="notice">{{ _("Время вышло. Покажем новый код.") }}</p>
+      <a class="btn btn--accent btn--block" href="/identity/egov/{{ check.id }}">{{ _("Новый код") }}</a>
+    </div>
+    {% else %}
+    <p class="notice">{{ error|msg }}</p>
+    <a class="btn btn--accent btn--block" href="/identity/egov/{{ check.id }}">{{ _("Попробовать ещё раз") }}</a>
+    {% endif %}
+    <p class="muted small">{{ _("Мы сохраним только дату и результат проверки. ИИН, ФИО и адрес не храним и не показываем.") }}</p>
+    <a class="btn btn--ghost-dark btn--block" href="/profile#identity">{{ _("Вернуться в профиль") }}</a>
+  </section>
+</div>
+{% endblock %}

@@ -78,7 +78,7 @@ MAP_ITEMS = 6  # listings shown in a marker's popup; the rest open in the catalo
 def map_page(request: Request, q: str = "", category: str = "", city: str = "", direction: str = "sale"):
     return render(request, "map.html", q=q[:300], category=category, city=city if city in geo.CITIES else "",
                   direction=direction if direction in Direction._value2member_map_ else "",
-                  tiles=settings.map_tiles_url, attribution=settings.map_attribution,
+                  tiles=settings.map_tiles_url, pmtiles=settings.map_pmtiles_url, attribution=settings.map_attribution,
                   centre=geo.point(city) if city in geo.CITIES else None)
 
 

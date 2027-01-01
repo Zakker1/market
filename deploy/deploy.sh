@@ -22,6 +22,10 @@ if [ -f deploy/monitoring/alertmanager.yml ]; then
 fi
 DC="docker compose $files --env-file deploy/.env"
 
+if [ ! -f deploy/maps/kazakhstan.pmtiles ]; then
+  sh deploy/get-map.sh || true   # no map is not a reason to stop the release
+fi
+
 $DC build --pull app
 # The new version changes the database when it starts: a fresh copy first, otherwise a failed release costs up to a day
 # of data. A failed copy stops the deploy. Nothing to copy on the very first start.

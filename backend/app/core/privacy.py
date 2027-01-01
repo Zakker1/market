@@ -25,6 +25,7 @@ from .db import (
     ListingRow,
     MessageRow,
     NotificationRow,
+    OrderRow,
     PaymentRow,
     PhotoRow,
     PushDeviceRow,
@@ -98,6 +99,8 @@ def erase(account_id: str) -> None:
             s.execute(delete(model).where(model.account_id == account_id))
         s.execute(delete(ShopFollowRow).where((ShopFollowRow.account_id == account_id) | (ShopFollowRow.shop_id == account_id)))
         s.execute(delete(ShopRow).where(ShopRow.account_id == account_id))
+        for o in s.scalars(select(OrderRow).where(OrderRow.buyer_id == account_id)):
+            o.recipient_name = o.point_address = ""
         acc.phone = ("del" + account_id.replace("-", ""))[:16]
         acc.name, acc.email, acc.notify_prefs = DELETED_NAME, "", None
         acc.blocked, acc.blocked_reason = True, "Аккаунт удалён по просьбе владельца"

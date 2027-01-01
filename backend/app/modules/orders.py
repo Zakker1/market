@@ -31,6 +31,7 @@ from ..core.db import AccountRow, DealRow, OrderRow, SessionLocal, utcnow
 from ..core.models import Account, Direction, ListingStatus
 from ..core.ratelimit import RateLimiter
 from . import payments as pay
+from . import shipping
 from .auth import current_account, normalize_phone
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -46,6 +47,17 @@ STATUS_NAMES = {"awaiting": "Ждёт оплаты", "paid": "Оплачено",
 
 
 # ---------- model ----------
+
+class DeliveryOut(BaseModel):
+    company: str
+    can_choose: bool = False  # the buyer can pick or change the office
+    can_send: bool = False  # the seller can make the company's request
+    city: str = ""  # where the parcel goes
+    point: str = ""  # the office address, for the buyer only
+    cost: int = 0  # the buyer pays the company on receipt
+    registered: bool = False
+    status: str = ""  # the company's last step, in words
+
 
 class OrderOut(BaseModel):
     id: str
@@ -72,6 +84,7 @@ class OrderOut(BaseModel):
     can_review: bool = False  # the buyer closed it with the receipt code
     review_rating: int | None = None
     dispute_id: int | None = None
+    delivery: DeliveryOut | None = None  # a company carries the parcel (modules/shipping.py); None = by hand
 
 
 def _mask(phone: str) -> str:
@@ -387,7 +400,7 @@ def ship(seller: Account, order_id: str, tracking: str = "") -> OrderOut:
             raise HTTPException(403, "Отправку отмечает продавец")
         if r.status != "paid":
             raise HTTPException(409, "Отправить можно оплаченный заказ")
-        r.status, r.shipped_at, r.tracking = "shipped", utcnow(), tracking.strip()[:60]
+        r.status, r.shipped_at, r.tracking = "shipped", utcnow(), tracking.strip()[:60] or r.tracking
         title = r.title
     repo.audit(seller.id, "order.ship", "order", order_id, {"трек": tracking.strip()[:60]} if tracking.strip() else {})
     _send_code(order_id)
@@ -465,10 +478,11 @@ def cancel(account: Account, order_id: str) -> OrderOut:
         else:
             raise HTTPException(409, "Этот заказ уже нельзя отменить. Если что-то не так, нажмите «Проблема»")
         was_paid = r.status == "paid"
-        r.status = "cancelled"
+        r.status, parcel, r.delivery_uid, r.recipient_name = "cancelled", r.delivery_uid, "", ""
         listing_id, seller, buyer, title = r.listing_id, r.seller_id, r.buyer_id, r.title
     repo.audit(account.id, "order.cancel", "order", order_id,
                {"кто": "продавец" if role == "seller" else "покупатель", "возврат": "да" if refund_id else "нет"})
+    shipping.drop(parcel)
     if not was_paid:
         pay.void_pending(order_id, f"cancelled by {role}")
     if refund_id:
@@ -499,7 +513,10 @@ def auto_release() -> int:
     """Background pass: a shipped order with no code and no complaint closes itself after AUTO_RELEASE."""
     cutoff = utcnow() - AUTO_RELEASE
     with SessionLocal() as s:
-        due = s.scalars(select(OrderRow.id).where(OrderRow.status == "shipped", OrderRow.shipped_at <= cutoff)).all()
+        # a parcel carried by a company closes only after the company handed it over (shipping.sync)
+        due = s.scalars(select(OrderRow.id).where(
+            OrderRow.status == "shipped", OrderRow.shipped_at <= cutoff,
+            or_(OrderRow.delivery_uid == "", OrderRow.delivery_status == "DELIVERED"))).all()
     for oid in due:
         with SessionLocal.begin() as s:
             r = s.get(OrderRow, oid, with_for_update=True)
@@ -522,6 +539,7 @@ def get(order_id: str, account: Account) -> OrderOut:
     with SessionLocal() as s:
         r = _load(s, order_id, account)
         out = _out(r, account.id)
+        out.delivery = shipping.describe(r, out.role)
         out.dispute_id = s.scalar(select(DisputeRow.id).where(DisputeRow.order_id == order_id))
         if out.role == "buyer" and r.status == "completed":
             deal = s.scalar(select(DealRow).where(DealRow.order_id == order_id, DealRow.by_code.is_(True)))
@@ -634,6 +652,17 @@ class ShipIn(BaseModel):
     tracking: str = Field(default="", max_length=60)
 
 
+class PointIn(BaseModel):
+    city: str = Field(max_length=60)
+    code: str = Field(max_length=20)
+    name: str = Field(min_length=3, max_length=80)  # the office asks for a document
+
+
+class ParcelIn(BaseModel):
+    point: str = Field(max_length=20)  # the office where the seller hands the parcel in
+    weight_kg: float = Field(gt=0, le=30)
+
+
 class CodeIn(BaseModel):
     code: str = Field(min_length=4, max_length=12)
 
@@ -687,6 +716,24 @@ def api_pay(order_id: str, account: Account = Depends(current_account)):
 @router.post("/{order_id}/ship", response_model=OrderOut)
 def api_ship(order_id: str, body: ShipIn, account: Account = Depends(current_account)):
     return ship(account, order_id, body.tracking)
+
+
+@router.get("/{order_id}/points", response_model=shipping.PointsOut)
+def api_points(order_id: str, city: str = "", account: Account = Depends(current_account)):
+    """Offices: for the buyer in the chosen city, with the price; for the seller in the listing's city."""
+    return shipping.points(account, order_id, city)
+
+
+@router.post("/{order_id}/point", response_model=OrderOut)
+def api_point(order_id: str, body: PointIn, account: Account = Depends(current_account)):
+    shipping.choose(account, order_id, body.city, body.code, body.name)
+    return get(order_id, account)
+
+
+@router.post("/{order_id}/parcel", response_model=OrderOut)
+def api_parcel(order_id: str, body: ParcelIn, account: Account = Depends(current_account)):
+    shipping.send(account, order_id, body.point, body.weight_kg)
+    return get(order_id, account)
 
 
 @router.post("/{order_id}/receive", response_model=OrderOut)

@@ -63,6 +63,11 @@ def problems() -> tuple[list[str], list[str]]:
         warn.append("SAUDA_PAYMENT_PROVIDER=test: тестовая касса в продакшене отключена, оплата не работает")
     if settings.sms_provider == "console" and not settings.telegram_bot_token and not settings.whatsapp_token:
         warn.append("Нет ни одного канала для кодов входа (SMS, Telegram, WhatsApp): войти будет нельзя")
+    if not settings.map_pmtiles_url and "tile.openstreetmap.org" in settings.map_tiles_url:
+        warn.append("Карта берёт плитки с openstreetmap.org, их правила запрещают большую нагрузку: "
+                    "sh deploy/get-map.sh и SAUDA_MAP_PMTILES_URL=/tiles/kazakhstan.pmtiles")
+    if settings.delivery_provider == "cdek" and not (settings.cdek_account and settings.cdek_secret):
+        warn.append("SAUDA_DELIVERY_PROVIDER=cdek без SAUDA_CDEK_ACCOUNT и SAUDA_CDEK_SECRET: доставка выключена")
     if settings.review_phone:
         warn.append("Включён вход для проверяющих магазинов (SAUDA_REVIEW_PHONE): уберите после публикации")
     return fatal, warn

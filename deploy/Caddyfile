@@ -11,6 +11,12 @@
 	# /metrics is read by Prometheus inside the network only
 	@metrics path /metrics
 	respond @metrics 404
+	# our own map (deploy/get-map.sh): the browser reads pieces of one big file by Range requests
+	handle_path /tiles/* {
+		root * /srv/maps
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
 	request_body {
 		max_size 120MB
 	}

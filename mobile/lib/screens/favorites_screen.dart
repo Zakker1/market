@@ -127,7 +127,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
             );
           }
           return RefreshIndicator(
-            onRefresh: () async => setState(() => _future = Api.instance.favorites()),
+            onRefresh: () async => setState(() { _future = Api.instance.favorites(); }),
             child: ListView.separated(
               padding: const EdgeInsets.all(12),
               itemCount: items.length,

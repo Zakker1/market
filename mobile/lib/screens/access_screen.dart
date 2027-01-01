@@ -44,7 +44,7 @@ class _AccessScreenState extends State<AccessScreen> {
       if (pay == null) return;
       final done = await Api.instance.testPaymentAnswer(p.id, pay);
       messenger.showSnackBar(SnackBar(content: Text(done.status == 'paid' ? tr('Оплата прошла') : tr('Оплата не прошла'))));
-      setState(() => _future = _load());
+      setState(() { _future = _load(); });
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }

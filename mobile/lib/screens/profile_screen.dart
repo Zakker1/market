@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../i18n.dart';
 import '../api.dart';
@@ -177,6 +181,21 @@ class _VerifiedSellerCardState extends State<VerifiedSellerCard> {
     try {
       final c = await Api.instance.startIdentity('egov');
       if (!mounted || c.status != 'pending') return;
+      if (c.provider != 'stub') {
+        final (qr, link) = await Api.instance.egovSign(c.id);
+        if (!mounted) return;
+        final res = await showModalBottomSheet<IdentityCheck>(
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (_) => _EgovSignSheet(checkId: c.id, qr: qr, link: link),
+        );
+        if (res != null) {
+          messenger.showSnackBar(SnackBar(
+              content: Text(res.status == 'verified' ? tr('Проверенный продавец: телефон и личность подтверждены') : tr(res.note))));
+        }
+        return;
+      }
       final iin = TextEditingController();
       final ok = await showModalBottomSheet<bool>(
         context: context,
@@ -257,6 +276,65 @@ class _VerifiedSellerCardState extends State<VerifiedSellerCard> {
             ),
           );
         },
+      );
+}
+
+/// The signature in eGov Mobile: on this phone by a button, on another one by the QR. Closes itself with the result.
+class _EgovSignSheet extends StatefulWidget {
+  const _EgovSignSheet({required this.checkId, required this.qr, required this.link});
+  final String checkId, qr, link;
+
+  @override
+  State<_EgovSignSheet> createState() => _EgovSignSheetState();
+}
+
+class _EgovSignSheetState extends State<_EgovSignSheet> {
+  late final Timer _timer = Timer.periodic(const Duration(seconds: 3), (_) => _check());
+
+  @override
+  void initState() {
+    super.initState();
+    _timer;
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    try {
+      final c = (await Api.instance.identityChecks()).firstWhere((c) => c.id == widget.checkId);
+      if (mounted && _timer.isActive && c.status != 'pending') {
+        _timer.cancel();
+        Navigator.pop(context, c);
+      }
+    } catch (_) {
+      // offline while eGov Mobile is in front: the next tick asks again
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(tr('Подтверждение через eGov Mobile'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            if (widget.link.isNotEmpty)
+              FilledButton.icon(
+                onPressed: () => launchUrl(Uri.parse(widget.link), mode: LaunchMode.externalApplication),
+                icon: const Icon(LucideIcons.shieldCheck, size: 18),
+                label: Text(tr('Открыть eGov Mobile на этом телефоне')),
+              ),
+            const SizedBox(height: 12),
+            Center(child: Image.memory(base64Decode(widget.qr), width: 220, height: 220, semanticLabel: tr('QR-код для eGov Mobile'))),
+            const SizedBox(height: 12),
+            Text(tr('Мы сохраним только дату и результат проверки. ИИН, ФИО и адрес не храним и не показываем.'),
+                style: TextStyle(color: AppColors.muted, fontSize: 13)),
+          ]),
+        ),
       );
 }
 

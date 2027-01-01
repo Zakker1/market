@@ -9,7 +9,7 @@
 <div class="wrap wrap--narrow">
   <nav class="crumbs" aria-label="{{ _("Навигация") }}"><a href="/orders">{{ _("Покупки и продажи") }}</a><span>/</span><span>{{ _("Заказ") }} № {{ o.id|order_no }}</span></nav>
   {% if qp.get("err") %}<div class="toast toast--err reveal">{{ qp.get("err")|msg }}</div>{% endif %}
-  {% if qp.get("done") %}<div class="toast reveal">{{ {"paid": _("Оплата прошла"), "invoice": _("Счёт отправлен по SMS"), "ship": _("Отмечено. Покупатель получил код"), "receive": _("Сделка завершена"), "resend": _("Новый код отправлен"), "cancel": _("Заказ отменён"), "dispute": _("Мы разберёмся. Деньги заморожены до решения"), "withdraw": _("Жалоба отозвана, сделка продолжается"), "review": _("Спасибо за отзыв")}.get(qp.get("done"), "") }}</div>{% endif %}
+  {% if qp.get("done") %}<div class="toast reveal">{{ {"paid": _("Оплата прошла"), "invoice": _("Счёт отправлен по SMS"), "point": _("Пункт выдачи сохранён"), "parcel": _("Отправка оформлена. Отнесите посылку в пункт и назовите номер"), "ship": _("Отмечено. Покупатель получил код"), "receive": _("Сделка завершена"), "resend": _("Новый код отправлен"), "cancel": _("Заказ отменён"), "dispute": _("Мы разберёмся. Деньги заморожены до решения"), "withdraw": _("Жалоба отозвана, сделка продолжается"), "review": _("Спасибо за отзыв")}.get(qp.get("done"), "") }}</div>{% endif %}
   <article class="panel order">
     <a class="order__item" href="/listing/{{ o.listing_id }}">{% if listing %}{{ thumb(listing) }}{% endif %}<span><b>{{ o.title }}</b><small class="muted">{% if o.role == "buyer" and seller_verified %}<span class="verified">{{ icon("shield") }} {{ _("Проверенный продавец") }}</span> · {% endif %}{{ _("Покупатель") if o.role == "buyer" else _("Продавец") }}: {{ _("вы") }}{% if o.role == "seller" and o.buyer_phone %} · {{ _("покупатель") }} {{ o.buyer_phone }}{% endif %}</small></span></a>
     <div class="order__head"><p class="order__sum">{{ o.amount|money }}</p><span class="ostatus ostatus--{{ o.status }}">{{ o.status_name|t }}</span></div>
@@ -20,6 +20,40 @@
       {% for key, label, when in steps %}<li class="{% if when %}is-done{% endif %}">{{ icon("check") }}<span>{{ label }}{% if when %}<small>{{ when|local }}</small>{% endif %}</span></li>{% endfor %}
     </ol>
     {% endif %}
+    {% set dl = o.delivery %}
+    {% if dl and (dl.city or dl.can_choose) %}
+    <section class="parcel" id="delivery">
+      <h2>{{ icon("truck") }} {{ dl.company|t }}{% if dl.city %}: {{ dl.city|t }}{% endif %}</h2>
+      {% if dl.point %}<p>{{ dl.point }}</p>{% endif %}
+      {% if dl.registered %}<p><b>{{ dl.status|t }}</b></p>{% endif %}
+      {% if dl.cost %}<p class="muted small">{% if dl.registered %}{{ _("Доставка") }} {{ dl.cost|money }}{% else %}{{ _("Доставка от {sum}")|replace("{sum}", dl.cost|money) }}, {{ _("точная цена зависит от веса") }}{% endif %}. {{ _("Покупатель платит её компании при получении.") }}</p>{% endif %}
+      {% if dl.can_choose %}
+      <form method="get" action="/order/{{ o.id }}#delivery" class="form">
+        <label class="field"><span>{{ _("Другой город или пункт") if dl.city else _("Куда отправить") }}</span><select name="city" required><option value="">{{ _("Выберите город") }}</option>{% for c in cities %}<option value="{{ c }}"{% if c == point_city %} selected{% endif %}>{{ c|t }}</option>{% endfor %}</select></label>
+        <button class="btn btn--soft btn--block">{{ _("Показать пункты выдачи") }}</button>
+      </form>
+      {% if points %}
+      <form method="post" action="/order/{{ o.id }}/point" class="form">
+        <input type="hidden" name="city" value="{{ points.city }}">
+        <label class="field"><span>{{ _("Пункт выдачи") }}</span><select name="point" required>{% for p in points.points %}<option value="{{ p.code }}">{{ p.address }}{% if p.hours %} · {{ p.hours }}{% endif %}</option>{% endfor %}</select></label>
+        <label class="field"><span>{{ _("Имя и фамилия получателя, как в удостоверении") }}</span><input name="name" minlength="3" maxlength="80" autocomplete="name" required></label>
+        <p class="small">{{ _("Доставка от {sum}")|replace("{sum}", points.cost|money) }}{% if points.days_max %}, {{ _("дней в пути:") }} {{ points.days_min }}–{{ points.days_max }}{% endif %}. {{ _("Оплата компании при получении.") }}</p>
+        <button class="btn btn--primary btn--block"{% if not points.points %} disabled{% endif %}>{{ icon("check") }} {{ _("Получить здесь") }}</button>
+        <p class="muted small">{{ _("Имя и телефон получим только мы и компания доставки, продавец увидит только город.") }}</p>
+      </form>
+      {% endif %}
+      {% endif %}
+      {% if dl.can_send and points %}
+      <form method="post" action="/order/{{ o.id }}/parcel" class="form">
+        <label class="field"><span>{{ _("Куда вы отнесёте посылку") }}</span><select name="point" required>{% for p in points.points %}<option value="{{ p.code }}">{{ p.address }}{% if p.hours %} · {{ p.hours }}{% endif %}</option>{% endfor %}</select></label>
+        <label class="field"><span>{{ _("Вес с упаковкой, кг") }}</span><input name="weight" type="number" min="0.1" max="30" step="0.1" value="1" inputmode="decimal" required></label>
+        <button class="btn btn--accent btn--lg btn--block"{% if not points.points %} disabled{% endif %}>{{ icon("truck") }} {{ _("Оформить отправку") }}</button>
+        <p class="muted small">{{ _("Передадим компании ваше имя и телефон. Когда пункт примет посылку, заказ сам станет «Отправлено», а покупатель получит код.") }}</p>
+      </form>
+      {% endif %}
+      {% if points_error %}<p class="notice small">{{ points_error|msg }}</p>{% endif %}
+    </section>
+    {% elif dl and o.status == "paid" and o.role == "seller" and not dl.registered %}<p class="notice small">{{ _("Покупатель ещё не выбрал пункт выдачи. Напишите ему в чат или отправьте сами.") }}</p>{% endif %}
     {% if o.tracking %}<p class="small">{{ _("Трек-номер") }}: <b>{{ o.tracking }}</b></p>{% endif %}
     {% if o.status == "paid" and o.role == "buyer" %}<p class="muted">{{ _("Продавец отправит товар, а вы получите код по SMS.") if remote else _("При встрече продавец передаст товар, а вы получите код по SMS.") }}</p>{% endif %}
     {% if o.note and not dispute %}<p class="notice small">{{ _("Проблема") }}: {{ o.note }}</p>{% endif %}
@@ -31,8 +65,8 @@
     {% endif %}
     {% if "ship" in o.actions %}
       <form method="post" action="/order/{{ o.id }}/ship" class="form">
-        {% if remote %}<label class="field"><span>{{ _("Трек-номер (необязательно)") }}</span><input name="tracking" maxlength="60" autocomplete="off"></label>{% endif %}
-        <button class="btn btn--accent btn--lg btn--block">{{ icon("truck") }} {{ _("Отправлено") if remote else _("Передал товар") }}</button>
+        {% if remote and not (dl and dl.registered) %}<label class="field"><span>{{ _("Трек-номер (необязательно)") }}</span><input name="tracking" maxlength="60" autocomplete="off"></label>{% endif %}
+        <button class="btn {{ "btn--soft" if dl and dl.registered else "btn--accent btn--lg" }} btn--block">{{ icon("truck") }} {{ _("Отправлено") if remote else _("Передал товар") }}</button>
         <p class="muted small">{{ _("Покупатель получит код по SMS. Деньги придут вам, когда он введёт код.") }}</p>
       </form>
     {% endif %}

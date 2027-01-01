@@ -23,7 +23,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   late Future<List<Listing>> _future = Api.instance.myListings();
   String _tab = 'active';
 
-  void _reload() => setState(() => _future = Api.instance.myListings());
+  void _reload() => setState(() { _future = Api.instance.myListings(); });
 
   Future<void> _run(Future<Listing> Function() action, String done) async {
     try {

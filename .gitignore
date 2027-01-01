@@ -23,3 +23,4 @@ deploy/monitoring/alertmanager.yml
 
 # screenshots of tools/e2e scripts
 tools/e2e/out/
+deploy/maps/

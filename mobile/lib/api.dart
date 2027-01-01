@@ -427,7 +427,9 @@ class Order {
         actions = [for (final a in (j['actions'] as List? ?? [])) a as String],
         canReview = j['can_review'] ?? false,
         reviewRating = j['review_rating'],
-        disputeId = j['dispute_id'];
+        disputeId = j['dispute_id'],
+        delivery = j['delivery'] == null ? null : OrderDelivery.fromJson(j['delivery']);
+  final OrderDelivery? delivery; // a delivery company is connected and the parcel goes by it
   final String id, listingId, title, method, mode, status, statusName, role, buyerPhone, tracking, note;
   final bool canReview; // the buyer closed the order with the receipt code
   final int? reviewRating, disputeId;
@@ -438,6 +440,42 @@ class Order {
   final List<String> actions;
   bool get remote => mode == 'remote';
   bool get isSeller => role == 'seller';
+}
+
+/// The delivery company inside an order: the buyer picks an office, the seller makes the request.
+class OrderDelivery {
+  OrderDelivery.fromJson(Map<String, dynamic> j)
+      : company = j['company'] ?? '',
+        canChoose = j['can_choose'] ?? false,
+        canSend = j['can_send'] ?? false,
+        city = j['city'] ?? '',
+        point = j['point'] ?? '',
+        cost = j['cost'] ?? 0,
+        registered = j['registered'] ?? false,
+        status = j['status'] ?? '';
+  final String company, city, point, status;
+  final bool canChoose, canSend, registered;
+  final int cost;
+}
+
+class DeliveryPoint {
+  DeliveryPoint.fromJson(Map<String, dynamic> j)
+      : code = j['code'],
+        address = j['address'] ?? '',
+        hours = j['hours'] ?? '';
+  final String code, address, hours;
+}
+
+class DeliveryPoints {
+  DeliveryPoints.fromJson(Map<String, dynamic> j)
+      : city = j['city'] ?? '',
+        cost = j['cost'] ?? 0,
+        daysMin = j['days_min'] ?? 0,
+        daysMax = j['days_max'] ?? 0,
+        points = [for (final p in (j['points'] as List? ?? [])) DeliveryPoint.fromJson(p)];
+  final String city;
+  final int cost, daysMin, daysMax;
+  final List<DeliveryPoint> points;
 }
 
 class DisputeMessage {
@@ -475,8 +513,9 @@ class IdentityCheck {
       : id = j['id'],
         method = j['method'],
         status = j['status'],
-        note = j['note'] ?? '';
-  final String id, method, status, note;
+        note = j['note'] ?? '',
+        provider = j['provider'] ?? '';
+  final String id, method, status, note, provider; // provider: stub (development) | sigex (a real signature)
 }
 
 class SellerReview {
@@ -869,6 +908,10 @@ class Api {
   Future<Order> orderAction(String id, String action, [Map<String, dynamic> body = const {}]) async =>
       Order.fromJson(await _send('POST', '/orders/$id/$action', body: body));
 
+  /// Offices of the delivery company: for the buyer in [city], for the seller in the listing's city.
+  Future<DeliveryPoints> deliveryPoints(String orderId, [String city = '']) async =>
+      DeliveryPoints.fromJson(await _send('GET', '/orders/$orderId/points', query: {if (city.isNotEmpty) 'city': city}));
+
   /// The seller's QR for a listing and the order paid since [since] (polled by the QR screen).
   Future<(String url, Order? paid)> sellerQr(String listingId, DateTime since) async {
     final j = await _send('GET', '/orders/qr/$listingId', query: {'since': since.toUtc().toIso8601String()});
@@ -901,6 +944,12 @@ class Api {
 
   Future<IdentityCheck> startIdentity(String method) async =>
       IdentityCheck.fromJson(await _send('POST', '/identity', body: {'method': method}));
+
+  /// A one-time request for a signature: the QR picture (base64) and the link that opens eGov Mobile on this phone.
+  Future<(String qr, String link)> egovSign(String checkId) async {
+    final j = await _send('POST', '/identity/$checkId/egov-sign');
+    return (j['qr'] as String, (j['link'] ?? '') as String);
+  }
 
   /// Development stand-in for eGov Mobile (the real one returns the IIN from a signed certificate).
   Future<IdentityCheck> egovStub(String checkId, String iin, bool ok) async =>

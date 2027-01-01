@@ -48,11 +48,11 @@ class _HomeScreenState extends State<HomeScreen> {
       future: _data,
       builder: (context, snap) {
         return RefreshIndicator(
-          onRefresh: () async => setState(() => _data = _load()),
+          onRefresh: () async => setState(() { _data = _load(); }),
           child: CustomScrollView(slivers: [
             const SliverToBoxAdapter(child: _Hero()),
             if (snap.hasError)
-              SliverToBoxAdapter(child: ErrorView(error: snap.error!, onRetry: () => setState(() => _data = _load())))
+              SliverToBoxAdapter(child: ErrorView(error: snap.error!, onRetry: () => setState(() { _data = _load(); })))
             else if (!snap.hasData)
               const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())))
             else ...[

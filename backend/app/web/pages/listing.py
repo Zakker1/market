@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from starlette.datastructures import UploadFile  # request.form() returns the Starlette class
 
 from ...core import i18n, repo
+from ...core.config import settings
 from ...core.models import ItemStatus, ListingStatus
 from ...modules import bot
 from ...modules import chat as ch
@@ -58,7 +59,8 @@ def listing_page(request: Request, listing_id: str):
     from ...core import vin as vin_mod
 
     return render(request, "listing.html", listing=listing, similar=similar, is_owner=is_owner, price_note=price_note, market=market,
-                  translate_to=translate_to, vin=vin_mod.decode(listing.attributes.get("VIN"), listing.attributes),
+                  translate_to=translate_to, vin_report=settings.vin_report_url,
+                  vin=vin_mod.decode(listing.attributes.get("VIN"), listing.attributes),
                   history=repo.events_of(listing.id)[-12:][::-1] if is_owner else [],
                   moderation=moderation_info, can_report=can_report, report_reasons=mod.REPORT_REASONS,
                   category=repo.category_by_slug(listing.category), watching=watching,

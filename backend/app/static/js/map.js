@@ -9,7 +9,15 @@
   const fmt = new Intl.NumberFormat("ru-RU");
   const centre = d.centre ? d.centre.split(",").map(Number) : [48.0, 67.5];
   const map = L.map(el, { zoomControl: true, scrollWheelZoom: true }).setView(centre, d.centre ? 11 : 5);
-  L.tileLayer(d.tiles, { maxZoom: 18, attribution: d.attribution }).addTo(map);
+  if (d.pmtiles && window.protomapsL) {
+    // Our own vector map: one file, the browser reads only the pieces it needs (Range requests).
+    protomapsL.leafletLayer({
+      url: new URL(d.pmtiles, location.href).href, flavor: "light", lang: d.lang === "kk" ? "kk" : "ru",
+      maxDataZoom: 12, maxZoom: 18, attribution: d.attribution,
+    }).addTo(map);
+  } else {
+    L.tileLayer(d.tiles, { maxZoom: 18, attribution: d.attribution }).addTo(map);
+  }
 
   const node = (tag, cls, text) => {
     const n = document.createElement(tag);

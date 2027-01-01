@@ -80,7 +80,10 @@ class Settings(BaseSettings):
     vapid_subject: str = "mailto:support@sauda.kz"
     identity_required: bool = False  # ID-001: require a confirmed identity to publish (rules not approved yet)
     identity_webhook_secret: str = ""
-    egov_provider: str = ""  # "" = the eGov Mobile stand-in in development, off elsewhere until there is a contract
+    egov_provider: str = ""  # "" = the eGov Mobile stand-in in development, off elsewhere; "sigex" = a real signature
+    sigex_url: str = "https://sigex.kz"  # shows the QR for eGov Mobile and returns the signature (core/egov.py)
+    ncanode_url: str = "http://ncanode:14579"  # our own service that checks the signature and reads the certificate
+    vin_report_url: str = ""  # a partner's paid car history, its address with {vin}; empty = no button
     webrtc_stun: str = "stun:stun.l.google.com:19302"  # comma-separated; calls in the chat (modules/calls.py)
     webrtc_turn_url: str = ""  # with a TURN relay the two sides never see each other's IP address
     webrtc_turn_user: str = ""
@@ -106,6 +109,15 @@ class Settings(BaseSettings):
     # heavy use); for launch point this to own tiles (Protomaps/OpenMapTiles in KZ) or a paid provider.
     map_tiles_url: str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
     map_attribution: str = "© OpenStreetMap"
+    # Own vector map: one PMTiles file of Kazakhstan next to the site (deploy/get-map.sh), e.g. /tiles/kazakhstan.pmtiles.
+    # When set, the map asks no outside server and map_tiles_url is not used (ADR-0025).
+    map_pmtiles_url: str = ""
+    # Delivery to a pickup point (core/delivery.py). "cdek" needs a contract, "stub" is the stand-in for development.
+    delivery_provider: str = ""
+    cdek_account: str = ""
+    cdek_secret: str = ""
+    cdek_api_url: str = "https://api.cdek.ru/v2"  # the company's test contour: https://api.edu.cdek.ru/v2
+    cdek_tariff: int = 136  # «Посылка склад-склад»: office to office; the contract may name another one
     # Shared rate-limit counters for several workers or servers, e.g. redis://redis:6379/0; empty = memory
     redis_url: str = ""
     metrics_token: str = ""  # bearer token for /metrics; empty = only in development

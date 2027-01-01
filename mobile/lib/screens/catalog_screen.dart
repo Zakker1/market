@@ -27,7 +27,7 @@ class CatalogScreenState extends State<CatalogScreen> {
         q: _q.text, direction: _direction, category: _category, sort: _sort, filters: _f));
   }
 
-  void _reload() => setState(() => _items = _load());
+  void _reload() => setState(() { _items = _load(); });
 
   /// «Сохранить поиск»: the query becomes a search task; the bot reports new matches.
   Future<void> _saveSearch() async {

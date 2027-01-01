@@ -26,12 +26,13 @@
 </div>
 <div class="wrap mapwrap">
   <div class="map" id="map" role="region" aria-label="{{ _("Карта объявлений") }}"
-       data-tiles="{{ tiles }}" data-attribution="{{ attribution }}"
+       data-tiles="{{ tiles }}" data-pmtiles="{{ pmtiles }}" data-lang="{{ lang }}" data-attribution="{{ attribution }}"
        data-centre="{{ centre|join(',') if centre else '' }}"
        data-t-all="{{ _("Все объявления здесь") }}" data-t-found="{{ _("Найдено:") }}" data-t-empty="{{ _("Ничего не нашлось. Попробуйте другой запрос или город.") }}"
        data-t-currency="₸"></div>
   <ol class="mapplaces" data-map-list aria-label="{{ _("Места на карте") }}"></ol>
 </div>
 <script src="/static/vendor/leaflet/leaflet.js?v=1.9.4" defer></script>
-<script src="/static/js/map.js?v=2" defer></script>
+{% if pmtiles %}<script src="/static/vendor/protomaps/protomaps-leaflet.js?v=5.1.0" defer></script>
+{% endif %}<script src="/static/js/map.js?v=2" defer></script>
 {% endblock %}

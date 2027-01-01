@@ -1634,6 +1634,10 @@ main > .wrap > .section__head:first-child { margin-top: 24px; }
 .order__actions { display: grid; gap: 10px; }
 .order__actions form { margin: 0; }
 .codebox input { font-size: 24px; letter-spacing: .3em; text-align: center; }
+.parcel { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; }
+.parcel { scroll-margin-top: 90px; }
+.parcel h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; }
+.parcel p { margin: 0; }
 .ostatus { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--bg); color: var(--muted); }
 .ostatus--paid, .ostatus--shipped { background: #e0f4fa; color: var(--sky-ink); }
 .ostatus--completed { background: #e3f6ee; color: #0b6b47; }

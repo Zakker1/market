@@ -1256,6 +1256,26 @@
   });
 })();
 
+// «Проверенный продавец»: the QR page waits until the signature in eGov Mobile is checked.
+(() => {
+  const box = document.querySelector("[data-sign-poll]");
+  if (!box) return;
+  const until = Date.now() + 5 * 60 * 1000;
+  const tick = async () => {
+    try {
+      const r = await fetch(box.dataset.signPoll, { credentials: "same-origin" });
+      if (r.ok && (await r.json()).status !== "pending") { location.href = "/profile#identity"; return; }
+    } catch (_) { /* offline for a moment: try again */ }
+    if (Date.now() > until) {
+      box.querySelector("[data-sign-live]").hidden = true;
+      box.querySelector("[data-sign-late]").hidden = false;
+      return;
+    }
+    setTimeout(tick, 2500);
+  };
+  tick();
+})();
+
 // Safe deal: the seller's QR screen waits for the payment and shows «Оплачено» without a reload.
 (() => {
   const box = document.querySelector("[data-qr-poll]");
