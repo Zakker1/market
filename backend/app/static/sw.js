@@ -6,7 +6,7 @@
 // The server fills in the current stylesheet and script URLs (with their ?v=) and the version from them,
 // so a new release replaces the old cache.
 const ASSETS = [/*ASSETS*/];
-const VERSION = "sauda-" + ASSETS.join("|").replace(/[^0-9]/g, "").slice(-12);
+const VERSION = "sauda-/*RELEASE*/"; // made from the content of every file in /static
 const PRECACHE = ["/offline", "/static/icons/icon-192.png", ...ASSETS];
 
 self.addEventListener("install", (event) => {
