@@ -26,6 +26,8 @@
     <form method="post"><button class="btn btn--soft btn--sm" name="action" value="delete">{{ _("Удалить") }}</button></form>
   </div>
 
+  {% if chips %}<p class="small">{{ _("Фильтры из каталога:") }}
+    {% for chip in chips %}<span class="chip chip--soft">{{ chip }}</span>{% endfor %}</p>{% endif %}
   <h2>{{ _("Совпадения:") }} {{ results|length }}</h2>
   {% if not results %}<div class="empty"><span class="empty__ic">{{ icon("search") }}</span><h2>{{ _("Пока ничего") }}</h2><p>{{ _("Бот пришлёт уведомление, когда появится подходящее объявление.") }}</p></div>{% endif %}
   <div class="tasks">
@@ -33,7 +35,7 @@
     <div class="panel tres">
       <a href="/listing/{{ r.listing.id }}" class="mitem">{{ thumb(r.listing) }}
         <div><b>{{ r.listing.title }}</b><span>{{ r.listing.city|t }} · {{ r.listing.quantity }} {{ _("шт. ·") }} {{ r.listing.price|money }}</span></div></a>
-      <span class="pill">{% if r.is_new %}{{ _("новое ·") }} {% endif %}{{ labels[r.match_type] }}</span>
+      <span class="pill">{% if r.is_new %}{{ _("новое ·") }} {% endif %}{{ labels[r.match_type]|t }}</span>
       <form method="post" action="/hidden/{{ r.listing.id }}"><input type="hidden" name="back" value="/tasks/{{ task.id }}"><button class="btn btn--soft btn--sm" title="{{ _("Скрыть из всех моих поисков") }}">{{ _("Скрыть") }}</button></form>
     </div>
     {% endfor %}

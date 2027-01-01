@@ -140,7 +140,7 @@
           <div class="grid">{% for item in mine %}<div class="pick"><input class="pick__box" type="checkbox" name="ids" value="{{ item.id }}" aria-label="{{ _("Выбрать") }} {{ item.title }}">{{ listing_card(item) }}</div>{% endfor %}</div>
         </form>
       {% elif tab != "active" %}
-        <div class="empty reveal"><span class="empty__ic">{{ icon("tag") }}</span><h2>{{ _("Здесь пусто") }}</h2><p>{{ _("Объявлений со статусом «") }}{{ status_names[tab] }}{{ _("» нет.") }}</p></div>
+        <div class="empty reveal"><span class="empty__ic">{{ icon("tag") }}</span><h2>{{ _("Здесь пусто") }}</h2><p>{{ _("Объявлений со статусом «") }}{{ status_names[tab]|t }}{{ _("» нет.") }}</p></div>
       {% else %}
         <div class="empty reveal"><span class="empty__ic">{{ icon("tag") }}</span><h2>{{ _("Объявлений пока нет") }}</h2><p>{{ _("Первое объявление публикуется за минуту.") }}</p><a class="btn btn--primary" href="/post">{{ _("Подать объявление") }}</a></div>
       {% endif %}

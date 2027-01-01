@@ -3785,6 +3785,24 @@
               }
             ]
           },
+          "filters": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "maxProperties": 20,
+            "title": "Filters",
+            "type": "object"
+          },
           "keywords": {
             "items": {
               "type": "string"
@@ -3875,6 +3893,24 @@
                 "type": "null"
               }
             ]
+          },
+          "filters": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "maxProperties": 20,
+            "title": "Filters",
+            "type": "object"
           },
           "keywords": {
             "items": {

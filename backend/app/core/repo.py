@@ -10,6 +10,7 @@ import re
 import secrets
 import time
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -57,6 +58,7 @@ from .models import (
     ModerationCase,
     Photo,
     PricePoint,
+    SellerType,
 )
 
 CITIES = seed.CITIES
@@ -214,14 +216,65 @@ def new_listing_id() -> str:
     return "L" + secrets.token_hex(5)
 
 
-def find_listings(*, direction=None, categories_in: set[str] | None = None, city=None, price_min=None,
+@dataclass(slots=True)
+class Brief:
+    """A listing as the search sees it: what filters, sorting and grouping need, and nothing that costs a second query
+    (photos, price history, positions). The catalog picks a page out of briefs and loads only that page in full."""
+    id: str
+    direction: Direction
+    title: str
+    description: str
+    category: str
+    price: Decimal
+    quantity: int
+    condition: str
+    city: str
+    district: str | None
+    owner_id: str | None
+    seller_type: SellerType
+    status: ListingStatus
+    attributes: dict
+    created_at: datetime
+    copied_from: str | None
+    stale_stage: int
+
+    @property
+    def stale(self) -> bool:
+        return self.stale_stage >= 60
+
+
+_BRIEF = [getattr(ListingRow, f) for f in Brief.__dataclass_fields__]
+
+
+def _brief(r) -> Brief:
+    b = Brief(*r)
+    b.direction, b.seller_type, b.status = Direction(b.direction), SellerType(b.seller_type), ListingStatus(b.status)
+    b.attributes, b.stale_stage = b.attributes or {}, b.stale_stage or 0
+    return b
+
+
+def hydrate(briefs: list[Brief]) -> list[Listing]:
+    """The full listings for these briefs, in the same order."""
+    ids, found = [b.id for b in briefs], {}
+    with SessionLocal() as s:
+        for i in range(0, len(ids), 500):
+            for r in s.scalars(select(ListingRow).where(ListingRow.id.in_(ids[i:i + 500]))):
+                found[r.id] = _to_model(r)
+    return [found[i] for i in ids if i in found]
+
+
+def find_listings(**filters) -> list[Listing]:
+    return hydrate(find_briefs(**filters))
+
+
+def find_briefs(*, direction=None, categories_in: set[str] | None = None, city=None, price_min=None,
                   price_max=None, condition=None, words: list[str] | None = None,
                   statuses=(ListingStatus.active, ListingStatus.reserved), seller_type=None, delivery=None,
-                  district=None, since=None) -> list[Listing]:
+                  district=None, since=None, with_photo=False) -> list[Brief]:
     expire_due()
     blocked = select(AccountRow.id).where(or_(AccountRow.blocked.is_(True), AccountRow.deactivated.is_(True)))
-    q = select(ListingRow).where(ListingRow.status.in_([s.value for s in statuses]),
-                                 or_(ListingRow.owner_id.is_(None), ListingRow.owner_id.not_in(blocked)))
+    q = select(*_BRIEF).where(ListingRow.status.in_([s.value for s in statuses]),
+                              or_(ListingRow.owner_id.is_(None), ListingRow.owner_id.not_in(blocked)))
     if direction:
         q = q.where(ListingRow.direction == direction.value)
     if categories_in:
@@ -242,11 +295,25 @@ def find_listings(*, direction=None, categories_in: set[str] | None = None, city
         q = q.where(ListingRow.district == district)
     if since is not None:
         q = q.where(ListingRow.created_at >= since)
+    if with_photo:
+        q = q.where(ListingRow.id.in_(select(PhotoRow.listing_id)))
     for w in words or []:
         like = f"%{w}%"
         q = q.where(or_(ListingRow.title.ilike(like), ListingRow.description.ilike(like)))
     with SessionLocal() as s:
-        return [_to_model(r) for r in s.scalars(q).all()]
+        return [_brief(r) for r in s.execute(q)]
+
+
+def briefs_of(owner_ids: list[str]) -> dict[str, list[tuple]]:
+    """Owner -> (id, category, title, created_at, copied_from) of all their listings, in any status."""
+    out: dict[str, list[tuple]] = {}
+    with SessionLocal() as s:
+        for i in range(0, len(owner_ids), 500):
+            for owner, *rest in s.execute(select(ListingRow.owner_id, ListingRow.id, ListingRow.category, ListingRow.title,
+                                                 ListingRow.created_at, ListingRow.copied_from)
+                                          .where(ListingRow.owner_id.in_(owner_ids[i:i + 500]))):
+                out.setdefault(owner, []).append(tuple(rest))
+    return out
 
 
 def all_listing_ids() -> list[str]:

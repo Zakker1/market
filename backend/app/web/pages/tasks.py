@@ -8,19 +8,30 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from ...core import repo
+from ...core.models import Condition
 from ...modules import bot
 from ...modules import tasks as tk
 from ..ui import need_user, render, safe_path
+from .catalog import saved_filters
 
 router = APIRouter(include_in_schema=False)
 
 
 @router.post("/catalog/save")
 def catalog_save(request: Request, q: str = Form(""), category: str = Form(""), city: str = Form(""),
-                 price_max: str = Form(""), direction: str = Form("")):
+                 price_max: str = Form(""), direction: str = Form(""), condition: str = Form(""),
+                 price_min: str = Form(""), seller_type: str = Form(""), with_photo: str = Form(""),
+                 delivery: str = Form(""), district: str = Form(""),
+                 attr: list[str] = Form(default_factory=list, max_length=30),
+                 range_: list[str] = Form(default_factory=list, alias="range", max_length=10)):
     """«Сохранить поиск»: the catalog's query becomes a search task; the bot then reports new matches."""
-    back = "/catalog?" + urlencode({k: v for k, v in (("q", q), ("category", category), ("city", city),
-                                                      ("price_max", price_max), ("direction", direction)) if v})
+    extra = {"direction": direction, "price_min": "".join(c for c in price_min if c.isdigit()), "seller_type": seller_type,
+             "with_photo": with_photo, "delivery": delivery, "district": district,
+             "attr": [a[:160] for a in attr], "range": [r[:80] for r in range_]}
+    extra = {k: v if isinstance(v, list) else v[:80] for k, v in extra.items() if v}
+    back = "/catalog?" + urlencode([(k, v) for k, v in (("q", q), ("category", category), ("city", city),
+                                                        ("price_max", price_max), ("condition", condition)) if v]
+                                   + [(k, v) for k, vs in extra.items() for v in (vs if isinstance(vs, list) else [vs])])
     user = need_user(request, back)
     if isinstance(user, RedirectResponse):
         return user
@@ -28,6 +39,9 @@ def catalog_save(request: Request, q: str = Form(""), category: str = Form(""), 
         return RedirectResponse(back, status_code=303)
     params = _task_params(q[:200], category if repo.category_by_slug(category) else "", "1", price_max, city, "")
     params.text = q[:200]
+    params.filters = extra
+    if condition in Condition._value2member_map_:
+        params.condition = Condition(condition)
     try:
         task = tk.create(user, tk.TaskIn(params=params))
     except HTTPException as exc:
@@ -79,6 +93,7 @@ def task_page(request: Request, task_id: int):
         return user
     task = tk.get(user, task_id)
     return render(request, "task.html", task=task, results=tk.results(user, task_id), labels=tk.LABELS,
+                  chips=saved_filters(task.params),
                   cities=repo.CITIES, categories=repo.categories())
 
 
@@ -96,6 +111,7 @@ def task_action(request: Request, task_id: int, action: str = Form(""), q: str =
     elif action == "edit":
         params = _task_params(q, category, quantity, budget, city, keywords)
         params.text = q
+        params.filters = tk.get(user, task_id).params.filters  # set in the catalog, kept while the words are edited
         tk.update(user, task_id, tk.TaskPatch(params=params))
     return RedirectResponse(f"/tasks/{task_id}", status_code=303)
 

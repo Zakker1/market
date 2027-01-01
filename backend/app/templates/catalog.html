@@ -29,7 +29,7 @@
       <noscript><button class="btn btn--soft">{{ _("Показать") }}</button></noscript>
     </form>
     <div class="dirtabs">
-      {% set base = "&q=" ~ filters.q ~ "&category=" ~ filters.category ~ "&city=" ~ filters.city %}
+      {% set base = "&" ~ tab_query if tab_query else "" %}
       <a href="/catalog?direction={{ base }}" class="{% if not filters.direction %}is-on{% endif %}">{{ _("Все") }}</a>
       {% for d, names in directions.items() %}
       <a href="/catalog?direction={{ d.value }}{{ base }}" class="{% if filters.direction == d.value %}is-on{% endif %}">{{ names[0]|t }}</a>
@@ -182,6 +182,7 @@
       {% if filters.q or filters.category %}
       <form method="post" action="/catalog/save" class="savesearch">
         {% for k, v in filters.items() if v and k != "sort" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+        {{ attr_hidden() }}
         <button class="btn btn--soft" type="submit" title="{{ _("Бот пришлёт уведомление о новых подходящих объявлениях") }}">{{ icon("bell") }} <span>{{ _("Сохранить поиск") }}</span></button>
       </form>
       {% endif %}

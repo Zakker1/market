@@ -95,7 +95,13 @@ def _range_ok(x: Listing, ranges: dict[str, tuple[float | None, float | None]]) 
     return True
 
 
-def search_listings(
+def search_listings(*args, limit: int | None = None, offset: int = 0, **kw) -> list[Listing]:
+    """Full listings for the results of `search_briefs`; `limit` and `offset` load only the part that is shown."""
+    found = search_briefs(*args, **kw)
+    return repo.hydrate(found[offset:] if limit is None else found[offset:offset + limit])
+
+
+def search_briefs(
     q: str | None = None,
     direction: Direction | None = None,
     category: str | None = None,
@@ -115,7 +121,7 @@ def search_listings(
     ranges: dict[str, tuple[float | None, float | None]] | None = None,
     exact: bool = False,
     stay: tuple | None = None,
-) -> list[Listing]:
+) -> list[repo.Brief]:
     """`q` is read as a person writes it (core/query.py): filler words are dropped, and a city, price or condition
     named in the text filters like the fields do, unless a field already says otherwise. `exact` matches every word."""
     u = query.understand(q) if q and q.strip() and not exact else None
@@ -125,14 +131,12 @@ def search_listings(
         price_max = price_max if price_max is not None else u.price_max
         if condition is None and u.condition:
             condition = Condition(u.condition)
-    items = repo.find_listings(
+    items = repo.find_briefs(
         direction=direction, categories_in=repo.child_slugs(category) if category else None, city=city,
         price_min=price_min, price_max=price_max, condition=condition,
         seller_type=seller_type, delivery=delivery or None, district=district if city else None,
-        since=utcnow() - timedelta(days=int(posted)) if posted in POSTED else None,
+        since=utcnow() - timedelta(days=int(posted)) if posted in POSTED else None, with_photo=with_photo,
     )
-    if with_photo:
-        items = [x for x in items if x.photos]
     want = {k: [v] if isinstance(v, str) else [y for y in v if y] for k, v in (attrs or {}).items()}
     want = {k: v for k, v in want.items() if v}
     if want:
@@ -201,13 +205,13 @@ def api_search(
         raise HTTPException(422, "Unknown sort")
     q = q[:300] if q else q  # a query is a phrase; a page of text only burns CPU in the query parser
     point = geo.parse(near) or geo.point(city or "")
-    items = search_listings(q, direction, category, city, price_min, price_max, condition, sort, parse_attrs(attr),
+    items = search_briefs(q, direction, category, city, price_min, price_max, condition, sort, parse_attrs(attr),
                             near=point, seller_type=seller_type, with_photo=with_photo, delivery=delivery,
                             district=district, posted=posted, ranges=parse_ranges(range_), exact=exact,
                             stay=parse_stay(check_in, check_out))
     if response is not None:
         response.headers["X-Total-Count"] = str(len(items))
-    return items[offset:offset + limit]
+    return repo.hydrate(items[offset:offset + limit])
 
 
 def filter_spec(category: str | None, city: str | None = None, lang: str = "ru") -> dict:
