@@ -829,7 +829,7 @@ def find_accounts(text: str = "", limit: int = 50) -> list[Account]:
     q = select(AccountRow).order_by(AccountRow.created_at.desc()).limit(limit)
     if text:
         like = f"%{text}%"
-        q = q.where(or_(AccountRow.phone.ilike(like), AccountRow.name.ilike(like)))
+        q = q.where(or_(AccountRow.phone.ilike(like), AccountRow.name.ilike(like), AccountRow.id == text))
     with SessionLocal() as s:
         return [_account(r) for r in s.scalars(q)]
 

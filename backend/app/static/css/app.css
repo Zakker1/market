@@ -716,6 +716,13 @@ a.panel.seller:hover { box-shadow: var(--shadow-lg); }
 .upload span { font-size: 13px; }
 .upload__previews { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
 .upload__previews img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; }
+/* editing a listing: photos already there, a tick marks one for removal */
+.editphotos { display: flex; flex-wrap: wrap; gap: 10px; }
+.editphoto { position: relative; display: grid; gap: 4px; justify-items: center; cursor: pointer; font-size: 13px; }
+.editphoto img { width: 92px; height: 92px; object-fit: cover; border-radius: 12px; transition: opacity .15s; }
+.editphoto input { position: absolute; top: 6px; right: 6px; }
+.editphoto:has(input:checked) img { opacity: .35; }
+.editphoto:has(input:checked) span { color: var(--danger, #c0392b); font-weight: 600; }
 .thumb__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--ease); }
 .card:hover .thumb__img { transform: scale(1.05); }
 .detail__strip { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; }

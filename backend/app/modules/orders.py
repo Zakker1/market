@@ -96,11 +96,16 @@ def _actions(r: OrderRow, role: str) -> list[str]:
     return []
 
 
+def status_name(status: str, mode: str) -> str:
+    """«Отправлено» is for a delivery; hand to hand the same step is «Передано», as on the seller's button."""
+    return "Передано" if status == "shipped" and mode != "remote" else STATUS_NAMES[status]
+
+
 def _out(r: OrderRow, account_id: str) -> OrderOut:
     role = "seller" if r.seller_id == account_id else "buyer"
     status = "cancelled" if _expired(r) else r.status
     return OrderOut(id=r.id, listing_id=r.listing_id, title=r.title, amount=r.amount, method=r.method, mode=r.mode,
-                    status=status, status_name=STATUS_NAMES[status], role=role, seller_id=r.seller_id,
+                    status=status, status_name=status_name(status, r.mode), role=role, seller_id=r.seller_id,
                     buyer_id=r.buyer_id, buyer_phone=_mask(r.buyer_phone), tracking=r.tracking, note=r.note,
                     created_at=r.created_at, paid_at=r.paid_at, shipped_at=r.shipped_at, completed_at=r.completed_at,
                     payment_id=r.payment_id, actions=[] if status == "cancelled" else _actions(r, role))

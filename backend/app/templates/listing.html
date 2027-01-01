@@ -28,6 +28,9 @@
   {% if listing.status.value in ("sold", "archived") and not is_owner %}
   <div class="toast toast--muted reveal">{{ _("Объявление") }} {{ _("продано") if listing.status.value == "sold" else _("в архиве") }} {{ _("и больше не доступно для покупки.") }}</div>
   {% endif %}
+  {% if request.query_params.get("edited") %}
+  <div class="toast reveal">{{ icon("check") }} {{ _("Изменения сохранены.") }}{% if listing.status.value == "pending" %} {{ _("Модератор проверит объявление, потом оно снова появится в поиске.") }}{% endif %}{% if request.query_params.get("skipped") %} {{ _("Часть фото не подошла по формату или размеру.") }}{% endif %}</div>
+  {% endif %}
   {% if request.query_params.get("draft") %}
   <div class="toast reveal">{{ icon("check") }} {{ _("Черновик сохранён. Его видите только вы; опубликовать можно ниже или в профиле, во вкладке «Черновик».") }}</div>
   {% endif %}
@@ -91,6 +94,7 @@
           {% if moderation.reasons %}<ul>{% for r in moderation.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
           {% if listing.status.value == "rejected" %}
             <p class="small">{{ _("Исправьте текст через редактирование, и объявление проверится снова. Или обжалуйте решение.") }}</p>
+            <p><a class="btn btn--accent btn--block" href="/listing/{{ listing.id }}/edit">{{ _("Редактировать") }}</a></p>
             {% if moderation.appeal_open %}
             <p class="small"><b>{{ _("Апелляция на рассмотрении.") }}</b></p>
             {% else %}
@@ -142,6 +146,7 @@
           {% endif %}
           <div class="owner__btns">
           {% set st = listing.status.value %}
+          {% if st not in ("archived", "rejected") %}<a class="btn btn--soft" href="/listing/{{ listing.id }}/edit">{{ _("Редактировать") }}</a>{% endif %}
           {% if st == "draft" %}<button class="btn btn--accent" name="action" value="publish">{{ _("Опубликовать") }}</button>{% endif %}
           {% if st == "active" and listing.direction.value == "sale" %}<button class="btn btn--soft" name="action" value="reserve">{{ _("Зарезервировать на 72 ч") }}</button>{% endif %}
           {% if st == "reserved" and not listing.reserve_extended %}<button class="btn btn--soft" name="action" value="extend">{{ _("Продлить резерв на 72 ч") }}</button>{% endif %}
@@ -236,7 +241,7 @@
         <div class="stars" role="radiogroup" aria-label="{{ _("Оценка") }}">
           {% for n in range(5, 0, -1) %}<input type="radio" name="rating" id="star{{ n }}" value="{{ n }}" required><label for="star{{ n }}" title="{{ n }}">★</label>{% endfor %}
         </div>
-        <textarea name="text" rows="3" maxlength="1000" placeholder="{{ _("Как прошла сделка?") }}"></textarea>
+        <label class="field"><span>{{ _("Отзыв (необязательно)") }}</span><textarea name="text" rows="3" maxlength="1000" placeholder="{{ _("Как прошла сделка?") }}"></textarea></label>
         <button class="btn btn--primary btn--block">{{ _("Отправить отзыв") }}</button>
       </form>
       {% endif %}
@@ -310,7 +315,7 @@
           <div><dt>{{ _("Категория") }}</dt><dd>{{ category.name|t if category else "—" }}</dd></div>
           <div><dt>{{ _("Состояние") }}</dt><dd>{{ _("Новое") if listing.condition.value == "new" else _("Б/у") }}</dd></div>
           <div><dt>{{ _("Количество") }}</dt><dd>{{ listing.quantity }} {{ _("шт.") }}</dd></div>
-          {% for k, v in listing.attributes.items() %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}
+          {% for k, v in listing.attributes.items() %}<div><dt>{{ k|t }}</dt><dd>{{ v|t }}</dd></div>{% endfor %}
           {% if listing.exchange_for %}<div><dt>{{ _("Хочу взамен") }}</dt><dd>{{ listing.exchange_for }}</dd></div>{% endif %}
         </dl>
       </section>

@@ -227,6 +227,7 @@ def main() -> int:
             follow = []
             for sets, got in zip(cases, results, strict=True):
                 where = f"[{cat or 'все'}] " + (", ".join(f"{n}={v}" for n, v in sets) or "без фильтров")
+                got["chips"] = [c for c in got.get("chips", []) if "nogroup=" in c[1]]  # our own nogroup=1 has a chip too
                 ok = check(where, got, expected(sets, cat))
                 if ok and sets and got["ids"]:
                     # re-sending the form or sorting must keep every filter; removing the chip must drop just that one

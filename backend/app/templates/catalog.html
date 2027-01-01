@@ -170,7 +170,7 @@
         {{ attr_hidden() }}
         <label><span class="sr">{{ _("Сортировка") }}</span>
           <select name="sort" data-submit>
-            {% for k, v in sorts.items() %}<option value="{{ k }}" {% if filters.sort == k %}selected{% endif %}>{{ v|t }}</option>{% endfor %}
+            {% for k, v in sorts.items() if k != "relevant" or filters.q or filters.sort == k %}<option value="{{ k }}" {% if filters.sort == k %}selected{% endif %}>{{ v|t }}</option>{% endfor %}
           </select>
         </label>
       </form>
@@ -246,7 +246,7 @@
     {{ attr_hidden() }}
     <label><span class="sr">{{ _("Сортировка") }}</span>
       <select name="sort" data-submit>
-        {% for k, v in sorts.items() %}<option value="{{ k }}" {% if filters.sort == k %}selected{% endif %}>{{ v|t }}</option>{% endfor %}
+        {% for k, v in sorts.items() if k != "relevant" or filters.q or filters.sort == k %}<option value="{{ k }}" {% if filters.sort == k %}selected{% endif %}>{{ v|t }}</option>{% endfor %}
       </select>
     </label>
   </form>

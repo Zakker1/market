@@ -59,7 +59,7 @@ PREP = r"""
   const e = [...document.querySelectorAll("[data-ce]")].find(x => x.dataset.ce === key);
   if (!e) return "gone";
   for (let p = e.parentElement; p; p = p.parentElement) if (p.tagName === "DETAILS" && !(e.tagName === "SUMMARY" && e.parentElement === p)) p.open = true;
-  const fill = {phone: "+7 701 555 44 33", email: "test" + Date.now() % 1e6 + "@example.kz", price: "85000", code: "1234", bin: "990140000385", iin: "900101300123", target_price: "50000",
+  const fill = {phone: "+7 701 555 44 33", email: "test" + Date.now() % 1e6 + "@example.kz", price: "85000", code: "1234", bin: "990140001005", iin: "900101300123", target_price: "50000",
     price_min: "1000", price_max: "900000", year: "2020", hours: "Пн-Пт 9-18", tracking: "KZ777", name: "Имя Проверка", company: "ТОО Проверка", slug: "test-" + Date.now() % 1e6, guests: "2", refund_amount: "5000"};
   if (e.form && e.matches("button, input[type=submit]") && e.type !== "button") {
     const radios = new Set();
@@ -206,6 +206,9 @@ def main() -> int:
                 alive = moved or reqs or after["n"] != before["n"] or after["print"] or events or any(after[k] != before[k] for k in ("y", "vals", "open", "focus", "err")) or after["invalid"]
                 if not alive:
                     problems.append(f"dead {where} [{c['tag'].lower()} {c['type']}] {c['key'][:120]}")
+                if moved and not after["html"]:  # maybe still loading
+                    page.wait_for_timeout(1000)
+                    after = page.evaluate(STATE)
                 if moved and not after["html"]:
                     problems.append(f"error {where}: raw answer instead of a page, {page.url.replace(BASE, '')}: {page.locator('body').inner_text()[:160]}")
                 bad = [e for e in events if not e.startswith("dialog")]

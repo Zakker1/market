@@ -108,7 +108,7 @@
       <div><h2 class="foot__h">{{ _("Языки") }}</h2>{% for code, label in langs.items() %}<a href="/lang/{{ code }}?next={{ (request.url.path ~ ('?' ~ request.url.query if request.url.query else ''))|urlencode }}"{% if code == lang %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
     </div>
   </div>
-  <div class="wrap foot__bottom">© 2026 {{ app_name }}{{ _(". Рабочее название, демо-данные.") }}</div>
+  <div class="wrap foot__bottom">© {{ now_year() }} {{ app_name }}{% if dev_site %}{{ _(". Рабочее название, демо-данные.") }}{% endif %}</div>
 </footer>
 
 <nav class="tabbar" aria-label="{{ _("Мобильное меню") }}">
